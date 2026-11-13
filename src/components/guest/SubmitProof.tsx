@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createSubmission } from "@/app/home/actions";
 import { compressImage } from "@/lib/images/compress";
+import { sendProof } from "@/lib/missions/send-proof";
 import { createClient } from "@/lib/supabase/browser";
 
 const MESSAGES = {
@@ -11,7 +12,7 @@ const MESSAGES = {
   unknown: "Qualcosa è andato storto, riprova",
 } as const;
 
-type Prepared = { submissionId: string; blob: Blob };
+type Prepared = { submissionId: string; blob: Blob; uploaded: boolean };
 
 export function SubmitProof({
   assignmentId,
@@ -40,7 +41,7 @@ export function SubmitProof({
     setBusy(true);
     try {
       const blob = await compressImage(file);
-      setPrepared({ submissionId: crypto.randomUUID(), blob });
+      setPrepared({ submissionId: crypto.randomUUID(), blob, uploaded: false });
       setPreview(URL.createObjectURL(blob));
     } catch {
       setPrepared(null);
@@ -51,20 +52,18 @@ export function SubmitProof({
     }
   }
 
-  function finish(res: Awaited<ReturnType<typeof createSubmission>>) {
-    if (!res.ok) setError(MESSAGES[res.error]);
-    else {
-      setPrepared(null);
-      setPreview(null);
-    }
-    setBusy(false);
-  }
-
   function sendWithoutPhoto() {
     setError(null);
     setBusy(true);
     start(async () => {
-      finish(await createSubmission({ assignmentId, photoPath: null }));
+      try {
+        const res = await createSubmission({ assignmentId, photoPath: null });
+        if (!res.ok) setError(MESSAGES[res.error]);
+      } catch {
+        setError(MESSAGES.unknown);
+      } finally {
+        setBusy(false);
+      }
     });
   }
 
@@ -72,27 +71,46 @@ export function SubmitProof({
     if (!prepared) return;
     setError(null);
     setBusy(true);
-    const supabase = createClient();
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) {
+    try {
+      const supabase = createClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) {
+        setError(MESSAGES.unknown);
+        return;
+      }
+      const out = await sendProof({
+        userId: auth.user.id,
+        submissionId: prepared.submissionId,
+        assignmentId,
+        alreadyUploaded: prepared.uploaded,
+        upload: async (path) => {
+          const { error: upErr } = await supabase.storage
+            .from("proofs")
+            .upload(path, prepared.blob, { contentType: "image/jpeg", upsert: false });
+          // An object left by an earlier attempt of this same submission counts as uploaded.
+          if (upErr && /already exists|duplicate|409/i.test(`${upErr.message} ${(upErr as { statusCode?: string }).statusCode ?? ""}`)) {
+            return { error: null };
+          }
+          return { error: upErr };
+        },
+        submit: createSubmission,
+      });
+      if (out.kind === "upload_failed") {
+        setError("Caricamento non riuscito, riprova");
+        return;
+      }
+      if (out.result.ok) {
+        setPrepared(null);
+        setPreview(null);
+      } else {
+        setPrepared({ ...prepared, uploaded: true });
+        setError(MESSAGES[out.result.error]);
+      }
+    } catch {
       setError(MESSAGES.unknown);
+    } finally {
       setBusy(false);
-      return;
     }
-    const path = `${auth.user.id}/${prepared.submissionId}.jpg`;
-    const { error: upErr } = await supabase.storage
-      .from("proofs")
-      .upload(path, prepared.blob, { contentType: "image/jpeg", upsert: true });
-    if (upErr) {
-      setError("Caricamento non riuscito, riprova");
-      setBusy(false);
-      return;
-    }
-    start(async () => {
-      finish(
-        await createSubmission({ id: prepared.submissionId, assignmentId, photoPath: path }),
-      );
-    });
   }
 
   const primary = "rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50";
