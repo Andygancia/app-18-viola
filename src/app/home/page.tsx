@@ -1,7 +1,85 @@
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { createClient } from "@/lib/supabase/server";
+import type { Phase } from "@/lib/types";
+import { PhaseListener } from "@/components/guest/PhaseListener";
+import { RulesCard } from "@/components/guest/RulesCard";
+import { SongForm } from "@/components/guest/SongForm";
+import { SongList } from "@/components/guest/SongList";
+
+function ProfileError() {
+  return (
+    <p role="alert" className="text-red-600">
+      Non riusciamo a trovare il tuo profilo.{" "}
+      <Link href="/login" className="underline">
+        Accedi di nuovo
+      </Link>
+    </p>
+  );
+}
+
+async function HomeContent() {
+  await connection();
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return <ProfileError />;
+
+  const [profileRes, settingsRes, sectionsRes, songsRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name, rules_accepted_at")
+      .eq("id", auth.user.id)
+      .maybeSingle(),
+    supabase
+      .from("event_settings")
+      .select("phase, max_songs_per_guest")
+      .eq("id", 1)
+      .maybeSingle(),
+    supabase
+      .from("info_sections")
+      .select("id, title, body, is_rule")
+      .order("position"),
+    supabase
+      .from("song_requests")
+      .select("id, title, artist, link")
+      .order("created_at"),
+  ]);
+
+  const profile = profileRes.data;
+  const settings = settingsRes.data;
+  if (!profile || !settings) return <ProfileError />;
+
+  const phase = settings.phase as Phase;
+  const sections = sectionsRes.data ?? [];
+  const songs = songsRes.data ?? [];
+
+  return (
+    <>
+      <PhaseListener initialPhase={phase} />
+      <h1 className="text-2xl font-bold">Ciao {profile.display_name}!</h1>
+      {phase === "arrival" ? (
+        <>
+          <RulesCard sections={sections} accepted={!!profile.rules_accepted_at} />
+          <SongForm count={songs.length} max={settings.max_songs_per_guest} />
+          <SongList songs={songs} />
+        </>
+      ) : (
+        <>
+          <RulesCard sections={sections} accepted collapsible />
+          {/* MissionList (Task 7) */}
+        </>
+      )}
+    </>
+  );
+}
+
 export default function HomePage() {
   return (
-    <main className="mx-auto w-full max-w-sm px-4 py-10">
-      <h1 className="text-2xl font-bold">Festa</h1>
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-4 px-4 py-8">
+      <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+        <HomeContent />
+      </Suspense>
     </main>
   );
 }

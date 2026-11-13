@@ -1,0 +1,45 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { validateSong } from "@/lib/songs";
+
+export async function acceptRules(): Promise<void> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return;
+  await supabase
+    .from("profiles")
+    .update({ rules_accepted_at: new Date().toISOString() })
+    .eq("id", data.user.id);
+  revalidatePath("/home");
+}
+
+export async function addSong(input: {
+  title: string;
+  artist: string;
+  link?: string;
+}): Promise<{ ok: true } | { ok: false; error: "song_limit_reached" | "invalid" }> {
+  const song = validateSong(input);
+  if (!song) return { ok: false, error: "invalid" };
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { ok: false, error: "invalid" };
+  const { error } = await supabase
+    .from("song_requests")
+    .insert({ user_id: data.user.id, ...song });
+  if (error) {
+    if (error.message.includes("song_limit_reached")) {
+      return { ok: false, error: "song_limit_reached" };
+    }
+    return { ok: false, error: "invalid" };
+  }
+  revalidatePath("/home");
+  return { ok: true };
+}
+
+export async function deleteSong(id: number): Promise<void> {
+  const supabase = await createClient();
+  await supabase.from("song_requests").delete().eq("id", id);
+  revalidatePath("/home");
+}

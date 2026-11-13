@@ -176,4 +176,50 @@ describe("RLS", () => {
     const { data: mem } = await a.client.from("group_members").select();
     expect(mem).toHaveLength(2);
   });
+
+  describe("song requests", () => {
+    it("song limit enforced", async () => {
+      await admin.from("event_settings").update({ max_songs_per_guest: 3 }).eq("id", 1);
+      const a = await createGuest("alice");
+      for (let i = 0; i < 3; i++) {
+        const { error } = await a.client
+          .from("song_requests")
+          .insert({ user_id: a.id, title: `t${i}`, artist: "x" });
+        expect(error).toBeNull();
+      }
+      const { error } = await a.client
+        .from("song_requests")
+        .insert({ user_id: a.id, title: "t4", artist: "x" });
+      expect(error?.message).toContain("song_limit_reached");
+    });
+
+    it("guest cannot read other guests songs", async () => {
+      const a = await createGuest("alice");
+      const b = await createGuest("bob");
+      const h = await createGuest("host", { host: true });
+      await a.client.from("song_requests").insert({ user_id: a.id, title: "A", artist: "x" });
+      await b.client.from("song_requests").insert({ user_id: b.id, title: "B", artist: "y" });
+      const { data: forB } = await b.client.from("song_requests").select();
+      expect(forB?.map((r) => r.title)).toEqual(["B"]);
+      const { data: forHost } = await h.client.from("song_requests").select();
+      expect(forHost).toHaveLength(2);
+    });
+
+    it("guest cannot insert played song", async () => {
+      const a = await createGuest("alice");
+      const { data, error } = await a.client
+        .from("song_requests")
+        .insert({ user_id: a.id, title: "t", artist: "x", played: true })
+        .select()
+        .single();
+      expect(error).toBeNull();
+      expect(data?.played).toBe(false);
+      const { data: row } = await admin
+        .from("song_requests")
+        .select("played")
+        .eq("id", data!.id)
+        .single();
+      expect(row?.played).toBe(false);
+    });
+  });
 });
