@@ -71,7 +71,7 @@ Il codice di invito locale (dal seed) è `FESTA2026`: apri `http://localhost:300
    ```bash
    npx supabase login
    npx supabase link --project-ref <ref>     # <ref> è il codice nell'URL del progetto: https://supabase.com/dashboard/project/<ref>
-   npx supabase db push                      # applica le migrazioni 0001–0004
+   npx supabase db push                      # applica le migrazioni 0001–0006
    ```
 
    Se `db push` si lamenta di `pg_cron`: nel pannello Supabase apri **Database → Extensions**, cerca
@@ -88,6 +88,36 @@ Il codice di invito locale (dal seed) è `FESTA2026`: apri `http://localhost:300
    (username + PIN, nessuna email reale), quindi non devi configurare provider né SMTP.
 
 Il bucket privato `proofs` per le foto viene creato dalle migrazioni.
+
+### Notifiche push (opzionale)
+
+Senza questi passaggi l'app funziona lo stesso: restano la campanella e gli avvisi a comparsa in app.
+Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che chiama
+`/api/push/dispatch` su Vercel.
+
+1. Genera le chiavi VAPID: `npx web-push generate-vapid-keys`.
+2. Genera il segreto di consegna (almeno 32 caratteri), es. `openssl rand -hex 24`.
+3. Su Vercel aggiungi quattro variabili e rifai il deploy:
+
+   | Nome                           | Valore                                                       |
+   | ------------------------------ | ------------------------------------------------------------ |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | chiave pubblica generata                                     |
+   | `VAPID_PRIVATE_KEY`            | chiave privata generata (segreta)                            |
+   | `VAPID_SUBJECT`                | un `mailto:` tuo, es. `mailto:tu@esempio.it`                 |
+   | `PUSH_DISPATCH_SECRET`         | il segreto di consegna                                       |
+
+4. Nel **SQL Editor** di Supabase salva due segreti in Vault (stesso valore di `PUSH_DISPATCH_SECRET`):
+
+   ```sql
+   select vault.create_secret('https://<nome>.vercel.app', 'app_url');
+   select vault.create_secret('<il-segreto-di-consegna>', 'push_dispatch_secret');
+   ```
+
+   Se manca uno dei due, il trigger non fa nulla (nessun errore). Per cambiare un valore:
+   `select vault.update_secret(id, '<nuovo>') from vault.secrets where name = 'app_url';` (idem per l'altro).
+5. Applica la migrazione `0006_notifications.sql`: `npx supabase db push`.
+6. In locale puoi provare tutto con `app_url = http://host.docker.internal:3000`; ricorda di
+   **rimuovere i segreti Vault locali** prima di lanciare `npm run test:int`, che deve girare senza HTTP.
 
 ---
 
@@ -175,6 +205,13 @@ sull'indirizzo di produzione.
 - [ ] Registrazione tardiva (un nuovo invitato dopo l'avvio delle missioni riceve le sue missioni)
 - [ ] Classifica nascosta agli invitati, poi svelata dall'host
 - [ ] Chiusura serata: gli invii di prove vengono bloccati
+- [ ] Notifiche Android/Chrome: "Attiva notifiche", chiudi Chrome, lancia un'ondata dall'host: la
+      notifica arriva; toccandola si apre `/home`
+- [ ] Notifiche iPhone in Safari: compare la guida; aggiungi alla Home, apri dall'icona, rientra (PIN
+      o Face ID), attiva le notifiche, blocca il telefono, lancia un'ondata: la notifica arriva sulla
+      schermata di blocco
+- [ ] App aperta: arriva l'avviso a comparsa con il suono e la campanella si aggiorna
+- [ ] Missione da 6 minuti: dopo circa 1 minuto arriva "Mancano 5 minuti!", una volta sola
 - [ ] Passkey in locale su Mac con Touch ID (Safari o Chrome su `http://localhost:3000`): da `/home`
       premi "Attiva", cancella i cookie, entra da `/login` con "Accedi con Face ID / impronta"
 - [ ] Passkey su iPhone (Face ID, Safari) e Android (impronta, Chrome) in produzione: attiva da
