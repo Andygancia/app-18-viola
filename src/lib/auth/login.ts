@@ -47,17 +47,17 @@ export async function loginWithNameCore(
     return { ok: false, error: "invalid_credentials" };
   }
 
-  // Unknown names still hit signIn so response time and rate limiting look the same.
-  const email = usernameToEmail(profile?.username ?? "g_unknown");
-  const { error } = await signIn(email, pinToPassword(input.pin));
+  // Unknown names are still counted above, but never reach Supabase.
+  if (!profile) return { ok: false, error: "invalid_credentials" };
+
+  const email = usernameToEmail(profile.username);
+  const { error } = await signIn(email, pinToPassword(input.pin, profile.username));
   if (error) {
     if (isRateLimitError(error as { status?: number; code?: string })) {
       return { ok: false, error: "rate_limited" };
     }
     return { ok: false, error: "invalid_credentials" };
   }
-  if (!profile) return { ok: false, error: "invalid_credentials" };
-
   const { error: delErr } = await admin.from("login_attempts").delete().eq("login_name", loginName);
   if (delErr) console.error("login_attempts cleanup failed", delErr);
 

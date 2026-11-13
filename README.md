@@ -9,7 +9,7 @@ aggiungere alla schermata Home come una vera app (PWA).
 aggiornamenti live; piano Free). Costo totale: 0 €.
 
 - `src/app` — pagine (`/login`, `/home`, `/leaderboard`, area host in `/host/...`)
-- `supabase/migrations` — schema del database (`0001`–`0009`)
+- `supabase/migrations` — schema del database (`0001`–`0010`)
 - `supabase/seed.sql` — dati iniziali (impostazioni, missioni di esempio, sezioni Info)
 - `public/manifest.webmanifest` e icone — installazione "Aggiungi a Home"
 - `scripts/generate-icons.mjs` — rigenera le icone (`node scripts/generate-icons.mjs`)
@@ -32,7 +32,7 @@ npx supabase start          # la prima volta scarica le immagini: può richieder
 npx supabase status -o env  # mostra URL e chiavi locali
 ```
 
-Crea il file `.env.local` nella cartella del progetto (non viene committato) con questi tre valori,
+Crea il file `.env.local` nella cartella del progetto (non viene committato) con questi valori,
 copiandoli dall'output di `npx supabase status -o env`:
 
 | Variabile in `.env.local`        | Valore da `supabase status -o env` |
@@ -40,6 +40,15 @@ copiandoli dall'output di `npx supabase status -o env`:
 | `NEXT_PUBLIC_SUPABASE_URL`       | `API_URL`                          |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | `ANON_KEY`                         |
 | `SUPABASE_SERVICE_ROLE_KEY`      | `SERVICE_ROLE_KEY`                 |
+| `PIN_PEPPER`                     | un segreto casuale, vedi sotto     |
+
+`PIN_PEPPER` è un segreto **solo server** (mai con prefisso `NEXT_PUBLIC_`) che rende le password
+Supabase non derivabili dai PIN. Generalo con `openssl rand -hex 32` (oppure
+`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
+
+**Attenzione:** se cambi `PIN_PEPPER` tutti i PIN smettono di funzionare. In quel caso l'host deve
+risalvare il PIN di ogni invitato da `/host/guests` (**Modifica**), e per l'host rilanciare
+`create-host` (o risalvare il suo PIN allo stesso modo da un altro account host).
 
 Per l'accesso opzionale con Face ID / Touch ID (passkey) aggiungi anche, nello stesso file:
 
@@ -58,8 +67,8 @@ npm run test:int     # test di integrazione (richiede `npx supabase start` già 
 npm run db:reset     # riapplica migrazioni e seed al database locale
 ```
 
-Crea il tuo account host in locale (serve `.env.local` con `NEXT_PUBLIC_SUPABASE_URL` e
-`SUPABASE_SERVICE_ROLE_KEY`):
+Crea il tuo account host in locale (serve `.env.local` con `NEXT_PUBLIC_SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY` e `PIN_PEPPER`):
 
 ```bash
 npm run create-host -- "Tuo Nome" 1234
@@ -78,7 +87,7 @@ Poi apri `http://localhost:3000/login` e accedi con nome e PIN.
    ```bash
    npx supabase login
    npx supabase link --project-ref <ref>     # <ref> è il codice nell'URL del progetto: https://supabase.com/dashboard/project/<ref>
-   npx supabase db push                      # applica le migrazioni 0001–0009
+   npx supabase db push                      # applica le migrazioni 0001–0010
    ```
 
    Se `db push` si lamenta di `pg_cron`: nel pannello Supabase apri **Database → Extensions**, cerca
@@ -91,6 +100,8 @@ Poi apri `http://localhost:3000/login` e accedi con nome e PIN.
    - chiave `service_role` / secret → `SUPABASE_SERVICE_ROLE_KEY` (segreta: non condividerla né committarla)
 5. **Authentication:** le conferme email **non servono**. Gli account vengono creati dal server
    (nome + PIN, nessuna email reale), quindi non devi configurare provider né SMTP.
+   **Authentication → Sign In / Providers → disattiva "Allow new users to sign up"**: gli account li
+   crea solo il server, la registrazione pubblica deve restare chiusa.
 6. **Authentication → Rate Limits:** alza i limiti di sign-in/sign-up e di verifica token
    (es. 300 ogni 5 minuti). Tutte le richieste di login partono dall'IP del server
    Vercel, quindi i limiti di default si condividono fra tutti gli invitati e possono scattare
@@ -138,17 +149,21 @@ Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che ch
 2. Su https://vercel.com crea un account (Hobby, gratuito) → **Add New → Project** → importa il
    repository. In alternativa, da terminale: `npx vercel` (e poi `npx vercel --prod`).
 3. In **Environment Variables** inserisci tutte le variabili in un colpo solo. Riepilogo:
-   - **3 obbligatorie:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+   - **4 obbligatorie:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `PIN_PEPPER`
    - **3 opzionali per le passkey:** `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN`, `WEBAUTHN_RP_NAME`
    - **4 opzionali per le push:** `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_DISPATCH_SECRET` (vedi la sezione "Notifiche push" sopra)
 
-   Le tre obbligatorie:
+   Le quattro obbligatorie:
 
    | Nome                            | Valore                          |
    | ------------------------------- | ------------------------------- |
    | `NEXT_PUBLIC_SUPABASE_URL`      | Project URL di Supabase         |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | chiave anon / publishable       |
    | `SUPABASE_SERVICE_ROLE_KEY`     | chiave service_role             |
+   | `PIN_PEPPER`                    | segreto casuale (`openssl rand -hex 32`), solo server |
+
+   Usa lo stesso `PIN_PEPPER` ovunque crei account (Vercel e `create-host`) e non cambiarlo dopo
+   aver creato gli invitati: renderebbe inutilizzabili tutti i PIN.
 
    **Attenzione:** `SUPABASE_SERVICE_ROLE_KEY` non deve MAI avere il prefisso `NEXT_PUBLIC_`:
    finirebbe nel browser di tutti gli invitati e darebbe accesso totale al database.
@@ -170,17 +185,19 @@ Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che ch
 
 ## 4. Diventare host
 
-1. Metti nell'ambiente le variabili di **produzione** (`NEXT_PUBLIC_SUPABASE_URL` e
-   `SUPABASE_SERVICE_ROLE_KEY` del progetto Supabase, per esempio in un `.env.local` temporaneo) e
-   lancia dal tuo computer:
+1. Lancia dal tuo computer, passando le variabili di **produzione** sulla riga di comando (lo stesso
+   `PIN_PEPPER` messo su Vercel; non serve toccare `.env.local`):
 
    ```bash
-   npm run create-host -- "Tuo Nome" 1234
+   NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<chiave> PIN_PEPPER=<segreto> npm run create-host:prod -- "Tuo Nome" 1234
    ```
+
+   (`create-host:prod` non legge `.env.local`; `create-host` sì e richiede che il file esista.)
 
    Il PIN è di 4 cifre. Lo script stampa `Host creato: <nome> (PIN <pin>)`.
 2. Apri `https://<nome>.vercel.app/login` e accedi con nome e PIN: gli host vanno direttamente a `/host`.
-3. Da `/host/guests` crea gli invitati (nome + PIN, uno per persona) e comunica a ciascuno il suo PIN.
+3. **Non creare ancora gli invitati veri**: prima la prova generale (sezioni 5-7). Per la prova crea
+   solo invitati di prova da `/host/guests`.
 Da `/home` c'è anche il link **Area host**.
 
 ---
@@ -195,8 +212,8 @@ Da `/home` c'è anche il link **Area host**.
   mano durante la serata.
 - **Impostazioni** (`/host/settings`): missioni per invitato (default 3), dimensione squadre (4),
   massimo canzoni (3), approvazione automatica delle prove (default no), classifica visibile (default no).
-- **Invitati** (`/host/guests`): crea gli invitati (nome + PIN di 4 cifre, unici) e comunica i PIN.
-  Gli invitati non si registrano da soli.
+- **Invitati di prova** (`/host/guests`): per la prova generale crea alcuni invitati di prova (nome +
+  PIN di 4 cifre, unici). Gli invitati veri si creano solo dopo il Reset serata (sezione 7).
 - **QR** (`/host/qr`): stampa la pagina (i menu si nascondono in stampa). Il QR porta a `/login`.
 - **Pausa di Supabase Free:** i progetti Free vengono messi in pausa dopo 7 giorni di inattività.
   **Apri il progetto Supabase (o usa l'app) entro 7 giorni dalla festa**, e controlla che sia attivo il
@@ -243,7 +260,10 @@ sull'indirizzo di produzione.
 
 ---
 
-## 7. Dopo la prova: pulire i dati di test
+## 7. Dopo la prova: reset e creazione degli invitati veri
+
+**Attenzione:** se hai già creato gli invitati veri, non usare Reset: elimina solo gli invitati di
+prova da **Invitati**.
 
 Premi **Reset serata** (Impostazioni → Zona pericolosa), scrivi `RESET` e conferma con **Azzera tutto**.
 Se vuoi tenerne traccia, prima salva la serata da **Serate**.
@@ -255,7 +275,10 @@ host. Le missioni "specifiche" per un invitato vengono eliminate con l'invitato.
 bozza: da `/host/waves` ri-programma l'orario di quelle che vuoi far partire da sole; le scadenze fisse
 delle missioni (se le usi) si controllano in `/host/missions`.
 
-Verifica: `/host` mostra 0 invitati (oltre a te), le missioni sono ancora in `/host/missions`.
+Verifica: `/host` mostra 0 invitati (l'host non è contato), le missioni sono ancora in `/host/missions`.
+
+**Solo adesso** crea gli invitati veri da `/host/guests` (nome + PIN di 4 cifre, unici) e comunica a
+ciascuno il suo PIN. Gli invitati non si registrano da soli.
 
 Se il reset fallisce a metà (messaggio d'errore) e restano foto: **Storage → proofs** nel pannello
 Supabase, seleziona tutto e **Delete**; poi ripremi **Reset serata**.
@@ -281,7 +304,8 @@ Suggerimenti:
 - Se un invitato entra per la prima volta mentre **Avvia le missioni** è in corso e non vede missioni, premi di nuovo
   **Avvia le missioni**: l'operazione è idempotente e assegna solo ciò che manca.
 - Se un invitato dimentica il PIN o il nome è bloccato, cambia il PIN da `/host/guests` (**Modifica**);
-  il blocco dopo 5 tentativi sbagliati scade da solo in pochi minuti.
+  cambiare PIN o nome azzera subito il blocco, così l'invitato può riprovare subito (altrimenti scade da solo in pochi minuti).
+- Eliminare un invitato cancella anche le sue prove, comprese quelle di gruppo: la squadra può perdere quei punti.
 
 ---
 

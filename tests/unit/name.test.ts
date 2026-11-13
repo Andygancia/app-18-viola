@@ -40,6 +40,17 @@ describe("pin helpers", () => {
     expect(validatePin("12a4")).toBe(false);
   });
   it("derives the password", () => {
-    expect(pinToPassword("0123")).toBe("festa-pin-0123");
+    process.env.PIN_PEPPER = "unit-pepper";
+    const a = pinToPassword("0123", "g_abc");
+    expect(a).toMatch(/^festa-pin-[0-9a-f]{32}$/);
+    expect(pinToPassword("0123", "g_abc")).toBe(a);
+    expect(pinToPassword("0124", "g_abc")).not.toBe(a);
+    expect(pinToPassword("0123", "g_abd")).not.toBe(a);
+  });
+  it("requires PIN_PEPPER at call time", () => {
+    const prev = process.env.PIN_PEPPER;
+    delete process.env.PIN_PEPPER;
+    expect(() => pinToPassword("0123", "g_abc")).toThrow(/PIN_PEPPER/);
+    process.env.PIN_PEPPER = prev;
   });
 });

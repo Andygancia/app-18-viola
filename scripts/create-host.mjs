@@ -1,7 +1,7 @@
 // Usage: node --env-file=.env.local scripts/create-host.mjs "<nome>" <pin>
 // Crea un account host (nome + PIN di 4 cifre). Serve NEXT_PUBLIC_SUPABASE_URL e
-// SUPABASE_SERVICE_ROLE_KEY nell'ambiente. Logica duplicata da src/lib/guests/manage.ts.
-import { randomBytes } from "node:crypto";
+// SUPABASE_SERVICE_ROLE_KEY e PIN_PEPPER nell'ambiente. Logica duplicata da src/lib/guests/manage.ts.
+import { createHmac, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 function die(message) {
@@ -27,6 +27,8 @@ const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!url || !key) {
   die("mancano NEXT_PUBLIC_SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY (controlla .env.local)");
 }
+const pepper = process.env.PIN_PEPPER;
+if (!pepper) die("manca PIN_PEPPER (controlla .env.local o passala sulla riga di comando)");
 const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
 const { data: sameName, error: e1 } = await admin
@@ -41,7 +43,7 @@ if (samePin) die("questo PIN è già in uso, scegline un altro");
 const username = `g_${randomBytes(5).toString("hex")}`;
 const { data: created, error: e3 } = await admin.auth.admin.createUser({
   email: `${username}@ospiti.festa.local`,
-  password: `festa-pin-${pin}`,
+  password: `festa-pin-${createHmac("sha256", pepper).update(`${username}:${pin}`).digest("hex").slice(0, 32)}`,
   email_confirm: true,
 });
 if (e3 || !created.user) die(`creazione utente fallita: ${e3?.message ?? "sconosciuto"}`);

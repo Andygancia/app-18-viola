@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { admin, createGuest, resetDb } from "./helpers";
 
@@ -86,6 +87,30 @@ describe("RLS", () => {
       .eq("id", a.id)
       .single();
     expect(row?.is_host).toBe(false);
+  });
+
+  it("guest cannot read profiles.username", async () => {
+    const a = await createGuest("alice");
+    const { data, error } = await a.client.from("profiles").select("username").eq("id", a.id);
+    expect(error).not.toBeNull();
+    expect(data).toBeNull();
+    const ok = await a.client.from("profiles").select("id, display_name").eq("id", a.id);
+    expect(ok.error).toBeNull();
+    expect(ok.data).toHaveLength(1);
+  });
+
+  it("public sign-up is disabled", async () => {
+    const anon = createClient(
+      process.env.SUPABASE_TEST_URL!,
+      process.env.SUPABASE_TEST_ANON_KEY!,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    );
+    const { data, error } = await anon.auth.signUp({
+      email: "intruso@example.com",
+      password: "password-lunga-123",
+    });
+    expect(error).not.toBeNull();
+    expect(data.session).toBeNull();
   });
 
   it("guest cannot change own username", async () => {

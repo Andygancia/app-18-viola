@@ -73,7 +73,7 @@ export async function startPasskeyRegistration(): Promise<PublicKeyCredentialCre
   const { supabase, user } = await requireUser();
   const cfg = getWebAuthnConfig();
   const [{ data: profile }, { data: existing }] = await Promise.all([
-    supabase.from("profiles").select("username, display_name").eq("id", user.id).single(),
+    supabase.from("profiles").select("display_name").eq("id", user.id).single(),
     supabase.from("passkeys").select("id, transports"),
   ]);
   if (!profile) throw new Error("Profile not found");

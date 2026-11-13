@@ -36,7 +36,7 @@ async function GuestsPageContent() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Invitati ({guests.length})</h1>
+      <h1 className="text-2xl font-bold">Invitati ({guests.filter((g) => !g.is_host).length})</h1>
       <AddGuestForm initialPin={initialPin} />
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full text-left text-sm text-zinc-900">

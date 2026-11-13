@@ -52,7 +52,7 @@ async function emptyProofs(admin: SupabaseClient): Promise<number> {
 
 export async function resetEveningCore(
   admin: SupabaseClient,
-): Promise<{ guestsRemoved: number; photosRemoved: number }> {
+): Promise<{ guestsRemoved: number; guestsFailed: number; photosRemoved: number }> {
   const { data, error } = await admin.rpc("reset_evening");
   if (error) throw new Error(error.message);
   const guestIds = (data ?? []) as string[];
@@ -60,10 +60,14 @@ export async function resetEveningCore(
   const photosRemoved = await emptyProofs(admin);
 
   let guestsRemoved = 0;
+  let guestsFailed = 0;
   for (const id of guestIds) {
     const { error: delErr } = await admin.auth.admin.deleteUser(id);
-    if (delErr) console.error("reset: deleteUser failed", id, delErr);
+    if (delErr) {
+      console.error("reset: deleteUser failed", id, delErr);
+      guestsFailed += 1;
+    }
     else guestsRemoved += 1;
   }
-  return { guestsRemoved, photosRemoved };
+  return { guestsRemoved, guestsFailed, photosRemoved };
 }

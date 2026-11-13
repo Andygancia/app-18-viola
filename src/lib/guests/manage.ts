@@ -62,7 +62,7 @@ export async function createGuestCore(
   const username = `g_${randomBytes(5).toString("hex")}`;
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email: usernameToEmail(username),
-    password: pinToPassword(pin),
+    password: pinToPassword(pin, username),
     email_confirm: true,
   });
   if (createErr || !created.user) throw new Error(createErr?.message ?? "create_user_failed");
@@ -116,6 +116,15 @@ export async function updateGuestCore(
     if (clash) return { ok: false, error: "name_taken" };
   }
 
+  const { data: target, error: targetErr } = await admin
+    .from("profiles")
+    .select("username, login_name")
+    .eq("id", input.id)
+    .maybeSingle();
+  if (targetErr) throw new Error(targetErr.message);
+  if (!target) throw new Error("guest_not_found");
+  const username = target.username as string;
+
   let oldPin: string | null = null;
   if (input.pin !== undefined) {
     const { data: clash, error } = await admin
@@ -138,7 +147,7 @@ export async function updateGuestCore(
   async function restorePin() {
     if (oldPin === null) return;
     const { error } = await admin.auth.admin.updateUserById(input.id, {
-      password: pinToPassword(oldPin),
+      password: pinToPassword(oldPin, username),
     });
     if (error) console.error("restore password failed", input.id, error);
     const { error: pErr } = await admin
@@ -151,7 +160,7 @@ export async function updateGuestCore(
   if (input.pin !== undefined) {
     // Password first, so a failed step never leaves the stored PIN out of sync with the login.
     const { error: pwErr } = await admin.auth.admin.updateUserById(input.id, {
-      password: pinToPassword(input.pin),
+      password: pinToPassword(input.pin, username),
     });
     if (pwErr) throw new Error(pwErr.message);
     const { error: pinErr } =
@@ -161,7 +170,7 @@ export async function updateGuestCore(
     if (pinErr) {
       if (oldPin !== null) {
         const { error } = await admin.auth.admin.updateUserById(input.id, {
-          password: pinToPassword(oldPin),
+          password: pinToPassword(oldPin, username),
         });
         if (error) console.error("restore password failed", input.id, error);
       }
@@ -178,6 +187,12 @@ export async function updateGuestCore(
       throw new Error(error.message);
     }
   }
+
+  // A changed PIN or name lets a locked guest retry right away.
+  const names = [target.login_name as string];
+  if (nameRow) names.push(nameRow.login_name);
+  const { error: attErr } = await admin.from("login_attempts").delete().in("login_name", names);
+  if (attErr) console.error("login_attempts cleanup failed", attErr);
   return { ok: true };
 }
 

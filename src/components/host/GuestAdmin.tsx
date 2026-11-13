@@ -151,7 +151,7 @@ export function GuestActions({ guest }: { guest: GuestRowData }) {
             className={btn}
             disabled={pending}
             onClick={() => {
-              if (confirm(`Eliminare ${guest.displayName}? Perderà missioni e punti.`)) {
+              if (confirm(`Eliminare ${guest.displayName}? Verranno eliminate anche le sue prove, comprese quelle di gruppo: la squadra potrebbe perdere quei punti.`)) {
                 run(() => deleteGuest(guest.id));
               }
             }}

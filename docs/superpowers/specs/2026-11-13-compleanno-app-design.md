@@ -22,13 +22,13 @@ Nota: i progetti Supabase gratuiti vengono messi in pausa dopo 7 giorni di inatt
 ## Attori
 
 - **Host** (organizzatore): uno o pochi account con `is_host = true`.
-- **Invitato**: si registra dal QR code.
+- **Invitato**: creato dall'host, entra dal QR code con nome + PIN.
 
 ## Fasi della serata
 
 Un'unica impostazione globale `phase`:
 
-1. `arrival` — sulla navetta. Gli invitati si registrano, leggono regole/spiegazioni, propongono canzoni.
+1. `arrival` — sulla navetta. Gli invitati entrano con nome + PIN, leggono regole/spiegazioni, propongono canzoni.
 2. `missions` — avviata dall'host all'arrivo. Vengono assegnate le missioni e si possono inviare le prove.
 3. `finished` — l'host chiude la serata; niente più invii; classifica finale.
 
@@ -42,6 +42,7 @@ Il cambio fase arriva in tempo reale sui telefoni degli invitati (Supabase Realt
 - Il QR code punta a `https://<app>/login`. L'invitato scrive **nome + PIN**: se corrispondono entra nel profilo che l'host gli ha assegnato. Il confronto del nome ignora maiuscole, spazi in più e accenti.
 - **Il primo accesso è il check-in**: `checked_in_at` viene impostato al primo login riuscito. L'host può anche segnare/annullare la presenza a mano. Chi entra dopo l'avvio delle missioni le riceve al primo accesso.
 - Protezione dai tentativi: dopo 5 PIN sbagliati per lo stesso nome, quel nome è bloccato per 5 minuti ("Troppi tentativi, riprova tra qualche minuto").
+- La password Supabase non è il PIN in chiaro: è derivata da username interno + PIN con un segreto solo server (`PIN_PEPPER`, HMAC-SHA256, troncato a 32 caratteri esadecimali per il limite di 72 byte di bcrypt), e `profiles.username` non è leggibile dagli utenti, così il PIN non si può provare direttamente su Supabase Auth saltando il blocco. La registrazione pubblica di Supabase è disattivata.
 - Lo stesso login nome + PIN vale per l'host. Il primo account host si crea con uno script (`npm run create-host`), descritto nel README.
 - **Accesso con Face ID / Touch ID / impronta (opzionale):** dopo il primo accesso, se il telefono lo supporta, l'app propone di creare una passkey (WebAuthn). Gli accessi successivi da `/login` avvengono con un tocco. Nome + PIN resta sempre disponibile. Il dato biometrico non lascia mai il telefono.
 - Dopo l'accesso l'invitato vede le sezioni informative (regole e spiegazioni, testi definiti in seguito dall'host e modificabili dalla dashboard) e deve confermare "Ho letto le regole".
@@ -55,7 +56,7 @@ Tre tipi:
 - **Specifiche**: l'host le crea per un invitato preciso (anche prima dell'avvio). Diventano visibili all'avvio.
 - **Di gruppo**: all'avvio gli invitati vengono divisi a caso in gruppi di dimensione circa G (default 4, dimensioni che differiscono al massimo di 1). Ogni gruppo riceve tutte le missioni di gruppo attive. Basta che un membro invii la prova; i punti vanno a ogni membro.
 
-Chi si registra dopo l'avvio riceve subito le sue missioni individuali e viene inserito nel gruppo più piccolo.
+Chi entra per la prima volta dopo l'avvio riceve subito le sue missioni individuali e viene inserito nel gruppo più piccolo.
 
 ### Verifica (fattibilità)
 

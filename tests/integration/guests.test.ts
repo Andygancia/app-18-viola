@@ -70,6 +70,37 @@ describe("host-created guests", () => {
     expect(b?.checked_in_at).toBe(a?.checked_in_at);
   });
 
+  it("unknown name is counted but never reaches Supabase sign-in", async () => {
+    let called = false;
+    const unknown = await loginWithNameCore(
+      admin,
+      async () => {
+        called = true;
+        return { error: null };
+      },
+      { name: "Nessuno", pin: "1234" },
+    );
+    expect(unknown).toEqual({ ok: false, error: "invalid_credentials" });
+    expect(called).toBe(false);
+    const { data } = await admin.from("login_attempts").select("login_name");
+    expect(data!.map((r) => r.login_name)).toEqual(["nessuno"]);
+  });
+
+  it("editing pin or name clears login attempts", async () => {
+    const res = await createGuestCore(admin, { name: "Marco", pin: "1234" });
+    if (!res.ok) throw new Error(res.error);
+    for (let i = 0; i < 6; i++) {
+      await loginWithNameCore(admin, signInFn(), { name: "Marco", pin: "9999" });
+    }
+    const locked = await loginWithNameCore(admin, signInFn(), { name: "Marco", pin: "1234" });
+    expect(locked).toEqual({ ok: false, error: "locked" });
+    await updateGuestCore(admin, { id: res.id, pin: "4321" });
+    const { data } = await admin.from("login_attempts").select("login_name");
+    expect(data).toEqual([]);
+    const ok = await loginWithNameCore(admin, signInFn(), { name: "Marco", pin: "4321" });
+    expect(ok.ok).toBe(true);
+  });
+
   it("wrong pin and unknown name give same error", async () => {
     await createGuestCore(admin, { name: "Marco", pin: "1234" });
     const wrong = await loginWithNameCore(admin, signInFn(), { name: "Marco", pin: "9999" });

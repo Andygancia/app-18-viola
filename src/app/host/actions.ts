@@ -289,7 +289,7 @@ export async function deleteSavedEvening(id: number): Promise<void> {
 export async function resetEvening(
   confirmText: string,
 ): Promise<
-  { ok: true; guestsRemoved: number; photosRemoved: number } | { ok: false; error: "confirm_mismatch" }
+  { ok: true; guestsRemoved: number; guestsFailed: number; photosRemoved: number } | { ok: false; error: "confirm_mismatch" }
 > {
   await requireHostForAction();
   if (!isResetConfirmed(confirmText)) return { ok: false, error: "confirm_mismatch" };

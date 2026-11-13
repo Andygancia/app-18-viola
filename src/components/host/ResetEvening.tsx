@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { resetEvening } from "@/app/host/actions";
+import { isResetConfirmed } from "@/lib/evenings/reset";
 import { useSafeTransition } from "@/lib/client/safe-action";
 
 export function ResetEvening() {
@@ -12,7 +13,7 @@ export function ResetEvening() {
   const [text, setText] = useState("");
   const [done, setDone] = useState<string | null>(null);
   const { pending, error, run } = useSafeTransition();
-  const confirmed = text === "RESET";
+  const confirmed = isResetConfirmed(text);
 
   function close() {
     setOpen(false);
@@ -23,7 +24,11 @@ export function ResetEvening() {
     run(async () => {
       const res = await resetEvening(text);
       if (res.ok) {
-        setDone(`Serata azzerata: ${res.guestsRemoved} invitati e ${res.photosRemoved} foto eliminati`);
+        setDone(
+          res.guestsFailed > 0
+            ? "Alcuni invitati non sono stati eliminati: premi di nuovo Reset serata"
+            : `Serata azzerata: ${res.guestsRemoved} invitati e ${res.photosRemoved} foto eliminati`,
+        );
         close();
         router.refresh();
       }
@@ -69,6 +74,8 @@ export function ResetEvening() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
                 autoComplete="off"
                 className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900"
               />

@@ -46,7 +46,7 @@ export async function createGuest(
   const client = createClient(url, anonKey, noSession);
   const { error: sErr } = await client.auth.signInWithPassword({
     email: usernameToEmail(profile.username),
-    password: pinToPassword(res.pin),
+    password: pinToPassword(res.pin, profile.username),
   });
   if (sErr) throw sErr;
   return { id: res.id, client, pin: res.pin };
