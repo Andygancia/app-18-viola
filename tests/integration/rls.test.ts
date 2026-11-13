@@ -1,0 +1,149 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { admin, createGuest, resetDb } from "./helpers";
+
+async function setPhase(phase: "arrival" | "missions" | "finished") {
+  const { error } = await admin
+    .from("event_settings")
+    .update({ phase })
+    .eq("id", 1);
+  if (error) throw error;
+}
+
+async function mission(kind = "individual") {
+  const { data, error } = await admin
+    .from("missions")
+    .insert({ kind, title: "t", description: "d", points: 10 })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+async function assignTo(missionId: number, userId: string) {
+  const { data, error } = await admin
+    .from("assignments")
+    .insert({ mission_id: missionId, user_id: userId })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+describe("RLS", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await setPhase("missions");
+  });
+
+  async function guestWithSubmission(name = "alice") {
+    const a = await createGuest(name);
+    const m = await mission();
+    const asg = await assignTo(m.id, a.id);
+    const { data, error } = await a.client
+      .from("submissions")
+      .insert({ assignment_id: asg.id, submitted_by: a.id })
+      .select()
+      .single();
+    if (error) throw error;
+    return { a, m, asg, sub: data };
+  }
+
+  it("guest cannot approve own submission", async () => {
+    const { a, sub } = await guestWithSubmission();
+    const { data } = await a.client
+      .from("submissions")
+      .update({ status: "approved" })
+      .eq("id", sub.id)
+      .select();
+    expect(data ?? []).toEqual([]);
+    const { data: row } = await admin
+      .from("submissions")
+      .select("status")
+      .eq("id", sub.id)
+      .single();
+    expect(row?.status).toBe("pending");
+  });
+
+  it("guest cannot read other guest submissions", async () => {
+    const { sub } = await guestWithSubmission("alice");
+    const b = await createGuest("bob");
+    const { data, error } = await b.client.from("submissions").select();
+    expect(error).toBeNull();
+    expect((data ?? []).map((r) => r.id)).not.toContain(sub.id);
+  });
+
+  it("guest cannot make himself host", async () => {
+    const a = await createGuest("alice");
+    const { data } = await a.client
+      .from("profiles")
+      .update({ is_host: true })
+      .eq("id", a.id)
+      .select();
+    expect(data ?? []).toEqual([]);
+    const { data: row } = await admin
+      .from("profiles")
+      .select("is_host")
+      .eq("id", a.id)
+      .single();
+    expect(row?.is_host).toBe(false);
+  });
+
+  it("guest cannot see missions during arrival", async () => {
+    const a = await createGuest("alice");
+    const m = await mission();
+    await assignTo(m.id, a.id);
+    await setPhase("arrival");
+    const { data } = await a.client.from("missions").select();
+    expect(data).toEqual([]);
+    await setPhase("missions");
+    const { data: visible } = await a.client.from("missions").select();
+    expect(visible).toHaveLength(1);
+  });
+
+  it("second active submission for same assignment fails", async () => {
+    const { a, asg } = await guestWithSubmission();
+    const { error } = await a.client
+      .from("submissions")
+      .insert({ assignment_id: asg.id, submitted_by: a.id, status: "pending" });
+    expect(error?.code).toBe("23505");
+  });
+
+  it("guest cannot insert approved submission", async () => {
+    const a = await createGuest("alice");
+    const m = await mission();
+    const asg = await assignTo(m.id, a.id);
+    const { data, error } = await a.client
+      .from("submissions")
+      .insert({ assignment_id: asg.id, submitted_by: a.id, status: "approved" })
+      .select()
+      .single();
+    expect(error).toBeNull();
+    expect(data?.status).toBe("pending");
+  });
+
+  it("group member sees group assignment", async () => {
+    const a = await createGuest("alice");
+    const b = await createGuest("bob");
+    const c = await createGuest("carol");
+    const { data: g1 } = await admin.from("groups").insert({ name: "G1" }).select().single();
+    const { data: g2 } = await admin.from("groups").insert({ name: "G2" }).select().single();
+    await admin.from("group_members").insert([
+      { group_id: g1!.id, user_id: a.id },
+      { group_id: g1!.id, user_id: b.id },
+      { group_id: g2!.id, user_id: c.id },
+    ]);
+    const m = await mission("group");
+    const { error } = await admin
+      .from("assignments")
+      .insert({ mission_id: m.id, group_id: g1!.id });
+    expect(error).toBeNull();
+    for (const g of [a, b]) {
+      const { data } = await g.client.from("assignments").select();
+      expect(data).toHaveLength(1);
+    }
+    const { data: none } = await c.client.from("assignments").select();
+    expect(none).toEqual([]);
+    const { data: mem } = await a.client.from("group_members").select();
+    expect(mem).toHaveLength(2);
+  });
+});

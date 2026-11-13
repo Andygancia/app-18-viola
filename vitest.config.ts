@@ -12,6 +12,7 @@ export default defineConfig({
     include: integration
       ? ["tests/integration/**/*.test.ts"]
       : ["tests/unit/**/*.test.ts"],
+    globalSetup: integration ? ["tests/integration/global-setup.ts"] : [],
     fileParallelism: !integration,
     passWithNoTests: integration,
   },
