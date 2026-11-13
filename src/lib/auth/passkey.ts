@@ -1,0 +1,136 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type {
+  AuthenticationResponseJSON,
+  RegistrationResponseJSON,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+} from "@simplewebauthn/server";
+import { isoBase64URL } from "@simplewebauthn/server/helpers";
+
+export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+
+export type PasskeyError = "expired" | "unknown_passkey" | "verification_failed";
+export type VerifyLogin = typeof verifyAuthenticationResponse;
+export type VerifyRegistration = typeof verifyRegistrationResponse;
+
+export type WebAuthnConfig = { rpID: string; origin: string; rpName: string };
+
+/** Read lazily so a build without these variables still succeeds. */
+export function getWebAuthnConfig(): WebAuthnConfig {
+  const rpID = process.env.WEBAUTHN_RP_ID;
+  const origin = process.env.WEBAUTHN_ORIGIN;
+  if (!rpID || !origin) {
+    throw new Error("Missing WEBAUTHN_RP_ID or WEBAUTHN_ORIGIN environment variable");
+  }
+  return { rpID, origin, rpName: process.env.WEBAUTHN_RP_NAME || "Festa" };
+}
+
+export function isChallengeValid(expiresAt: Date, now: Date): boolean {
+  return now.getTime() < expiresAt.getTime();
+}
+
+/** Atomically reads and deletes the challenge: it can be used only once. */
+export async function consumeChallenge(
+  admin: SupabaseClient,
+  id: string,
+  kind: "register" | "login",
+): Promise<{ challenge: string; userId: string | null } | null> {
+  const { data, error } = await admin
+    .from("webauthn_challenges")
+    .delete()
+    .eq("id", id)
+    .eq("kind", kind)
+    .select("challenge, user_id, expires_at");
+  if (error || !data || data.length === 0) return null;
+  const row = data[0];
+  if (!isChallengeValid(new Date(row.expires_at), new Date())) return null;
+  return { challenge: row.challenge, userId: row.user_id ?? null };
+}
+
+export async function finishPasskeyLoginCore(
+  admin: SupabaseClient,
+  challengeId: string,
+  response: AuthenticationResponseJSON,
+  verify: VerifyLogin,
+  config?: WebAuthnConfig,
+): Promise<{ ok: true; userId: string } | { ok: false; error: PasskeyError }> {
+  const challenge = await consumeChallenge(admin, challengeId, "login");
+  if (!challenge) return { ok: false, error: "expired" };
+
+  const { data: passkey } = await admin
+    .from("passkeys")
+    .select("id, user_id, public_key, counter, transports")
+    .eq("id", response.id)
+    .maybeSingle();
+  if (!passkey) return { ok: false, error: "unknown_passkey" };
+
+  const cfg = config ?? getWebAuthnConfig();
+  let result;
+  try {
+    result = await verify({
+      response,
+      expectedChallenge: challenge.challenge,
+      expectedOrigin: cfg.origin,
+      expectedRPID: cfg.rpID,
+      requireUserVerification: true,
+      credential: {
+        id: passkey.id,
+        publicKey: isoBase64URL.toBuffer(passkey.public_key),
+        counter: Number(passkey.counter),
+        transports: passkey.transports ?? undefined,
+      },
+    });
+  } catch {
+    return { ok: false, error: "verification_failed" };
+  }
+  if (!result.verified) return { ok: false, error: "verification_failed" };
+
+  await admin
+    .from("passkeys")
+    .update({
+      counter: result.authenticationInfo.newCounter,
+      last_used_at: new Date().toISOString(),
+    })
+    .eq("id", passkey.id);
+  return { ok: true, userId: passkey.user_id };
+}
+
+export async function finishPasskeyRegistrationCore(
+  admin: SupabaseClient,
+  userId: string,
+  challengeId: string,
+  response: RegistrationResponseJSON,
+  verify: VerifyRegistration,
+  config?: WebAuthnConfig,
+): Promise<{ ok: true } | { ok: false; error: PasskeyError }> {
+  const challenge = await consumeChallenge(admin, challengeId, "register");
+  if (!challenge || challenge.userId !== userId) return { ok: false, error: "expired" };
+
+  const cfg = config ?? getWebAuthnConfig();
+  let result;
+  try {
+    result = await verify({
+      response,
+      expectedChallenge: challenge.challenge,
+      expectedOrigin: cfg.origin,
+      expectedRPID: cfg.rpID,
+      requireUserVerification: true,
+    });
+  } catch {
+    return { ok: false, error: "verification_failed" };
+  }
+  if (!result.verified || !result.registrationInfo) {
+    return { ok: false, error: "verification_failed" };
+  }
+
+  const { credential } = result.registrationInfo;
+  const { error } = await admin.from("passkeys").insert({
+    id: credential.id,
+    user_id: userId,
+    public_key: isoBase64URL.fromBuffer(credential.publicKey),
+    counter: credential.counter,
+    transports: credential.transports ?? null,
+  });
+  if (error) return { ok: false, error: "verification_failed" };
+  return { ok: true };
+}

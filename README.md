@@ -41,6 +41,14 @@ copiandoli dall'output di `npx supabase status -o env`:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | `ANON_KEY`                         |
 | `SUPABASE_SERVICE_ROLE_KEY`      | `SERVICE_ROLE_KEY`                 |
 
+Per l'accesso opzionale con Face ID / Touch ID (passkey) aggiungi anche, nello stesso file:
+
+```
+WEBAUTHN_RP_ID=localhost
+WEBAUTHN_ORIGIN=http://localhost:3000
+WEBAUTHN_RP_NAME=Festa
+```
+
 Poi:
 
 ```bash
@@ -88,7 +96,7 @@ Il bucket privato `proofs` per le foto viene creato dalle migrazioni.
 1. Pubblica il codice su un repository GitHub (privato va bene).
 2. Su https://vercel.com crea un account (Hobby, gratuito) → **Add New → Project** → importa il
    repository. In alternativa, da terminale: `npx vercel` (e poi `npx vercel --prod`).
-3. In **Environment Variables** aggiungi esattamente queste tre:
+3. In **Environment Variables** aggiungi esattamente queste tre (più le tre per le passkey, qui sotto):
 
    | Nome                            | Valore                          |
    | ------------------------------- | ------------------------------- |
@@ -98,6 +106,17 @@ Il bucket privato `proofs` per le foto viene creato dalle migrazioni.
 
    **Attenzione:** `SUPABASE_SERVICE_ROLE_KEY` non deve MAI avere il prefisso `NEXT_PUBLIC_`:
    finirebbe nel browser di tutti gli invitati e darebbe accesso totale al database.
+
+   Per le passkey (Face ID / impronta) aggiungi anche queste tre, con il dominio di produzione:
+
+   | Nome               | Valore                                                          |
+   | ------------------ | --------------------------------------------------------------- |
+   | `WEBAUTHN_RP_ID`   | il dominio Vercel senza schema, es. `nome.vercel.app`           |
+   | `WEBAUTHN_ORIGIN`  | `https://` + lo stesso dominio, es. `https://nome.vercel.app`   |
+   | `WEBAUTHN_RP_NAME` | `Festa`                                                         |
+
+   Se manca una di queste variabili le passkey non funzionano, ma username + PIN continua a
+   funzionare normalmente. Esegui anche la migrazione `0005_passkeys.sql` sul database Supabase.
 4. Premi **Deploy**. Al termine l'indirizzo `https://<nome>.vercel.app` deve rispondere. Se cambi le
    variabili in seguito, serve un nuovo deploy (**Deployments → Redeploy**).
 
@@ -156,6 +175,12 @@ sull'indirizzo di produzione.
 - [ ] Registrazione tardiva (un nuovo invitato dopo l'avvio delle missioni riceve le sue missioni)
 - [ ] Classifica nascosta agli invitati, poi svelata dall'host
 - [ ] Chiusura serata: gli invii di prove vengono bloccati
+- [ ] Passkey in locale su Mac con Touch ID (Safari o Chrome su `http://localhost:3000`): da `/home`
+      premi "Attiva", cancella i cookie, entra da `/login` con "Accedi con Face ID / impronta"
+- [ ] Passkey su iPhone (Face ID, Safari) e Android (impronta, Chrome) in produzione: attiva da
+      `/home`, chiudi il browser, cancella i dati del sito, accedi con la passkey
+- [ ] Apri il link del QR da un'app lettore QR con browser interno: se le passkey non sono supportate
+      il bottone non compare e username + PIN funziona
 
 ---
 

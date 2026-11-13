@@ -6,6 +6,7 @@ import type { Phase } from "@/lib/types";
 import { PhaseListener } from "@/components/guest/PhaseListener";
 import { MissionList } from "@/components/guest/MissionList";
 import { loadMissions } from "@/lib/missions/load";
+import { PasskeyOffer } from "@/components/guest/PasskeyOffer";
 import { RulesCard } from "@/components/guest/RulesCard";
 import { SongForm } from "@/components/guest/SongForm";
 import { SongList } from "@/components/guest/SongList";
@@ -27,7 +28,7 @@ async function HomeContent() {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return <ProfileError />;
 
-  const [profileRes, settingsRes, sectionsRes, songsRes] = await Promise.all([
+  const [profileRes, settingsRes, sectionsRes, songsRes, passkeysRes] = await Promise.all([
     supabase
       .from("profiles")
       .select("display_name, rules_accepted_at")
@@ -46,6 +47,7 @@ async function HomeContent() {
       .from("song_requests")
       .select("id, title, artist, link")
       .order("created_at"),
+    supabase.from("passkeys").select("id", { count: "exact", head: true }),
   ]);
 
   const profile = profileRes.data;
@@ -63,6 +65,7 @@ async function HomeContent() {
     <>
       <PhaseListener initialPhase={phase} />
       <h1 className="text-2xl font-bold">Ciao {profile.display_name}!</h1>
+      <PasskeyOffer hasPasskey={(passkeysRes.count ?? 0) > 0} />
       {phase === "arrival" ? (
         <>
           <RulesCard sections={sections} accepted={!!profile.rules_accepted_at} />
