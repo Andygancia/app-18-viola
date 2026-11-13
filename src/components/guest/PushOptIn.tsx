@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { InstallGuide } from "@/components/guest/InstallGuide";
 import { deletePushSubscription, savePushSubscription } from "@/lib/push/actions";
-import { getPushSupport, isIOS, type PushSupport } from "@/lib/push/support";
+import { getPushSupport, isIOS, pushOptInView, type PushSupport } from "@/lib/push/support";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -70,32 +70,46 @@ async function subscribeAndSave(): Promise<void> {
 
 export function PushOptIn() {
   const [support, setSupport] = useState<PushSupport | null>(null);
+  // null = not checked yet, true = a subscription exists, false = subscribing failed.
+  const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (!VAPID_PUBLIC_KEY) return;
     const s = readSupport();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser capabilities are only known after mount
     setSupport(s);
-    if (s === "granted" && VAPID_PUBLIC_KEY) {
-      subscribeAndSave().catch(() => {});
+    if (s === "granted") {
+      subscribeAndSave().then(
+        () => setSubscribed(true),
+        () => {
+          setSubscribed(false);
+          setError(true);
+        },
+      );
     }
   }, []);
 
-  if (!support || support === "unsupported") return null;
-  if (support === "needs_install") return <InstallGuide />;
+  const view = pushOptInView(!!VAPID_PUBLIC_KEY, support, subscribed);
+  if (view === "hidden") return null;
+  if (view === "install") return <InstallGuide />;
 
   async function enable() {
     setError(false);
     try {
       const permission = await Notification.requestPermission();
-      if (permission === "granted") {
-        setDisabledByUser(false);
-        await subscribeAndSave();
+      if (permission !== "granted") {
+        setSupport(readSupport());
+        return;
       }
+      setDisabledByUser(false);
+      await subscribeAndSave();
+      setSubscribed(true);
       setSupport(readSupport());
     } catch {
+      // Keep the prompt visible with the error: the permission alone is not "active".
+      setSubscribed(false);
       setError(true);
-      setSupport(readSupport());
     }
   }
 
@@ -109,6 +123,7 @@ export function PushOptIn() {
         await deletePushSubscription(endpoint);
       }
       setDisabledByUser(true);
+      setSubscribed(null);
       setSupport(readSupport());
     } catch {
       setError(true);
@@ -116,14 +131,14 @@ export function PushOptIn() {
   }
 
   const box = "rounded-xl border border-zinc-200 bg-white p-3 text-sm text-zinc-900";
-  if (support === "denied") {
+  if (view === "denied") {
     return (
       <p className={box}>
         Hai bloccato le notifiche. Puoi riattivarle dalle impostazioni del browser.
       </p>
     );
   }
-  if (support === "granted") {
+  if (view === "active") {
     return (
       <p className={`${box} flex items-center justify-between`}>
         <span>Notifiche attive</span>
@@ -145,7 +160,7 @@ export function PushOptIn() {
       </button>
       {error && (
         <p role="alert" className="mt-2 text-red-600">
-          Non siamo riusciti ad attivare le notifiche. Riprova.
+          Non è stato possibile attivare le notifiche, riprova.
         </p>
       )}
     </section>

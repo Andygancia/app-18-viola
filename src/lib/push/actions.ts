@@ -3,6 +3,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
+const MAX_SUBSCRIPTIONS = 5;
+
 type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
 
 async function currentUserId(): Promise<string> {
@@ -19,18 +21,33 @@ export async function savePushSubscription(sub: Sub): Promise<void> {
     !sub.endpoint.startsWith("https://") ||
     sub.endpoint.length > 2048 ||
     typeof sub.keys?.p256dh !== "string" ||
-    typeof sub.keys?.auth !== "string"
+    typeof sub.keys?.auth !== "string" ||
+    sub.keys.p256dh.length === 0 ||
+    sub.keys.auth.length === 0 ||
+    sub.keys.p256dh.length > 256 ||
+    sub.keys.auth.length > 256
   ) {
     throw new Error("Invalid subscription");
   }
   // Service role: the same browser endpoint may move between guests on a shared device.
-  const { error } = await createAdminClient()
+  const admin = createAdminClient();
+  const { error } = await admin
     .from("push_subscriptions")
     .upsert(
       { user_id: userId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
       { onConflict: "endpoint" },
     );
   if (error) throw new Error(error.message);
+
+  // Keep at most 5 subscriptions per guest: drop the oldest beyond that.
+  const { data: rows } = await admin
+    .from("push_subscriptions")
+    .select("id")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+  const stale = (rows ?? []).slice(MAX_SUBSCRIPTIONS).map((r) => r.id as number);
+  if (stale.length > 0) await admin.from("push_subscriptions").delete().in("id", stale);
 }
 
 export async function deletePushSubscription(endpoint: string): Promise<void> {

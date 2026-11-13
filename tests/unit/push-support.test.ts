@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPushSupport, isIOS } from "@/lib/push/support";
+import { getPushSupport, isIOS, pushOptInView } from "@/lib/push/support";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
@@ -48,4 +48,25 @@ describe("getPushSupport", () => {
   it("granted", () => {
     expect(getPushSupport({ ...full, permission: "granted" })).toBe("granted");
   });
+});
+
+describe("pushOptInView", () => {
+  it("hidden when push is not configured, even on iOS", () => {
+    expect(pushOptInView(false, "needs_install", null)).toBe("hidden");
+    expect(pushOptInView(false, "prompt", null)).toBe("hidden");
+  });
+  it("hidden when unsupported or not yet known", () => {
+    expect(pushOptInView(true, "unsupported", null)).toBe("hidden");
+    expect(pushOptInView(true, null, null)).toBe("hidden");
+  });
+  it("install guide and denied", () => {
+    expect(pushOptInView(true, "needs_install", null)).toBe("install");
+    expect(pushOptInView(true, "denied", null)).toBe("denied");
+  });
+  it("granted shows active only with a real subscription", () => {
+    expect(pushOptInView(true, "granted", true)).toBe("active");
+    expect(pushOptInView(true, "granted", null)).toBe("hidden");
+    expect(pushOptInView(true, "granted", false)).toBe("prompt");
+  });
+  it("prompt", () => expect(pushOptInView(true, "prompt", null)).toBe("prompt"));
 });

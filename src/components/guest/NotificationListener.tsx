@@ -6,13 +6,19 @@ import { createClient } from "@/lib/supabase/browser";
 
 type Toast = { id: number; title: string; body: string };
 
-function ding() {
+function createAudioContext(): AudioContext | null {
   try {
     const Ctx =
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
+    return Ctx ? new Ctx() : null;
+  } catch {
+    return null;
+  }
+}
+
+function ding(ctx: AudioContext) {
+  try {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";
@@ -22,7 +28,6 @@ function ding() {
     osc.connect(gain).connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.2);
-    osc.onended = () => void ctx.close();
   } catch {
     // Sound is optional.
   }
@@ -31,11 +36,13 @@ function ding() {
 export function NotificationListener() {
   const router = useRouter();
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const interacted = useRef(false);
+  const audio = useRef<AudioContext | null>(null);
 
   useEffect(() => {
+    // One shared context, created and resumed inside the first user gesture (iOS needs this).
     const mark = () => {
-      interacted.current = true;
+      if (!audio.current) audio.current = createAudioContext();
+      void audio.current?.resume().catch(() => {});
     };
     window.addEventListener("pointerdown", mark, { once: true });
     window.addEventListener("keydown", mark, { once: true });
@@ -51,7 +58,7 @@ export function NotificationListener() {
           const n = payload.new as { id: number; title: string; body: string };
           setToasts((t) => [...t, { id: n.id, title: n.title, body: n.body }]);
           timers.push(setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), 5000));
-          if (interacted.current) ding();
+          if (audio.current) ding(audio.current);
           navigator.vibrate?.(200);
           router.refresh();
         },
@@ -62,6 +69,8 @@ export function NotificationListener() {
       window.removeEventListener("pointerdown", mark);
       window.removeEventListener("keydown", mark);
       timers.forEach(clearTimeout);
+      void audio.current?.close().catch(() => {});
+      audio.current = null;
       supabase.removeChannel(channel);
     };
   }, [router]);

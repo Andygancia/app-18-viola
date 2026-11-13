@@ -307,11 +307,15 @@ declare
   recipients uuid[];
   total int := 0;
 begin
+  if (select phase from public.event_settings where id = 1) <> 'missions' then
+    return 0;
+  end if;
   for a in
     select asg.id, asg.user_id, asg.group_id, m.title
     from public.assignments asg
     join public.missions m on m.id = asg.mission_id
-    where asg.expires_at between now() + interval '4 minutes' and now() + interval '5 minutes'
+    where m.active
+      and asg.expires_at between now() + interval '4 minutes' and now() + interval '5 minutes'
       and asg.reminded_at is null
       and not exists (
         select 1 from public.submissions s

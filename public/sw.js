@@ -22,7 +22,13 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/home";
+  let url = (event.notification.data && event.notification.data.url) || "/home";
+  try {
+    // Only ever open or navigate to pages of this app.
+    if (new URL(url, self.location.origin).origin !== self.location.origin) url = "/home";
+  } catch {
+    url = "/home";
+  }
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {

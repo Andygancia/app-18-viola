@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   const { createAdminClient } = await import("@/lib/supabase/admin");
   setVapidDetails(subject, publicKey, privateKey);
   const result = await dispatchNotification(createAdminClient(), notificationId, (sub, payload) =>
-    sendNotification(sub, payload),
+    sendNotification(sub, payload, { TTL: 3600, timeout: 5000 }),
   );
   return NextResponse.json(result);
 }

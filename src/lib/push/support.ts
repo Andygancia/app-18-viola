@@ -20,3 +20,24 @@ export function getPushSupport(env: {
   if (env.permission === "granted") return "granted";
   return "prompt";
 }
+
+export type PushOptInView = "hidden" | "install" | "denied" | "active" | "prompt";
+
+/**
+ * What the opt-in box shows. "Active" only when a subscription really exists
+ * (subscribed === true); null means "still checking", false means it failed.
+ */
+export function pushOptInView(
+  configured: boolean,
+  support: PushSupport | null,
+  subscribed: boolean | null,
+): PushOptInView {
+  if (!configured || support === null || support === "unsupported") return "hidden";
+  if (support === "needs_install") return "install";
+  if (support === "denied") return "denied";
+  if (support === "granted") {
+    if (subscribed === true) return "active";
+    return subscribed === null ? "hidden" : "prompt";
+  }
+  return "prompt";
+}

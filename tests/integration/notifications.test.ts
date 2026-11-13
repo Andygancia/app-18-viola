@@ -180,6 +180,25 @@ describe("notifications", () => {
     expect(rows[0].body).toBe("Scade presto");
   });
 
+  it("no reminder after the party is finished or for inactive missions", async () => {
+    const { guests } = await setup(2);
+    const id = await expiring(guests);
+    await setPhase("finished");
+    await admin.rpc("send_expiry_reminders");
+    expect(await notifs("expiry_reminder")).toHaveLength(0);
+    await setPhase("missions");
+    await admin.from("missions").update({ active: false }).eq("title", "Scade presto");
+    await admin.rpc("send_expiry_reminders");
+    expect(await notifs("expiry_reminder")).toHaveLength(0);
+    expect(id).toBeGreaterThan(0);
+  });
+
+  it("guest cannot run send_expiry_reminders", async () => {
+    const { guests } = await setup(1);
+    const { error } = await guests[0].client.rpc("send_expiry_reminders");
+    expect(error).not.toBeNull();
+  });
+
   it("no reminder when already submitted", async () => {
     const { guests } = await setup(2);
     const id = await expiring(guests);
@@ -329,7 +348,18 @@ describe("notifications", () => {
   });
 
   it("dispatch route rejects wrong secret", async () => {
+    const previous = process.env.PUSH_DISPATCH_SECRET;
     process.env.PUSH_DISPATCH_SECRET = "s".repeat(40);
+    try {
+      await routeRejects();
+    } finally {
+      if (previous === undefined) delete process.env.PUSH_DISPATCH_SECRET;
+      else process.env.PUSH_DISPATCH_SECRET = previous;
+    }
+  });
+});
+
+async function routeRejects() {
     const { POST } = await import("@/app/api/push/dispatch/route");
     const bad = await POST(
       new Request("http://localhost/api/push/dispatch", {
@@ -343,5 +373,4 @@ describe("notifications", () => {
       new Request("http://localhost/api/push/dispatch", { method: "POST", body: "{}" }),
     );
     expect(none.status).toBe(401);
-  });
-});
+}
