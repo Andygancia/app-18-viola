@@ -163,7 +163,10 @@ describe("notifications", () => {
     const id = await assign({ mission_id: m, user_id: guests[0].id });
     await admin
       .from("assignments")
-      .update({ expires_at: new Date(Date.now() + 4.5 * 60_000).toISOString() })
+      .update({
+        released_at: new Date(Date.now() - 30 * 60_000).toISOString(),
+        expires_at: new Date(Date.now() + 4.5 * 60_000).toISOString(),
+      })
       .eq("id", id);
     return id;
   }
@@ -191,6 +194,34 @@ describe("notifications", () => {
     await admin.rpc("send_expiry_reminders");
     expect(await notifs("expiry_reminder")).toHaveLength(0);
     expect(id).toBeGreaterThan(0);
+  });
+
+  it("reminder window is anything up to 5 minutes left, but not already expired", async () => {
+    const { guests } = await setup(2);
+    const id = await expiring(guests);
+    await admin
+      .from("assignments")
+      .update({ expires_at: new Date(Date.now() + 2 * 60_000).toISOString() })
+      .eq("id", id);
+    await admin.rpc("send_expiry_reminders");
+    expect(await notifs("expiry_reminder")).toHaveLength(1);
+
+    await admin.from("notifications").delete().eq("kind", "expiry_reminder");
+    await admin
+      .from("assignments")
+      .update({ reminded_at: null, expires_at: new Date(Date.now() - 60_000).toISOString() })
+      .eq("id", id);
+    await admin.rpc("send_expiry_reminders");
+    expect(await notifs("expiry_reminder")).toHaveLength(0);
+  });
+
+  it("no reminder for missions that last 5 minutes or less", async () => {
+    const { guests } = await setup(2);
+    await setPhase("missions");
+    const m = await mission({ title: "Lampo", duration_minutes: 4 });
+    await assign({ mission_id: m, user_id: guests[0].id });
+    await admin.rpc("send_expiry_reminders");
+    expect(await notifs("expiry_reminder")).toHaveLength(0);
   });
 
   it("guest cannot run send_expiry_reminders", async () => {

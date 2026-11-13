@@ -82,6 +82,39 @@ describe("timed missions", () => {
     expect(a.expires_at).toBeNull();
   });
 
+  it("extending a deadline updates existing assignments and re-arms the reminder", async () => {
+    const { guests } = await setup(2);
+    await setPhase("missions");
+    const deadline = Date.now() + 10 * 60_000;
+    const m = await mission({ deadline_at: new Date(deadline).toISOString() });
+    const a = await assign(m, guests[0].id);
+    near(a.expires_at, deadline);
+    await admin.from("assignments").update({ reminded_at: new Date().toISOString() }).eq("id", a.id);
+
+    const later = Date.now() + 90 * 60_000;
+    await admin.from("missions").update({ deadline_at: new Date(later).toISOString() }).eq("id", m);
+    const { data } = await admin.from("assignments").select("expires_at, reminded_at").eq("id", a.id).single();
+    near(data!.expires_at, later);
+    expect(data!.reminded_at).toBeNull();
+  });
+
+  it("changing the duration recomputes expiry, shortening keeps reminded_at, clearing both gives null", async () => {
+    const { guests } = await setup(2);
+    await setPhase("missions");
+    const m = await mission({ duration_minutes: 30 });
+    const a = await assign(m, guests[0].id);
+    await admin.from("assignments").update({ reminded_at: new Date().toISOString() }).eq("id", a.id);
+
+    await admin.from("missions").update({ duration_minutes: 10 }).eq("id", m);
+    let { data } = await admin.from("assignments").select("expires_at, reminded_at").eq("id", a.id).single();
+    near(data!.expires_at, Date.parse(a.released_at) + 10 * 60_000);
+    expect(data!.reminded_at).not.toBeNull();
+
+    await admin.from("missions").update({ duration_minutes: null }).eq("id", m);
+    ({ data } = await admin.from("assignments").select("expires_at, reminded_at").eq("id", a.id).single());
+    expect(data!.expires_at).toBeNull();
+  });
+
   it("submission after expiry rejected", async () => {
     const { guests } = await setup(2);
     await setPhase("missions");

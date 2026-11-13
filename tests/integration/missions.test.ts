@@ -277,3 +277,91 @@ describe("host mission management", () => {
     expect(dl.error).not.toBeNull();
   });
 });
+
+describe("final-review fixes", () => {
+  beforeEach(resetDb);
+
+  it("inactive missions cannot be submitted", async () => {
+    const guests = await setup();
+    const a = guests[0];
+    await startMissionsPhase(admin);
+    const { data: asg } = await admin
+      .from("assignments")
+      .select("id, mission_id")
+      .eq("user_id", a.id)
+      .limit(1)
+      .single();
+    await admin.from("missions").update({ active: false, requires_photo: false }).eq("id", asg!.mission_id);
+    const res = await createSubmissionCore(a.client, a.id, { assignmentId: asg!.id, photoPath: null });
+    expect(res).toEqual({ ok: false, error: "inactive" });
+  });
+
+  const specific = (target: string, id?: number) => ({
+    id,
+    kind: "specific" as const,
+    title: "Per qualcuno",
+    description: "",
+    points: 10,
+    requiresPhoto: false,
+    targetUserId: target,
+    active: true,
+  });
+
+  it("changing a specific mission's target drops the old unsubmitted assignment", async () => {
+    const [a, b] = await setup();
+    await startMissionsPhase(admin);
+    const res = await upsertMissionCore(admin, specific(a.id));
+    if (!res.ok) throw new Error("upsert failed");
+    await upsertMissionCore(admin, specific(b.id, res.id));
+    const { data } = await admin.from("assignments").select("user_id").eq("mission_id", res.id);
+    expect(data?.map((r) => r.user_id)).toEqual([b.id]);
+  });
+
+  it("changing the target keeps the old assignment when it has submissions", async () => {
+    const [a, b] = await setup();
+    await startMissionsPhase(admin);
+    const res = await upsertMissionCore(admin, specific(a.id));
+    if (!res.ok) throw new Error("upsert failed");
+    const { data: asg } = await admin
+      .from("assignments")
+      .select("id")
+      .eq("mission_id", res.id)
+      .eq("user_id", a.id)
+      .single();
+    const sub = await createSubmissionCore(a.client, a.id, { assignmentId: asg!.id, photoPath: null });
+    expect(sub.ok).toBe(true);
+    await upsertMissionCore(admin, specific(b.id, res.id));
+    const { data } = await admin.from("assignments").select("user_id").eq("mission_id", res.id);
+    expect(data?.map((r) => r.user_id).sort()).toEqual([a.id, b.id].sort());
+  });
+
+  it("database length and format checks", async () => {
+    const [a] = await setup();
+    const song = (f: Record<string, unknown>) =>
+      a.client.from("song_requests").insert({ user_id: a.id, title: "t", artist: "x", ...f });
+    expect((await song({ title: "x".repeat(121) })).error).not.toBeNull();
+    expect((await song({ artist: "x".repeat(121) })).error).not.toBeNull();
+    expect((await song({ link: "http://example.com" })).error).not.toBeNull();
+    expect((await song({ link: "https://example.com/" + "x".repeat(500) })).error).not.toBeNull();
+    expect((await song({ link: "https://example.com/ok" })).error).toBeNull();
+
+    expect((await a.client.from("profiles").update({ display_name: "   " }).eq("id", a.id)).error).not.toBeNull();
+    expect(
+      (await a.client.from("profiles").update({ display_name: "x".repeat(41) }).eq("id", a.id)).error,
+    ).not.toBeNull();
+  });
+
+  it("proofs bucket limits size and type", async () => {
+    const { data } = await admin.storage.getBucket("proofs");
+    expect(data?.file_size_limit).toBe(5242880);
+    expect(data?.allowed_mime_types).toEqual(["image/jpeg"]);
+  });
+
+  it("guests cannot insert push subscriptions directly", async () => {
+    const [a] = await setup();
+    const { error } = await a.client
+      .from("push_subscriptions")
+      .insert({ user_id: a.id, endpoint: "https://push.example/x", p256dh: "k", auth: "a" });
+    expect(error).not.toBeNull();
+  });
+});

@@ -51,6 +51,40 @@ create trigger set_assignment_expiry
   before insert on public.assignments
   for each row execute function public.set_assignment_expiry();
 
+-- Editing a mission's duration/deadline re-computes the expiry of its existing assignments.
+create or replace function public.refresh_assignment_expiry()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.assignments a
+  set expires_at = least(
+        case when new.duration_minutes is not null
+             then a.released_at + new.duration_minutes * interval '1 minute' end,
+        new.deadline_at),
+      -- a later expiry re-arms the 5-minute reminder
+      reminded_at = case
+        when least(
+               case when new.duration_minutes is not null
+                    then a.released_at + new.duration_minutes * interval '1 minute' end,
+               new.deadline_at) > a.expires_at
+          or a.expires_at is null
+        then null else a.reminded_at end
+  where a.mission_id = new.id;
+  return new;
+end;
+$$;
+
+drop trigger if exists refresh_assignment_expiry on public.missions;
+create trigger refresh_assignment_expiry
+  after update of duration_minutes, deadline_at on public.missions
+  for each row
+  when (old.duration_minutes is distinct from new.duration_minutes
+        or old.deadline_at is distinct from new.deadline_at)
+  execute function public.refresh_assignment_expiry();
+
 -- Submissions must be made before the assignment expires.
 drop policy if exists submissions_guest_insert on public.submissions;
 create policy submissions_guest_insert on public.submissions for insert to authenticated

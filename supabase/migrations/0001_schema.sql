@@ -3,7 +3,7 @@
 create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   username text unique not null check (username ~ '^[a-z0-9_.]{3,20}$'),
-  display_name text not null,
+  display_name text not null check (btrim(display_name) <> '' and char_length(display_name) <= 40),
   is_host boolean not null default false,
   rules_accepted_at timestamptz,
   checked_in_at timestamptz default now(),
@@ -32,9 +32,9 @@ create table public.info_sections (
 create table public.song_requests (
   id bigint generated always as identity primary key,
   user_id uuid not null references public.profiles (id) on delete cascade,
-  title text not null,
-  artist text not null,
-  link text,
+  title text not null check (char_length(title) <= 120),
+  artist text not null check (char_length(artist) <= 120),
+  link text check (link is null or (char_length(link) <= 500 and link ~ '^https://')),
   played boolean not null default false,
   created_at timestamptz default now()
 );
@@ -76,7 +76,7 @@ create table public.submissions (
   assignment_id bigint not null references public.assignments (id) on delete cascade,
   submitted_by uuid not null references public.profiles (id) on delete cascade,
   photo_path text,
-  note text,
+  note text check (char_length(note) <= 500),
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   created_at timestamptz default now(),
   reviewed_at timestamptz

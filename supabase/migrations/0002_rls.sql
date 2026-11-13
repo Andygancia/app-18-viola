@@ -168,8 +168,10 @@ create policy submissions_host_update on public.submissions for update to authen
   using (public.is_host()) with check (public.is_host());
 
 -- Storage: private bucket for proof photos.
-insert into storage.buckets (id, name, public) values ('proofs', 'proofs', false)
-  on conflict (id) do update set public = false;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('proofs', 'proofs', false, 5242880, '{image/jpeg}')
+  on conflict (id) do update set
+    public = false, file_size_limit = 5242880, allowed_mime_types = '{image/jpeg}';
 
 create policy proofs_guest_insert on storage.objects for insert to authenticated
   with check (bucket_id = 'proofs' and (storage.foldername(name))[1] = auth.uid()::text);

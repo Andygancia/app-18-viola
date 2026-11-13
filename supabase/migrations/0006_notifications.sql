@@ -40,8 +40,7 @@ create table public.push_subscriptions (
 create index push_subscriptions_user_idx on public.push_subscriptions (user_id);
 
 alter table public.push_subscriptions enable row level security;
-create policy push_subscriptions_insert_own on public.push_subscriptions for insert to authenticated
-  with check (user_id = auth.uid());
+-- Rows are written by server actions with the service role: no insert policy.
 create policy push_subscriptions_select_own on public.push_subscriptions for select to authenticated
   using (user_id = auth.uid());
 create policy push_subscriptions_delete_own on public.push_subscriptions for delete to authenticated
@@ -315,8 +314,11 @@ begin
     from public.assignments asg
     join public.missions m on m.id = asg.mission_id
     where m.active
-      and asg.expires_at between now() + interval '4 minutes' and now() + interval '5 minutes'
+      and asg.expires_at > now()
+      and asg.expires_at <= now() + interval '5 minutes'
       and asg.reminded_at is null
+      -- skip short missions: a 5-minute warning would fire right at release
+      and asg.expires_at - asg.released_at > interval '5 minutes'
       and not exists (
         select 1 from public.submissions s
         where s.assignment_id = asg.id and s.status in ('pending', 'approved'))
