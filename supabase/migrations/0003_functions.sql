@@ -59,3 +59,67 @@ begin
   return new;
 end;
 $$;
+
+-- Scoring. Each approved submission counts once per assignment; group
+-- assignments count for every member of the group.
+create or replace function public.leaderboard()
+returns table (user_id uuid, display_name text, points int, completed int)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_host()
+     and not coalesce((select leaderboard_visible from public.event_settings where id = 1), false) then
+    raise exception 'leaderboard_hidden';
+  end if;
+  return query
+  with scored as (
+    select p.id as uid, a.id as aid, m.points as pts
+    from public.profiles p
+    join public.assignments a
+      on a.user_id = p.id
+      or a.group_id = (select gm.group_id from public.group_members gm where gm.user_id = p.id)
+    join public.missions m on m.id = a.mission_id
+    where not p.is_host
+      and exists (
+        select 1 from public.submissions s
+        where s.assignment_id = a.id and s.status = 'approved'
+      )
+  )
+  select p.id, p.display_name, coalesce(sum(sc.pts), 0)::int, count(sc.aid)::int
+  from public.profiles p
+  left join scored sc on sc.uid = p.id
+  where not p.is_host
+  group by p.id, p.display_name
+  order by 3 desc, p.display_name asc;
+end;
+$$;
+
+revoke execute on function public.leaderboard() from public, anon;
+grant execute on function public.leaderboard() to authenticated;
+
+-- The caller's own total, available even while the leaderboard is hidden.
+create or replace function public.my_points()
+returns int
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(sum(m.points), 0)::int
+  from public.assignments a
+  join public.missions m on m.id = a.mission_id
+  where (
+      a.user_id = auth.uid()
+      or a.group_id = (select gm.group_id from public.group_members gm where gm.user_id = auth.uid())
+    )
+    and exists (
+      select 1 from public.submissions s
+      where s.assignment_id = a.id and s.status = 'approved'
+    );
+$$;
+
+revoke execute on function public.my_points() from public, anon;
+grant execute on function public.my_points() to authenticated;

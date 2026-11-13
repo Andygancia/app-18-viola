@@ -56,6 +56,8 @@ async function HomeContent() {
   const sections = sectionsRes.data ?? [];
   const songs = songsRes.data ?? [];
   const missions = phase === "arrival" ? null : await loadMissions(supabase, auth.user.id);
+  // my_points works even while the leaderboard is hidden.
+  const { data: myPoints } = phase === "arrival" ? { data: null } : await supabase.rpc("my_points");
 
   return (
     <>
@@ -70,6 +72,14 @@ async function HomeContent() {
       ) : (
         <>
           <RulesCard sections={sections} accepted collapsible />
+          <p className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900">
+            <span>
+              I tuoi punti: <strong>{typeof myPoints === "number" ? myPoints : 0}</strong>
+            </span>
+            <Link href="/leaderboard" className="underline">
+              Classifica
+            </Link>
+          </p>
           {missions && <MissionList data={missions} phase={phase} serverNow={new Date().toISOString()} />}
         </>
       )}

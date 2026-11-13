@@ -34,6 +34,7 @@ export async function proxy(request: NextRequest) {
   const protectedPath =
     pathname === "/home" ||
     pathname.startsWith("/home/") ||
+    pathname === "/leaderboard" ||
     pathname === "/host" ||
     pathname.startsWith("/host/");
 

@@ -16,6 +16,10 @@ async function GuestsPageContent() {
     .select("id, username, display_name, checked_in_at, rules_accepted_at, is_host")
     .order("created_at");
   const guests = data ?? [];
+  const { data: board } = await supabase.rpc("leaderboard");
+  const points = new Map<string, number>(
+    ((board ?? []) as { user_id: string; points: number }[]).map((r) => [r.user_id, r.points]),
+  );
 
   return (
     <>
@@ -26,6 +30,7 @@ async function GuestsPageContent() {
             <tr>
               <th className="p-2">Nome</th>
               <th className="p-2">Username</th>
+              <th className="p-2">Punti</th>
               <th className="p-2">Check-in</th>
               <th className="p-2">Regole</th>
               <th className="p-2">Presenza</th>
@@ -36,6 +41,7 @@ async function GuestsPageContent() {
               <tr key={g.id} className="border-t border-zinc-200">
                 <td className="p-2">{g.display_name}</td>
                 <td className="p-2">{g.username}</td>
+                <td className="p-2">{g.is_host ? "-" : (points.get(g.id) ?? 0)}</td>
                 <td className="p-2">
                   {g.checked_in_at ? fmt.format(new Date(g.checked_in_at)) : "-"}
                 </td>
