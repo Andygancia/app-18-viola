@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { validateSong } from "@/lib/songs";
+import { createSubmissionCore, type SubmissionResult } from "@/lib/missions/submit";
 
 export async function acceptRules(): Promise<void> {
   const supabase = await createClient();
@@ -42,4 +43,18 @@ export async function deleteSong(id: number): Promise<void> {
   const supabase = await createClient();
   await supabase.from("song_requests").delete().eq("id", id);
   revalidatePath("/home");
+}
+
+export async function createSubmission(input: {
+  id?: string;
+  assignmentId: number;
+  photoPath: string | null;
+  note?: string;
+}): Promise<SubmissionResult> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { ok: false, error: "unknown" };
+  const res = await createSubmissionCore(supabase, data.user.id, input);
+  if (res.ok) revalidatePath("/home");
+  return res;
 }

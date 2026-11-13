@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Phase } from "@/lib/types";
 import { PhaseListener } from "@/components/guest/PhaseListener";
+import { MissionList } from "@/components/guest/MissionList";
+import { loadMissions } from "@/lib/missions/load";
 import { RulesCard } from "@/components/guest/RulesCard";
 import { SongForm } from "@/components/guest/SongForm";
 import { SongList } from "@/components/guest/SongList";
@@ -53,6 +55,7 @@ async function HomeContent() {
   const phase = settings.phase as Phase;
   const sections = sectionsRes.data ?? [];
   const songs = songsRes.data ?? [];
+  const missions = phase === "arrival" ? null : await loadMissions(supabase, auth.user.id);
 
   return (
     <>
@@ -67,7 +70,7 @@ async function HomeContent() {
       ) : (
         <>
           <RulesCard sections={sections} accepted collapsible />
-          {/* MissionList (Task 7) */}
+          {missions && <MissionList data={missions} phase={phase} />}
         </>
       )}
     </>

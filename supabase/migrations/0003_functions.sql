@@ -37,3 +37,25 @@ begin
   end if;
 end;
 $$;
+
+-- Submissions: the client never chooses status; auto_approve skips the host review.
+create or replace function public.set_submission_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  auto boolean;
+begin
+  select auto_approve into auto from public.event_settings where id = 1;
+  if coalesce(auto, false) then
+    new.status := 'approved';
+    new.reviewed_at := now();
+  else
+    new.status := 'pending';
+    new.reviewed_at := null;
+  end if;
+  return new;
+end;
+$$;

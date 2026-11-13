@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { usernameToEmail } from "@/lib/auth/credentials";
 import { registerGuestCore } from "@/lib/auth/register";
 import { startMissionsPhase } from "@/lib/missions/phase";
+import { createSubmissionCore } from "@/lib/missions/submit";
 import { admin, createGuest, resetDb } from "./helpers";
 
 async function count(table: string): Promise<number> {
@@ -117,5 +118,115 @@ describe("missions phase", () => {
     await client.auth.signInWithPassword({ email: usernameToEmail("tardivo"), password: "123456" });
     const { data: visible } = await client.from("assignments").select("id, group_id");
     expect(visible!.filter((r) => r.group_id === smallest[0])).toHaveLength(2);
+  });
+});
+
+describe("submissions", () => {
+  beforeEach(resetDb);
+
+  async function groupAssignment() {
+    const guests = await setup();
+    await startMissionsPhase(admin);
+    const { data: members } = await admin.from("group_members").select("user_id, group_id");
+    const gid = members![0].group_id;
+    const [a, b] = members!.filter((m) => m.group_id === gid).map((m) => m.user_id);
+    const ga = guests.find((g) => g.id === a)!;
+    const gb = guests.find((g) => g.id === b)!;
+    const { data: asg } = await admin
+      .from("assignments")
+      .select("id")
+      .eq("group_id", gid)
+      .limit(1)
+      .single();
+    return { ga, gb, assignmentId: asg!.id as number };
+  }
+
+  it("group submission visible to all members", async () => {
+    const { ga, gb, assignmentId } = await groupAssignment();
+    const { error } = await ga.client
+      .from("submissions")
+      .insert({ assignment_id: assignmentId, submitted_by: ga.id });
+    expect(error).toBeNull();
+    const { data } = await gb.client
+      .from("submissions")
+      .select("status")
+      .eq("assignment_id", assignmentId);
+    expect(data).toEqual([{ status: "pending" }]);
+    const { error: dup } = await gb.client
+      .from("submissions")
+      .insert({ assignment_id: assignmentId, submitted_by: gb.id });
+    expect(dup?.code).toBe("23505");
+  });
+
+  it("auto approve marks submission approved", async () => {
+    const { ga, assignmentId } = await groupAssignment();
+    await admin.from("event_settings").update({ auto_approve: true }).eq("id", 1);
+    const { data, error } = await ga.client
+      .from("submissions")
+      .insert({ assignment_id: assignmentId, submitted_by: ga.id, status: "rejected" })
+      .select("status, reviewed_at")
+      .single();
+    expect(error).toBeNull();
+    expect(data?.status).toBe("approved");
+    expect(data?.reviewed_at).not.toBeNull();
+  });
+
+  it("submission rejected when phase finished", async () => {
+    const { ga, assignmentId } = await groupAssignment();
+    await admin.from("event_settings").update({ phase: "finished" }).eq("id", 1);
+    const { error } = await ga.client
+      .from("submissions")
+      .insert({ assignment_id: assignmentId, submitted_by: ga.id });
+    expect(error).not.toBeNull();
+    const id = crypto.randomUUID();
+    const res = await createSubmissionCore(ga.client, ga.id, {
+      id,
+      assignmentId,
+      photoPath: `${ga.id}/${id}.jpg`,
+    });
+    expect(res).toEqual({ ok: false, error: "phase_closed" });
+  });
+
+  it("rejected submission allows resubmit", async () => {
+    const { ga, gb, assignmentId } = await groupAssignment();
+    const { data: first } = await ga.client
+      .from("submissions")
+      .insert({ assignment_id: assignmentId, submitted_by: ga.id })
+      .select("id")
+      .single();
+    await admin.from("submissions").update({ status: "rejected" }).eq("id", first!.id);
+    const { error } = await gb.client
+      .from("submissions")
+      .insert({ assignment_id: assignmentId, submitted_by: gb.id });
+    expect(error).toBeNull();
+  });
+
+  it("core validates photo path and maps duplicates", async () => {
+    const { ga, gb, assignmentId } = await groupAssignment();
+    const id = crypto.randomUUID();
+    // wrong path (another user's folder)
+    expect(
+      await createSubmissionCore(ga.client, ga.id, {
+        id,
+        assignmentId,
+        photoPath: `${gb.id}/${id}.jpg`,
+      }),
+    ).toEqual({ ok: false, error: "unknown" });
+    // missing photo for a photo mission
+    expect(await createSubmissionCore(ga.client, ga.id, { assignmentId, photoPath: null })).toEqual({
+      ok: false,
+      error: "unknown",
+    });
+    expect(
+      await createSubmissionCore(ga.client, ga.id, { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` }),
+    ).toEqual({ ok: true });
+    const id2 = crypto.randomUUID();
+    expect(
+      await createSubmissionCore(gb.client, gb.id, {
+        id: id2,
+        assignmentId,
+        photoPath: `${gb.id}/${id2}.jpg`,
+      }),
+    ).toEqual({ ok: false, error: "already_submitted" });
   });
 });

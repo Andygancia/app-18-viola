@@ -1,0 +1,75 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { deriveMissionStatus, type MissionStatus } from "./status";
+
+export type MissionCard = {
+  assignmentId: number;
+  title: string;
+  description: string | null;
+  points: number;
+  requiresPhoto: boolean;
+  kind: "individual" | "specific" | "group";
+  status: MissionStatus;
+};
+
+export type MissionData = {
+  individual: MissionCard[];
+  specific: MissionCard[];
+  group: MissionCard[];
+  teammates: string[];
+};
+
+type Sub = { assignment_id: number; status: "pending" | "approved" | "rejected"; created_at: string | null };
+
+export async function loadMissions(client: SupabaseClient, userId: string): Promise<MissionData> {
+  const { data: assignments } = await client
+    .from("assignments")
+    .select(
+      "id, user_id, group_id, missions(kind, title, description, points, requires_photo, active)",
+    )
+    .order("id");
+  const rows = assignments ?? [];
+  const ids = rows.map((r) => r.id as number);
+
+  const [subsRes, membersRes] = await Promise.all([
+    ids.length
+      ? client
+          .from("submissions")
+          .select("assignment_id, status, created_at")
+          .in("assignment_id", ids)
+      : Promise.resolve({ data: [] as Sub[] }),
+    client.from("group_members").select("user_id, profiles(display_name)"),
+  ]);
+  const subs = (subsRes.data ?? []) as Sub[];
+
+  const data: MissionData = { individual: [], specific: [], group: [], teammates: [] };
+  for (const r of rows) {
+    const m = (Array.isArray(r.missions) ? r.missions[0] : r.missions) as
+      | {
+          kind: MissionCard["kind"];
+          title: string | null;
+          description: string | null;
+          points: number;
+          requires_photo: boolean;
+          active: boolean;
+        }
+      | null;
+    if (!m) continue;
+    data[m.kind].push({
+      assignmentId: r.id as number,
+      title: m.title ?? "",
+      description: m.description,
+      points: m.points,
+      requiresPhoto: m.requires_photo,
+      kind: m.kind,
+      status: deriveMissionStatus(subs.filter((s) => s.assignment_id === r.id)),
+    });
+  }
+  for (const gm of membersRes.data ?? []) {
+    if (gm.user_id === userId) continue;
+    const p = (Array.isArray(gm.profiles) ? gm.profiles[0] : gm.profiles) as
+      | { display_name: string }
+      | null;
+    if (p) data.teammates.push(p.display_name);
+  }
+  return data;
+}
