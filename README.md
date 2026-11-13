@@ -281,6 +281,8 @@ Lascia missioni, sezioni Info, ondate e impostazioni; elimina il resto.
 4. **Lancia le ondate** in `/host/waves` (**Lancia ora**) oppure lascia che partano all'orario scelto.
 5. **Svela la classifica** da `/host/leaderboard` quando vuoi il momento della verità.
 6. **Chiudi la serata:** `/host/settings` → **Chiudi la serata**. Gli invii di prove si bloccano.
+7. **Dopo la festa:** salva la serata da **Serate** → **Salva serata** prima di fare il reset: l'archivio
+   conserva per ogni invitato arrivo, punti, missioni completate e posizione.
 
 Suggerimenti:
 

@@ -10,6 +10,7 @@ import {
   updateGuestCore,
   type GuestError,
 } from "@/lib/guests/manage";
+import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -264,4 +265,22 @@ export async function deleteGuest(id: string): Promise<void> {
 export async function suggestPin(): Promise<string> {
   await requireHostForAction();
   return suggestPinCore(createAdminClient());
+}
+
+export async function saveEvening(input: {
+  name: string;
+  eventDate: string;
+}): Promise<SaveEveningResult> {
+  const { supabase } = await requireHostForAction();
+  const res = await saveEveningCore(supabase, input);
+  if (res.ok) revalidatePath("/host/evenings");
+  return res;
+}
+
+export async function deleteSavedEvening(id: number): Promise<void> {
+  const { supabase } = await requireHostForAction();
+  if (!Number.isInteger(id)) fail("invalid");
+  const { error } = await supabase.from("saved_evenings").delete().eq("id", id);
+  if (error) fail(error.message);
+  revalidatePath("/host/evenings");
 }
