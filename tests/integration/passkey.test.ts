@@ -6,6 +6,7 @@ import type {
 } from "@simplewebauthn/server";
 import {
   consumeChallenge,
+  purgeExpiredChallenges,
   finishPasskeyLoginCore,
   finishPasskeyRegistrationCore,
   type VerifyLogin,
@@ -116,6 +117,24 @@ describe("passkeys", () => {
     const id = await addChallenge("register", future(), b.id);
     const verify = vi.fn();
     const res = await finishPasskeyRegistrationCore(admin, a.id, id, regResponse, verify as unknown as VerifyRegistration, cfg);
+    expect(res).toEqual({ ok: false, error: "expired" });
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("purgeExpiredChallenges removes only expired rows", async () => {
+    await addChallenge("login", past());
+    const keep = await addChallenge("login", future());
+    await purgeExpiredChallenges(admin);
+    const { data } = await admin.from("webauthn_challenges").select("id");
+    expect(data!.map((r) => r.id)).toEqual([keep]);
+  });
+
+  it("login with a register-kind challenge is rejected", async () => {
+    const a = await createGuest("anna");
+    await addPasskey(a.id, "cred-a");
+    const id = await addChallenge("register", future(), a.id);
+    const verify = vi.fn();
+    const res = await finishPasskeyLoginCore(admin, id, loginResponse("cred-a"), verify as unknown as VerifyLogin, cfg);
     expect(res).toEqual({ ok: false, error: "expired" });
     expect(verify).not.toHaveBeenCalled();
   });

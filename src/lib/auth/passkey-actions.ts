@@ -19,6 +19,7 @@ import {
   finishPasskeyLoginCore,
   finishPasskeyRegistrationCore,
   getWebAuthnConfig,
+  purgeExpiredChallenges,
   type PasskeyError,
 } from "./passkey";
 import { createSessionForUser } from "./session";
@@ -31,6 +32,7 @@ async function storeChallenge(
   userId: string | null,
 ) {
   const admin = createAdminClient();
+  await purgeExpiredChallenges(admin);
   const { data, error } = await admin
     .from("webauthn_challenges")
     .insert({
@@ -109,15 +111,23 @@ export async function finishPasskeyRegistration(
   );
 }
 
-export async function startPasskeyLogin(): Promise<PublicKeyCredentialRequestOptionsJSON> {
-  const cfg = getWebAuthnConfig();
-  const options = await generateAuthenticationOptions({
-    rpID: cfg.rpID,
-    allowCredentials: [],
-    userVerification: "required",
-  });
-  await storeChallenge("login", options.challenge, null);
-  return options;
+export async function startPasskeyLogin(): Promise<
+  | { ok: true; options: PublicKeyCredentialRequestOptionsJSON }
+  | { ok: false; error: PasskeyError }
+> {
+  try {
+    const cfg = getWebAuthnConfig();
+    const options = await generateAuthenticationOptions({
+      rpID: cfg.rpID,
+      allowCredentials: [],
+      userVerification: "required",
+    });
+    await storeChallenge("login", options.challenge, null);
+    return { ok: true, options };
+  } catch (e) {
+    console.error("startPasskeyLogin failed", e);
+    return { ok: false, error: "verification_failed" };
+  }
 }
 
 export async function finishPasskeyLogin(
@@ -125,14 +135,26 @@ export async function finishPasskeyLogin(
 ): Promise<{ ok: true } | { ok: false; error: PasskeyError }> {
   const challengeId = await takeChallengeId();
   if (!challengeId) return { ok: false, error: "expired" };
-  const admin = createAdminClient();
-  const res = await finishPasskeyLoginCore(admin, challengeId, response, verifyAuthenticationResponse);
-  if (!res.ok) return res;
-  await createSessionForUser(admin, await createClient(), res.userId);
+  try {
+    const admin = createAdminClient();
+    const res = await finishPasskeyLoginCore(admin, challengeId, response, verifyAuthenticationResponse);
+    if (!res.ok) return res;
+    await createSessionForUser(admin, await createClient(), res.userId);
+  } catch (e) {
+    console.error("finishPasskeyLogin failed", e);
+    return { ok: false, error: "verification_failed" };
+  }
   redirect("/home");
 }
 
-export async function removeMyPasskeys(): Promise<void> {
-  const { supabase, user } = await requireUser();
-  await supabase.from("passkeys").delete().eq("user_id", user.id);
+export async function removeMyPasskeys(): Promise<{ ok: boolean }> {
+  try {
+    const { supabase, user } = await requireUser();
+    const { error } = await supabase.from("passkeys").delete().eq("user_id", user.id);
+    if (error) throw error;
+    return { ok: true };
+  } catch (e) {
+    console.error("removeMyPasskeys failed", e);
+    return { ok: false };
+  }
 }

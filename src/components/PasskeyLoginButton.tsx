@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { finishPasskeyLogin, startPasskeyLogin } from "@/lib/auth/passkey-actions";
@@ -38,8 +39,12 @@ export function PasskeyLoginButton() {
     setError(null);
     start(async () => {
       try {
-        const options = await startPasskeyLogin();
-        const response = await startAuthentication({ optionsJSON: options });
+        const started = await startPasskeyLogin();
+        if (!started.ok) {
+          setError(GENERIC_ERROR);
+          return;
+        }
+        const response = await startAuthentication({ optionsJSON: started.options });
         // On success the action redirects to /home and never returns.
         const res = await finishPasskeyLogin(response);
         if (!res.ok) {
@@ -50,8 +55,8 @@ export function PasskeyLoginButton() {
           );
         }
       } catch (e) {
-        // Redirects are signalled by a thrown error that Next handles itself.
-        if (e instanceof Error && (e.message === "NEXT_REDIRECT" || "digest" in e)) throw e;
+        // Rethrow only Next control flow (redirects); anything else keeps the PIN form usable.
+        unstable_rethrow(e);
         setError(GENERIC_ERROR);
       }
     });

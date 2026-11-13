@@ -29,6 +29,11 @@ export function isChallengeValid(expiresAt: Date, now: Date): boolean {
   return now.getTime() < expiresAt.getTime();
 }
 
+/** Removes expired rows so the unauthenticated login start cannot grow the table forever. */
+export async function purgeExpiredChallenges(admin: SupabaseClient): Promise<void> {
+  await admin.from("webauthn_challenges").delete().lt("expires_at", new Date().toISOString());
+}
+
 /** Atomically reads and deletes the challenge: it can be used only once. */
 export async function consumeChallenge(
   admin: SupabaseClient,

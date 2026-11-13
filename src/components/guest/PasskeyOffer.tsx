@@ -68,9 +68,14 @@ export function PasskeyOffer({ hasPasskey }: { hasPasskey: boolean }) {
 
   function remove() {
     start(async () => {
-      await removeMyPasskeys();
-      setHas(false);
-      setMessage(null);
+      try {
+        const res = await removeMyPasskeys();
+        if (!res.ok) throw new Error("remove failed");
+        setHas(false);
+        setMessage(null);
+      } catch {
+        setMessage("Non è stato possibile disattivarlo, riprova.");
+      }
     });
   }
 
