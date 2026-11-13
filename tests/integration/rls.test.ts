@@ -177,6 +177,33 @@ describe("RLS", () => {
     expect(mem).toHaveLength(2);
   });
 
+  describe("event settings", () => {
+    it("non-host cannot update settings", async () => {
+      const a = await createGuest("alice");
+      const { data } = await a.client
+        .from("event_settings")
+        .update({ max_songs_per_guest: 9 })
+        .eq("id", 1)
+        .select();
+      expect(data ?? []).toHaveLength(0);
+    });
+
+    it("host can update settings", async () => {
+      const h = await createGuest("host", { host: true });
+      const { error } = await h.client
+        .from("event_settings")
+        .update({ max_songs_per_guest: 5 })
+        .eq("id", 1);
+      expect(error).toBeNull();
+      const { data } = await admin
+        .from("event_settings")
+        .select("max_songs_per_guest")
+        .eq("id", 1)
+        .single();
+      expect(data?.max_songs_per_guest).toBe(5);
+    });
+  });
+
   describe("song requests", () => {
     it("song limit enforced", async () => {
       await admin.from("event_settings").update({ max_songs_per_guest: 3 }).eq("id", 1);

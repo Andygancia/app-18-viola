@@ -1,0 +1,43 @@
+import { Suspense } from "react";
+import { requireHost } from "@/lib/auth/require-host";
+import { InfoSectionForm } from "@/components/host/InfoSectionForm";
+
+async function InfoPageContent() {
+  const { supabase } = await requireHost();
+  const { data } = await supabase
+    .from("info_sections")
+    .select("id, title, body, position, is_rule")
+    .order("position");
+  const sections = data ?? [];
+  const nextPosition = sections.reduce((m, s) => Math.max(m, s.position ?? 0), 0) + 1;
+
+  return (
+    <>
+      <h1 className="text-2xl font-bold">Info e regole</h1>
+      {sections.map((s) => (
+        <InfoSectionForm
+          key={s.id}
+          section={{
+            id: s.id,
+            title: s.title ?? "",
+            body: s.body ?? "",
+            position: s.position ?? 0,
+            is_rule: s.is_rule,
+          }}
+        />
+      ))}
+      <InfoSectionForm
+        key={`new-${sections.length}`}
+        section={{ title: "", body: "", position: nextPosition, is_rule: false }}
+      />
+    </>
+  );
+}
+
+export default function InfoPage() {
+  return (
+    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+      <InfoPageContent />
+    </Suspense>
+  );
+}
