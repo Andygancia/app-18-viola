@@ -1,36 +1,194 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Festa — app per la festa di compleanno
 
-## Getting Started
+App web (non nativa) per gli invitati alla festa: registrazione con QR, regole, canzoni richieste,
+missioni individuali e di gruppo con prove fotografiche, missioni a tempo, ondate di missioni,
+classifica. Tutta l'interfaccia è in italiano; funziona su Safari iOS e Chrome Android e si può
+aggiungere alla schermata Home come una vera app (PWA).
 
-First, run the development server:
+**Struttura:** Next.js 16 (ospitato su Vercel, piano Hobby) + Supabase (database, login, storage foto,
+aggiornamenti live; piano Free). Costo totale: 0 €.
+
+- `src/app` — pagine (`/join`, `/login`, `/home`, `/leaderboard`, area host in `/host/...`)
+- `supabase/migrations` — schema del database (`0001`–`0004`)
+- `supabase/seed.sql` — dati iniziali (impostazioni, missioni di esempio, sezioni Info)
+- `public/manifest.webmanifest` e icone — installazione "Aggiungi a Home"
+- `scripts/generate-icons.mjs` — rigenera le icone (`node scripts/generate-icons.mjs`)
+
+---
+
+## 1. Sviluppo locale
+
+Requisiti:
+
+- Node.js 20 o superiore (da https://nodejs.org, oppure già in `~/.local/node`: in tal caso aggiungi
+  `~/.local/node/bin` al `PATH` della sessione di terminale)
+- Docker Desktop **acceso** (serve a Supabase in locale)
+
+Passi:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npx supabase start          # la prima volta scarica le immagini: può richiedere 10+ minuti
+npx supabase status -o env  # mostra URL e chiavi locali
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Crea il file `.env.local` nella cartella del progetto (non viene committato) con questi tre valori,
+copiandoli dall'output di `npx supabase status -o env`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variabile in `.env.local`        | Valore da `supabase status -o env` |
+| -------------------------------- | ---------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`       | `API_URL`                          |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | `ANON_KEY`                         |
+| `SUPABASE_SERVICE_ROLE_KEY`      | `SERVICE_ROLE_KEY`                 |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Poi:
 
-## Learn More
+```bash
+npm run dev          # http://localhost:3000
+npm test             # test unitari
+npm run test:int     # test di integrazione (richiede `npx supabase start` già attivo)
+npm run db:reset     # riapplica migrazioni e seed al database locale
+```
 
-To learn more about Next.js, take a look at the following resources:
+Il codice di invito locale (dal seed) è `FESTA2026`: apri `http://localhost:3000/join?code=FESTA2026`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 2. Deploy di Supabase (piano Free)
 
-## Deploy on Vercel
+1. Vai su https://supabase.com, crea un account e un **nuovo progetto**: piano **Free**, regione **EU**
+   (es. Frankfurt o Paris). Scegli e annota la password del database.
+2. Dal terminale, nella cartella del progetto:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <ref>     # <ref> è il codice nell'URL del progetto: https://supabase.com/dashboard/project/<ref>
+   npx supabase db push                      # applica le migrazioni 0001–0004
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   Se `db push` si lamenta di `pg_cron`: nel pannello Supabase apri **Database → Extensions**, cerca
+   `pg_cron`, attivala, poi rilancia `npx supabase db push`. (Serve per far partire da sole le ondate
+   programmate: ogni minuto controlla quelle in scadenza.)
+3. Apri **SQL Editor**, incolla il contenuto di `supabase/seed.sql` **modificando prima il `join_code`**
+   `'FESTA2026'` con un valore casuale di 8 caratteri non indovinabile (es. `k7Qm2xRt`), poi esegui.
+   Quel codice finisce nel QR: chi non lo conosce non può registrarsi.
+4. Prendi le chiavi da **Project Settings → API** (o **Connect**):
+   - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
+   - chiave `anon` / publishable → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - chiave `service_role` / secret → `SUPABASE_SERVICE_ROLE_KEY` (segreta: non condividerla né committarla)
+5. **Authentication:** le conferme email **non servono**. Gli account vengono creati dal server
+   (username + PIN, nessuna email reale), quindi non devi configurare provider né SMTP.
+
+Il bucket privato `proofs` per le foto viene creato dalle migrazioni.
+
+---
+
+## 3. Deploy su Vercel (piano Hobby)
+
+1. Pubblica il codice su un repository GitHub (privato va bene).
+2. Su https://vercel.com crea un account (Hobby, gratuito) → **Add New → Project** → importa il
+   repository. In alternativa, da terminale: `npx vercel` (e poi `npx vercel --prod`).
+3. In **Environment Variables** aggiungi esattamente queste tre:
+
+   | Nome                            | Valore                          |
+   | ------------------------------- | ------------------------------- |
+   | `NEXT_PUBLIC_SUPABASE_URL`      | Project URL di Supabase         |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | chiave anon / publishable       |
+   | `SUPABASE_SERVICE_ROLE_KEY`     | chiave service_role             |
+
+   **Attenzione:** `SUPABASE_SERVICE_ROLE_KEY` non deve MAI avere il prefisso `NEXT_PUBLIC_`:
+   finirebbe nel browser di tutti gli invitati e darebbe accesso totale al database.
+4. Premi **Deploy**. Al termine l'indirizzo `https://<nome>.vercel.app` deve rispondere. Se cambi le
+   variabili in seguito, serve un nuovo deploy (**Deployments → Redeploy**).
+
+---
+
+## 4. Diventare host
+
+1. Apri `https://<nome>.vercel.app/join?code=<il-tuo-join_code>` e registrati come un normale invitato
+   (username e PIN a 6 cifre).
+2. Nel **SQL Editor** di Supabase esegui:
+
+   ```sql
+   update profiles set is_host = true where username = '<tuo-username>';
+   ```
+3. Esci e rientra da `/login`: compare l'area host (`/host`).
+
+---
+
+## 5. Prima della festa
+
+- **Missioni** (`/host/missions`): modifica o sostituisci le missioni di esempio del seed (individuali
+  e di gruppo, punti, eventuale scadenza).
+- **Info** (`/host/info`): scrivi le informazioni per gli ospiti e segna come "regole" le sezioni che
+  vanno accettate alla registrazione.
+- **Ondate** (`/host/waves`): crea le ondate di missioni, con orario programmato oppure da lanciare a
+  mano durante la serata.
+- **Impostazioni** (`/host/settings`): missioni per invitato (default 3), dimensione squadre (4),
+  massimo canzoni (3), approvazione automatica delle prove (default no), classifica visibile (default no).
+- **QR** (`/host/qr`): stampa la pagina (i menu si nascondono in stampa). Il QR punta a
+  `/join?code=...` con il codice di invito.
+- **Pausa di Supabase Free:** i progetti Free vengono messi in pausa dopo 7 giorni di inattività.
+  **Apri il progetto Supabase (o usa l'app) entro 7 giorni dalla festa**, e controlla che sia attivo il
+  giorno prima. Se è in pausa, premi **Restore project** nel pannello.
+
+---
+
+## 6. Checklist prova generale
+
+Fai la prova con **almeno 3 telefoni reali** (iOS e Android), **in rete mobile e non sullo stesso Wi-Fi**,
+sull'indirizzo di produzione.
+
+- [ ] Registrazione da QR stampato (scansione dal telefono)
+- [ ] "Aggiungi a Home" su iOS e Android: icona corretta, si apre a schermo intero
+- [ ] Rientro da `/login` (username + PIN) su un altro telefono
+- [ ] Regole lette e canzoni proposte
+- [ ] L'host vede tutto (invitati, check-in, regole, canzoni nel riepilogo e nelle pagine host)
+- [ ] Avvio missioni: i telefoni passano alla fase 2 **senza ricaricare la pagina**
+- [ ] Aggiornamenti live sul telefono vero: cambio di fase e comparsa di una nuova ondata arrivano
+      da soli, senza ricaricare
+- [ ] Invio foto di una missione individuale
+- [ ] Invio foto di una missione di gruppo
+- [ ] Missione a tempo che scade (l'invio dopo la scadenza viene rifiutato)
+- [ ] Ondata lanciata a mano ("Lancia ora")
+- [ ] Ondata programmata che parte da sola all'orario (pg_cron attivo)
+- [ ] Approvazione e rifiuto di una prova dalla coda `/host/review`
+- [ ] Registrazione tardiva (un nuovo invitato dopo l'avvio delle missioni riceve le sue missioni)
+- [ ] Classifica nascosta agli invitati, poi svelata dall'host
+- [ ] Chiusura serata: gli invii di prove vengono bloccati
+
+---
+
+## 7. Dopo la prova: pulire i dati di test
+
+Lascia missioni, sezioni Info, ondate e impostazioni; elimina il resto.
+
+1. **SQL Editor** di Supabase:
+
+   ```sql
+   truncate table public.submissions, public.assignments, public.group_members,
+     public.groups, public.song_requests restart identity cascade;
+   update public.event_settings
+     set phase = 'arrival', leaderboard_visible = false where id = 1;
+   update public.waves set status = 'draft', released_at = null;  -- le ondate tornano bozza: reimposta l'orario di quelle programmate
+   ```
+
+2. **Authentication → Users**: seleziona e cancella tutti gli utenti di prova (tranne il tuo account
+   host; i relativi `profiles` vengono rimossi in cascata). Non toccare `profiles` a mano per gli
+   altri utenti.
+3. **Storage → proofs**: svuota il bucket dalle foto di prova.
+4. Verifica: `/host` mostra 0 registrati (oltre a te), le missioni sono ancora in `/host/missions`.
+
+---
+
+## 8. Durante la serata (flusso host)
+
+1. Gli invitati arrivano, scansionano il QR, si registrano, leggono le regole e propongono canzoni.
+   Controlla in `/host/guests` chi è arrivato (check-in) e in `/host/songs` le canzoni.
+2. **Avvia le missioni:** `/host/settings` → **Avvia le missioni**. Si assegnano missioni e squadre
+   a tutti gli invitati con check-in; i telefoni passano alla fase missioni da soli.
+3. **Revisiona le prove** in `/host/review` (approva o rifiuta). Con l'approvazione automatica
+   attiva nelle impostazioni la coda si svuota da sola.
+4. **Lancia le ondate** in `/host/waves` (**Lancia ora**) oppure lascia che partano all'orario scelto.
+5. **Svela la classifica** da `/host/leaderboard` quando vuoi il momento della verità.
+6. **Chiudi la serata:** `/host/settings` → **Chiudi la serata**. Gli invii di prove si bloccano.
