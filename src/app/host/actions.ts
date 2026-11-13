@@ -10,6 +10,7 @@ import {
   updateGuestCore,
   type GuestError,
 } from "@/lib/guests/manage";
+import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
 import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
@@ -283,4 +284,17 @@ export async function deleteSavedEvening(id: number): Promise<void> {
   const { error } = await supabase.from("saved_evenings").delete().eq("id", id);
   if (error) fail(error.message);
   revalidatePath("/host/evenings");
+}
+
+export async function resetEvening(
+  confirmText: string,
+): Promise<
+  { ok: true; guestsRemoved: number; photosRemoved: number } | { ok: false; error: "confirm_mismatch" }
+> {
+  await requireHostForAction();
+  if (!isResetConfirmed(confirmText)) return { ok: false, error: "confirm_mismatch" };
+  const res = await resetEveningCore(createAdminClient());
+  revalidatePath("/host", "layout");
+  revalidatePath("/home");
+  return { ok: true, ...res };
 }

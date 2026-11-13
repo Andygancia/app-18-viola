@@ -9,7 +9,7 @@ aggiungere alla schermata Home come una vera app (PWA).
 aggiornamenti live; piano Free). Costo totale: 0 €.
 
 - `src/app` — pagine (`/login`, `/home`, `/leaderboard`, area host in `/host/...`)
-- `supabase/migrations` — schema del database (`0001`–`0004`)
+- `supabase/migrations` — schema del database (`0001`–`0009`)
 - `supabase/seed.sql` — dati iniziali (impostazioni, missioni di esempio, sezioni Info)
 - `public/manifest.webmanifest` e icone — installazione "Aggiungi a Home"
 - `scripts/generate-icons.mjs` — rigenera le icone (`node scripts/generate-icons.mjs`)
@@ -78,7 +78,7 @@ Poi apri `http://localhost:3000/login` e accedi con nome e PIN.
    ```bash
    npx supabase login
    npx supabase link --project-ref <ref>     # <ref> è il codice nell'URL del progetto: https://supabase.com/dashboard/project/<ref>
-   npx supabase db push                      # applica le migrazioni 0001–0007
+   npx supabase db push                      # applica le migrazioni 0001–0009
    ```
 
    Se `db push` si lamenta di `pg_cron`: nel pannello Supabase apri **Database → Extensions**, cerca
@@ -245,28 +245,20 @@ sull'indirizzo di produzione.
 
 ## 7. Dopo la prova: pulire i dati di test
 
-Lascia missioni, sezioni Info, ondate e impostazioni; elimina il resto.
+Premi **Reset serata** (Impostazioni → Zona pericolosa), scrivi `RESET` e conferma con **Azzera tutto**.
+Se vuoi tenerne traccia, prima salva la serata da **Serate**.
 
-1. **SQL Editor** di Supabase:
+Il reset cancella invitati (e i loro PIN), canzoni, foto, squadre, punti e notifiche, e riporta la
+serata alla fase di arrivo con la classifica nascosta e le ondate in bozza. **Restano** missioni
+individuali e di gruppo, sezioni Info, regole, impostazioni numeriche, serate salvate e il tuo account
+host. Le missioni "specifiche" per un invitato vengono eliminate con l'invitato. Le ondate tornano in
+bozza: da `/host/waves` ri-programma l'orario di quelle che vuoi far partire da sole; le scadenze fisse
+delle missioni (se le usi) si controllano in `/host/missions`.
 
-   ```sql
-   truncate table public.submissions, public.assignments, public.group_members,
-     public.groups, public.song_requests, public.login_attempts restart identity cascade;
-   update public.event_settings
-     set phase = 'arrival', leaderboard_visible = false where id = 1;
-   update public.waves set status = 'draft', released_at = null;  -- le ondate tornano bozza
-   update public.missions set deadline_at = null;  -- re-imposta le scadenze fisse
-   ```
+Verifica: `/host` mostra 0 invitati (oltre a te), le missioni sono ancora in `/host/missions`.
 
-   Le ondate tornano in bozza: da `/host/waves` ri-programma l'orario di quelle che vuoi far partire
-   da sole (lo stato torna a "Programmata"). Anche le scadenze fisse delle missioni vanno reimpostate
-   in `/host/missions` se servono.
-
-2. Elimina gli invitati di prova da `/host/guests` (**Elimina**), oppure da **Authentication → Users**
-   (tranne il tuo account host): `profiles` e `guest_pins` vengono rimossi in cascata. Non toccare
-   `profiles` a mano. `login_attempts` si svuota con il `truncate` sopra.
-3. **Storage → proofs**: svuota il bucket dalle foto di prova.
-4. Verifica: `/host` mostra 0 invitati (oltre a te), le missioni sono ancora in `/host/missions`.
+Se il reset fallisce a metà (messaggio d'errore) e restano foto: **Storage → proofs** nel pannello
+Supabase, seleziona tutto e **Delete**; poi ripremi **Reset serata**.
 
 ---
 
