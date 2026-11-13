@@ -1,0 +1,115 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { requireHost } from "@/lib/auth/require-host";
+import { ReviewButtons } from "@/components/host/ReviewButtons";
+
+type One<T> = T | T[] | null;
+function one<T>(v: One<T>): T | null {
+  return Array.isArray(v) ? (v[0] ?? null) : v;
+}
+
+type Row = {
+  id: string;
+  status: "pending" | "approved" | "rejected";
+  photo_path: string | null;
+  note: string | null;
+  assignments: One<{
+    user_id: string | null;
+    group_id: number | null;
+    missions: One<{ title: string | null; points: number }>;
+    profiles: One<{ display_name: string }>;
+    groups: One<{ name: string | null }>;
+  }>;
+};
+
+async function ReviewContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ [k: string]: string | string[] | undefined }>;
+}) {
+  const { supabase } = await requireHost();
+  const params = await searchParams;
+  const done = params.tab === "done";
+
+  const base = supabase
+    .from("submissions")
+    .select(
+      "id, status, photo_path, note, assignments(user_id, group_id, missions(title, points), profiles(display_name), groups(name))",
+    );
+  const { data } = done
+    ? await base
+        .in("status", ["approved", "rejected"])
+        .order("reviewed_at", { ascending: false })
+        .limit(50)
+    : await base.eq("status", "pending").order("created_at", { ascending: true });
+  const rows = (data ?? []) as unknown as Row[];
+
+  const paths = rows.map((r) => r.photo_path).filter((p): p is string => !!p);
+  const urls = new Map<string, string>();
+  if (paths.length) {
+    const { data: signed } = await supabase.storage.from("proofs").createSignedUrls(paths, 3600);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
+  }
+
+  const tab = (active: boolean) =>
+    `rounded-full border px-3 py-1.5 ${active ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-900"}`;
+
+  return (
+    <>
+      <h1 className="text-2xl font-bold">Revisione prove</h1>
+      <div className="flex gap-2 text-sm">
+        <Link href="/host/review" className={tab(!done)}>
+          Da revisionare
+        </Link>
+        <Link href="/host/review?tab=done" className={tab(done)}>
+          Già revisionate
+        </Link>
+      </div>
+      <ul className="flex flex-col gap-3">
+        {rows.map((r) => {
+          const a = one(r.assignments);
+          const m = one(a?.missions ?? null);
+          const who = a?.group_id
+            ? `Squadra ${one(a.groups)?.name ?? a.group_id}`
+            : (one(a?.profiles ?? null)?.display_name ?? "?");
+          const url = r.photo_path ? urls.get(r.photo_path) : undefined;
+          return (
+            <li
+              key={r.id}
+              className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900"
+            >
+              <div>
+                <p className="font-medium">
+                  {m?.title ?? "Missione"} <span className="font-normal text-zinc-600">· {m?.points ?? 0} punti</span>
+                </p>
+                <p className="text-sm text-zinc-600">
+                  {who}
+                  {done && ` · ${r.status === "approved" ? "approvata" : "rifiutata"}`}
+                </p>
+              </div>
+              {url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={url} alt={`Prova: ${m?.title ?? "missione"}`} className="max-h-96 w-full rounded-lg object-contain bg-zinc-100" />
+              ) : (
+                <p className="text-sm text-zinc-600">{r.photo_path ? "Foto non disponibile" : "Nessuna foto"}</p>
+              )}
+              {r.note && <p className="text-sm">{r.note}</p>}
+              <ReviewButtons id={r.id} current={r.status} />
+            </li>
+          );
+        })}
+        {rows.length === 0 && (
+          <li className="text-zinc-600">{done ? "Nessuna prova revisionata." : "Nessuna prova da revisionare."}</li>
+        )}
+      </ul>
+    </>
+  );
+}
+
+export default function ReviewPage({ searchParams }: PageProps<"/host/review">) {
+  return (
+    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+      <ReviewContent searchParams={searchParams} />
+    </Suspense>
+  );
+}

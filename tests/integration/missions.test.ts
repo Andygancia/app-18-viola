@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { usernameToEmail } from "@/lib/auth/credentials";
 import { registerGuestCore } from "@/lib/auth/register";
+import { upsertMissionCore } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { createSubmissionCore } from "@/lib/missions/submit";
 import { admin, createGuest, resetDb } from "./helpers";
@@ -228,5 +229,51 @@ describe("submissions", () => {
         photoPath: `${gb.id}/${id2}.jpg`,
       }),
     ).toEqual({ ok: false, error: "already_submitted" });
+  });
+});
+
+describe("host mission management", () => {
+  beforeEach(resetDb);
+
+  it("host creates specific mission after start and target sees it", async () => {
+    const guests = await setup();
+    const [a, b] = guests;
+    await startMissionsPhase(admin);
+    const res = await upsertMissionCore(admin, {
+      kind: "specific",
+      title: "Per A",
+      description: "",
+      points: 30,
+      requiresPhoto: true,
+      targetUserId: a.id,
+      active: true,
+    });
+    expect(res.ok).toBe(true);
+    const seesA = await a.client.from("assignments").select("id, missions!inner(title)").eq("missions.title", "Per A");
+    expect(seesA.data).toHaveLength(1);
+    const seesB = await b.client.from("assignments").select("id, missions!inner(title)").eq("missions.title", "Per A");
+    expect(seesB.data).toHaveLength(0);
+  });
+
+  it("core validates input", async () => {
+    const base = { kind: "individual" as const, title: "x", description: "", points: 5, requiresPhoto: true, active: true };
+    expect(await upsertMissionCore(admin, { ...base, title: "  " })).toEqual({ ok: false, error: "invalid" });
+    expect(await upsertMissionCore(admin, { ...base, points: 0 })).toEqual({ ok: false, error: "invalid" });
+    expect(await upsertMissionCore(admin, { ...base, kind: "specific" })).toEqual({ ok: false, error: "invalid" });
+  });
+
+  it("host can read any proof", async () => {
+    const [a, b] = await setup();
+    const host = await createGuest("host2", { host: true });
+    const path = `${a.id}/${crypto.randomUUID()}.jpg`;
+    const up = await a.client.storage
+      .from("proofs")
+      .upload(path, new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: "image/jpeg" }));
+    expect(up.error).toBeNull();
+    const signed = await host.client.storage.from("proofs").createSignedUrl(path, 3600);
+    expect(signed.error).toBeNull();
+    expect(signed.data?.signedUrl).toContain("token=");
+    const dl = await b.client.storage.from("proofs").download(path);
+    expect(dl.error).not.toBeNull();
   });
 });

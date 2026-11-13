@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireHostForAction } from "@/lib/auth/require-host";
+import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Phase } from "@/lib/types";
@@ -114,4 +115,37 @@ export async function setPhase(
   if (error) fail(error.message);
   revalidatePath("/host", "layout");
   revalidatePath("/home");
+}
+
+export async function upsertMission(input: MissionInput): Promise<void> {
+  const { supabase } = await requireHostForAction();
+  const res = await upsertMissionCore(supabase, input);
+  if (!res.ok) fail(res.error);
+  revalidatePath("/host/missions");
+  revalidatePath("/home");
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function reviewSubmission(
+  id: string,
+  decision: "approved" | "rejected",
+): Promise<void> {
+  const { supabase } = await requireHostForAction();
+  if (typeof id !== "string" || !UUID_RE.test(id)) fail("invalid");
+  if (decision !== "approved" && decision !== "rejected") fail("invalid");
+  const { error } = await supabase
+    .from("submissions")
+    .update({ status: decision, reviewed_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) fail(error.message);
+  revalidatePath("/host", "layout");
+  revalidatePath("/home");
+}
+
+export async function getProofUrl(path: string): Promise<string> {
+  const { supabase } = await requireHostForAction();
+  const { data, error } = await supabase.storage.from("proofs").createSignedUrl(path, 3600);
+  if (error || !data) fail(error?.message ?? "no_url");
+  return data.signedUrl;
 }

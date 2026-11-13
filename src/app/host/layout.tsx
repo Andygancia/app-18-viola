@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PendingCount } from "@/components/host/PendingCount";
 import { requireHost } from "@/lib/auth/require-host";
 
 const LINKS = [
   { href: "/host", label: "Riepilogo" },
   { href: "/host/guests", label: "Invitati" },
+  { href: "/host/missions", label: "Missioni" },
+  { href: "/host/review", label: "Prove" },
   { href: "/host/songs", label: "Canzoni" },
   { href: "/host/info", label: "Info" },
   { href: "/host/qr", label: "QR" },
@@ -27,6 +30,11 @@ export default function HostLayout({ children }: LayoutProps<"/host">) {
             className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900"
           >
             {l.label}
+            {l.href === "/host/review" && (
+              <Suspense fallback={null}>
+                <PendingCount />
+              </Suspense>
+            )}
           </Link>
         ))}
       </nav>
