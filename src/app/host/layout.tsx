@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/host", label: "Riepilogo" },
   { href: "/host/guests", label: "Invitati" },
   { href: "/host/missions", label: "Missioni" },
+  { href: "/host/waves", label: "Ondate" },
   { href: "/host/review", label: "Prove" },
   { href: "/host/songs", label: "Canzoni" },
   { href: "/host/info", label: "Info" },

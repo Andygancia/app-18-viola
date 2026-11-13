@@ -9,6 +9,9 @@ export type MissionInput = {
   requiresPhoto: boolean;
   targetUserId?: string;
   active: boolean;
+  durationMinutes?: number | null;
+  deadlineAt?: string | null;
+  waveId?: number | null;
 };
 
 export type UpsertResult = { ok: true; id: number } | { ok: false; error: "invalid" };
@@ -30,6 +33,26 @@ export async function upsertMissionCore(
   const specific = input.kind === "specific";
   if (specific && !input.targetUserId) return invalid;
 
+  const durationMinutes = input.durationMinutes ?? null;
+  if (
+    durationMinutes !== null &&
+    (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440)
+  ) {
+    return invalid;
+  }
+  const deadlineAt = input.deadlineAt ?? null;
+  if (
+    deadlineAt !== null &&
+    (typeof deadlineAt !== "string" || Number.isNaN(Date.parse(deadlineAt)))
+  ) {
+    return invalid;
+  }
+  const waveId = input.waveId ?? null;
+  if (waveId !== null) {
+    if (!Number.isInteger(waveId)) return invalid;
+    if (input.kind !== "individual" && input.kind !== "group") return invalid;
+  }
+
   const row = {
     kind: input.kind,
     title,
@@ -38,6 +61,9 @@ export async function upsertMissionCore(
     requires_photo: input.requiresPhoto,
     target_user_id: specific ? input.targetUserId! : null,
     active: input.active,
+    duration_minutes: durationMinutes,
+    deadline_at: deadlineAt === null ? null : new Date(deadlineAt).toISOString(),
+    wave_id: waveId,
   };
 
   let id: number;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { upsertMission } from "@/app/host/actions";
 
 type Kind = "individual" | "specific" | "group";
@@ -13,19 +13,34 @@ type Mission = {
   requires_photo: boolean;
   target_user_id: string | null;
   active: boolean;
+  duration_minutes?: number | null;
+  deadline_at?: string | null;
+  wave_id?: number | null;
 };
 
 export function MissionForm({
   mission,
   guests,
+  waves = [],
 }: {
   mission: Mission;
   guests: { id: string; display_name: string }[];
+  waves?: { id: number; name: string }[];
 }) {
+  const deadlineRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   const isNew = mission.id === undefined;
+
+  // The stored instant is shown in the phone's own time zone.
+  useEffect(() => {
+    const el = deadlineRef.current;
+    if (!el || !mission.deadline_at) return;
+    const d = new Date(mission.deadline_at);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    el.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }, [mission.deadline_at]);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -40,6 +55,10 @@ export function MissionForm({
       requiresPhoto: fd.get("requiresPhoto") === "on",
       targetUserId: mission.kind === "specific" ? String(fd.get("target") ?? "") : undefined,
       active: fd.get("active") === "on",
+      durationMinutes: fd.get("duration") ? Number(fd.get("duration")) : null,
+      deadlineAt: fd.get("deadline") ? new Date(String(fd.get("deadline"))).toISOString() : null,
+      waveId:
+        mission.kind !== "specific" && fd.get("wave") ? Number(fd.get("wave")) : null,
     };
     start(async () => {
       try {
@@ -107,6 +126,45 @@ export function MissionForm({
           <input name="active" type="checkbox" defaultChecked={mission.active} className="size-5" />
           Attiva
         </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-4 text-zinc-900">
+        <label className="flex items-center gap-2">
+          Durata (minuti)
+          <input
+            name="duration"
+            type="number"
+            min={1}
+            max={1440}
+            defaultValue={mission.duration_minutes ?? ""}
+            className="w-24 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+          />
+        </label>
+        <label className="flex items-center gap-2">
+          Scadenza fissa
+          <input
+            ref={deadlineRef}
+            name="deadline"
+            type="datetime-local"
+            className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+          />
+        </label>
+        {mission.kind !== "specific" && (
+          <label className="flex items-center gap-2">
+            Ondata
+            <select
+              name="wave"
+              defaultValue={mission.wave_id ?? ""}
+              className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+            >
+              <option value="">Nessuna (all&apos;avvio)</option>
+              {waves.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <button
         type="submit"

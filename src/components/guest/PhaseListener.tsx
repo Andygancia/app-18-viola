@@ -24,6 +24,9 @@ export function PhaseListener({ initialPhase }: { initialPhase: Phase }) {
           }
         },
       )
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "assignments" }, () =>
+        router.refresh(),
+      )
       .subscribe();
     const onVisible = () => {
       if (document.visibilityState === "visible") router.refresh();

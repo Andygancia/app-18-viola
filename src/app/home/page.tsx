@@ -70,7 +70,7 @@ async function HomeContent() {
       ) : (
         <>
           <RulesCard sections={sections} accepted collapsible />
-          {missions && <MissionList data={missions} phase={phase} />}
+          {missions && <MissionList data={missions} phase={phase} serverNow={new Date().toISOString()} />}
         </>
       )}
     </>

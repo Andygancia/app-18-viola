@@ -25,7 +25,7 @@ async function loadSettings(admin: SupabaseClient) {
 
 async function individualPool(admin: SupabaseClient): Promise<number[]> {
   const rows = check<{ id: number }[]>(
-    await admin.from("missions").select("id").eq("kind", "individual").eq("active", true),
+    await admin.from("missions").select("id").eq("kind", "individual").eq("active", true).is("wave_id", null),
   );
   return rows.map((r) => r.id);
 }
@@ -64,7 +64,12 @@ async function insertUserAssignments(
 async function ensureGroupAssignments(admin: SupabaseClient, groupIds: number[]): Promise<number> {
   if (groupIds.length === 0) return 0;
   const missions = check<{ id: number }[]>(
-    await admin.from("missions").select("id").eq("kind", "group").eq("active", true),
+    await admin
+      .from("missions")
+      .select("id")
+      .eq("kind", "group")
+      .eq("active", true)
+      .is("wave_id", null),
   );
   const rows = groupIds.flatMap((group_id) =>
     missions.map((m) => ({ mission_id: m.id, group_id })),
@@ -234,4 +239,28 @@ export async function assignLateJoiner(
     await ensureGroupAssignments(admin, [groupId]);
   }
   await ensureSpecificAssignments(admin, userId);
+  await ensureReleasedWaveAssignments(admin, userId);
+}
+
+/** Individual missions of already released "all" waves go to the late joiner too. */
+async function ensureReleasedWaveAssignments(admin: SupabaseClient, userId: string) {
+  const waves = check<{ id: number }[]>(
+    await admin.from("waves").select("id").eq("status", "released").eq("target_mode", "all"),
+  );
+  if (waves.length === 0) return;
+  const missions = check<{ id: number }[]>(
+    await admin
+      .from("missions")
+      .select("id")
+      .eq("kind", "individual")
+      .eq("active", true)
+      .in(
+        "wave_id",
+        waves.map((w) => w.id),
+      ),
+  );
+  await insertUserAssignments(
+    admin,
+    missions.map((m) => ({ mission_id: m.id, user_id: userId })),
+  );
 }

@@ -9,6 +9,8 @@ export type MissionCard = {
   requiresPhoto: boolean;
   kind: "individual" | "specific" | "group";
   status: MissionStatus;
+  releasedAt: string | null;
+  expiresAt: string | null;
 };
 
 export type MissionData = {
@@ -24,7 +26,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
   const { data: assignments } = await client
     .from("assignments")
     .select(
-      "id, user_id, group_id, missions(kind, title, description, points, requires_photo, active)",
+      "id, user_id, group_id, released_at, expires_at, missions(kind, title, description, points, requires_photo, active)",
     )
     .order("id");
   const rows = assignments ?? [];
@@ -62,6 +64,8 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
       requiresPhoto: m.requires_photo,
       kind: m.kind,
       status: deriveMissionStatus(subs.filter((s) => s.assignment_id === r.id)),
+      releasedAt: (r.released_at as string | null) ?? null,
+      expiresAt: (r.expires_at as string | null) ?? null,
     });
   }
   for (const gm of membersRes.data ?? []) {

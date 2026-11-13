@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type SubmissionError = "already_submitted" | "phase_closed" | "unknown";
+export type SubmissionError = "already_submitted" | "phase_closed" | "expired" | "unknown";
 export type SubmissionResult = { ok: true } | { ok: false; error: SubmissionError };
 
 export async function createSubmissionCore(
@@ -10,7 +10,7 @@ export async function createSubmissionCore(
 ): Promise<SubmissionResult> {
   const { data: assignment } = await client
     .from("assignments")
-    .select("id, missions(requires_photo)")
+    .select("id, expires_at, missions(requires_photo)")
     .eq("id", input.assignmentId)
     .maybeSingle();
   const mission = assignment?.missions as
@@ -22,6 +22,10 @@ export async function createSubmissionCore(
   if (requiresPhoto === undefined) {
     // Not visible to this user (wrong phase or not theirs): decide by phase.
     return { ok: false, error: (await phaseClosed(client)) ? "phase_closed" : "unknown" };
+  }
+
+  if (await isExpired(client, assignment?.expires_at as string | null | undefined)) {
+    return { ok: false, error: "expired" };
   }
 
   if (requiresPhoto) {
@@ -45,6 +49,14 @@ export async function createSubmissionCore(
   if (error.code === "23505") return { ok: false, error: "already_submitted" };
   if (error.code === "42501" || /row-level security/i.test(error.message)) {
     if (await phaseClosed(client)) return { ok: false, error: "phase_closed" };
+    const { data: again } = await client
+      .from("assignments")
+      .select("expires_at")
+      .eq("id", input.assignmentId)
+      .maybeSingle();
+    if (await isExpired(client, again?.expires_at as string | null | undefined)) {
+      return { ok: false, error: "expired" };
+    }
   }
   return { ok: false, error: "unknown" };
 }
@@ -52,4 +64,12 @@ export async function createSubmissionCore(
 async function phaseClosed(client: SupabaseClient): Promise<boolean> {
   const { data } = await client.from("event_settings").select("phase").eq("id", 1).maybeSingle();
   return !!data && data.phase !== "missions";
+}
+
+/** Compares against the database clock, not the Node clock. */
+async function isExpired(client: SupabaseClient, expiresAt: string | null | undefined) {
+  if (!expiresAt) return false;
+  const { data } = await client.rpc("server_now");
+  const now = typeof data === "string" ? Date.parse(data) : Date.now();
+  return Date.parse(expiresAt) <= now;
 }

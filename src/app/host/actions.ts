@@ -149,3 +149,77 @@ export async function getProofUrl(path: string): Promise<string> {
   if (error || !data) fail(error?.message ?? "no_url");
   return data.signedUrl;
 }
+
+export async function upsertWave(input: {
+  id?: number;
+  name: string;
+  targetMode: "all" | "random";
+  targetCount?: number;
+}): Promise<void> {
+  const { supabase } = await requireHostForAction();
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  if (name.length < 1 || name.length > 80) fail("invalid_name");
+  if (input.targetMode !== "all" && input.targetMode !== "random") fail("invalid_target_mode");
+  if (input.id !== undefined && !Number.isInteger(input.id)) fail("invalid");
+  let targetCount: number | null = null;
+  if (input.targetMode === "random") {
+    if (
+      typeof input.targetCount !== "number" ||
+      !Number.isInteger(input.targetCount) ||
+      input.targetCount < 1
+    ) {
+      fail("invalid_target_count");
+    }
+    targetCount = input.targetCount;
+  }
+  const row = { name, target_mode: input.targetMode, target_count: targetCount };
+  if (input.id !== undefined) {
+    const { data, error } = await supabase
+      .from("waves")
+      .update(row)
+      .eq("id", input.id)
+      .neq("status", "released")
+      .select("id");
+    if (error) fail(error.message);
+    if (!data || data.length === 0) fail("wave_not_editable");
+  } else {
+    const { error } = await supabase.from("waves").insert(row);
+    if (error) fail(error.message);
+  }
+  revalidatePath("/host/waves");
+}
+
+export async function releaseWaveNow(id: number): Promise<{ assignments: number }> {
+  await requireHostForAction();
+  if (!Number.isInteger(id)) fail("invalid");
+  const { data, error } = await createAdminClient().rpc("release_wave", { p_wave_id: id });
+  if (error) fail(error.message);
+  revalidatePath("/host/waves");
+  revalidatePath("/home");
+  return { assignments: Number(data ?? 0) };
+}
+
+export async function scheduleWave(id: number, scheduledAt: string | null): Promise<void> {
+  const { supabase } = await requireHostForAction();
+  if (!Number.isInteger(id)) fail("invalid");
+  let row: { status: "draft" | "scheduled"; scheduled_at: string | null };
+  if (scheduledAt === null) {
+    row = { status: "draft", scheduled_at: null };
+  } else {
+    const at = typeof scheduledAt === "string" ? Date.parse(scheduledAt) : NaN;
+    if (Number.isNaN(at)) fail("invalid_date");
+    const { data: now } = await supabase.rpc("server_now");
+    const nowMs = typeof now === "string" ? Date.parse(now) : Date.now();
+    if (at <= nowMs) fail("scheduled_in_past");
+    row = { status: "scheduled", scheduled_at: new Date(at).toISOString() };
+  }
+  const { data, error } = await supabase
+    .from("waves")
+    .update(row)
+    .eq("id", id)
+    .neq("status", "released")
+    .select("id");
+  if (error) fail(error.message);
+  if (!data || data.length === 0) fail("wave_not_editable");
+  revalidatePath("/host/waves");
+}
