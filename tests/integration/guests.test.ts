@@ -1,7 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loginWithNameCore } from "@/lib/auth/login";
-import { createGuestCore, deleteGuestCore, updateGuestCore } from "@/lib/guests/manage";
+import {
+  createGuestCore,
+  deleteGuestCore,
+  setCheckedInCore,
+  updateGuestCore,
+} from "@/lib/guests/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { admin, createGuest, resetDb } from "./helpers";
 
@@ -152,5 +157,89 @@ describe("host-created guests", () => {
     await deleteGuestCore(admin, g.id);
     const { data } = await admin.from("profiles").select("id").eq("id", g.id);
     expect(data).toEqual([]);
+  });
+
+  it("concurrent wrong pins cannot beat the lockout", async () => {
+    await createGuestCore(admin, { name: "Marco", pin: "1234" });
+    await Promise.all(
+      Array.from({ length: 10 }, () =>
+        loginWithNameCore(admin, signInFn(), { name: "Marco", pin: "0000" }),
+      ),
+    );
+    expect(await loginWithNameCore(admin, signInFn(), { name: "Marco", pin: "1234" })).toEqual({
+      ok: false,
+      error: "locked",
+    });
+    const { data } = await admin.from("login_attempts").select("failures, locked_until");
+    expect(data).toHaveLength(1);
+    expect(data![0].locked_until).not.toBeNull();
+  });
+
+  it("name variants share one counter", async () => {
+    await createGuestCore(admin, { name: "Marco", pin: "1234" });
+    await loginWithNameCore(admin, signInFn(), { name: "Marco", pin: "0000" });
+    await loginWithNameCore(admin, signInFn(), { name: " MARCO ", pin: "0000" });
+    const { data } = await admin.from("login_attempts").select("login_name, failures");
+    expect(data).toEqual([{ login_name: "marco", failures: 2 }]);
+  });
+
+  it("host marking a guest present during missions gives missions", async () => {
+    await createGuest("host", { host: true });
+    for (let i = 0; i < 8; i++) await createGuest(`guest${i}`);
+    await startMissionsPhase(admin);
+    const res = await createGuestCore(admin, { name: "Tardivo", pin: "4321" });
+    if (!res.ok) throw new Error(res.error);
+    await setCheckedInCore(admin, res.id, true);
+    const { data: indiv } = await admin
+      .from("assignments")
+      .select("id, missions!inner(kind)")
+      .eq("user_id", res.id)
+      .eq("missions.kind", "individual");
+    expect(indiv).toHaveLength(3);
+    const { data: gm } = await admin.from("group_members").select("group_id").eq("user_id", res.id);
+    expect(gm).toHaveLength(1);
+  });
+
+  it("guest checked in earlier by the host still gets missions at login", async () => {
+    await createGuest("host", { host: true });
+    for (let i = 0; i < 8; i++) await createGuest(`guest${i}`);
+    const res = await createGuestCore(admin, { name: "Tardivo", pin: "4321" });
+    if (!res.ok) throw new Error(res.error);
+    await setCheckedInCore(admin, res.id, true); // still arrival: no missions yet
+    await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    await loginWithNameCore(admin, signInFn(), { name: "Tardivo", pin: "4321" });
+    const { data: asg } = await admin.from("assignments").select("id").eq("user_id", res.id);
+    expect(asg!.length).toBeGreaterThan(0);
+    const { data: gm } = await admin.from("group_members").select("group_id").eq("user_id", res.id);
+    expect(gm).toHaveLength(1);
+  });
+
+  it("guest cannot read login_attempts or change login identity", async () => {
+    const a = await createGuest("alice");
+    await loginWithNameCore(admin, signInFn(), { name: "alice", pin: "0000" });
+    const { data } = await a.client.from("login_attempts").select("*");
+    expect(data ?? []).toEqual([]);
+    for (const patch of [{ login_name: "x" }, { username: "g_hacked0000" }]) {
+      const { error } = await a.client.from("profiles").update(patch).eq("id", a.id);
+      expect(error).not.toBeNull();
+    }
+    const { error: rpcErr } = await a.client.rpc("register_login_attempt", { p_login_name: "alice" });
+    expect(rpcErr).not.toBeNull();
+  });
+
+  it("pin_taken on update leaves the name unchanged", async () => {
+    await createGuestCore(admin, { name: "Anna", pin: "1111" });
+    const b = await createGuestCore(admin, { name: "Bruno", pin: "2222" });
+    if (!b.ok) throw new Error(b.error);
+    expect(await updateGuestCore(admin, { id: b.id, name: "Brunone", pin: "1111" })).toEqual({
+      ok: false,
+      error: "pin_taken",
+    });
+    const { data } = await admin.from("profiles").select("display_name").eq("id", b.id).single();
+    expect(data?.display_name).toBe("Bruno");
+    expect(await updateGuestCore(admin, { id: b.id, name: "x".repeat(41) })).toEqual({
+      ok: false,
+      error: "invalid_name",
+    });
   });
 });

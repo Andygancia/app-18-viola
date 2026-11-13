@@ -5,6 +5,7 @@ import { requireHostForAction } from "@/lib/auth/require-host";
 import {
   createGuestCore,
   deleteGuestCore,
+  setCheckedInCore,
   suggestPinCore,
   updateGuestCore,
   type GuestError,
@@ -21,11 +22,7 @@ function fail(message: string): never {
 export async function setCheckedIn(userId: string, checkedIn: boolean): Promise<void> {
   await requireHostForAction();
   // Authenticated users cannot update checked_in_at: use the service role after the host check.
-  const { error } = await createAdminClient()
-    .from("profiles")
-    .update({ checked_in_at: checkedIn ? new Date().toISOString() : null })
-    .eq("id", userId);
-  if (error) fail(error.message);
+  await setCheckedInCore(createAdminClient(), userId, checkedIn);
   revalidatePath("/host", "layout");
 }
 
@@ -240,11 +237,11 @@ type GuestResult = { ok: true } | { ok: false; error: GuestError };
 export async function createGuest(input: {
   name: string;
   pin?: string;
-}): Promise<GuestResult> {
+}): Promise<{ ok: true; id: string; pin: string } | { ok: false; error: GuestError }> {
   await requireHostForAction();
   const res = await createGuestCore(createAdminClient(), input);
   if (res.ok) revalidatePath("/host", "layout");
-  return res.ok ? { ok: true } : res;
+  return res;
 }
 
 export async function updateGuest(input: {

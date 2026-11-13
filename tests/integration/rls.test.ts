@@ -90,6 +90,7 @@ describe("RLS", () => {
 
   it("guest cannot change own username", async () => {
     const a = await createGuest("alice");
+    const { data: orig } = await admin.from("profiles").select("username").eq("id", a.id).single();
     const { error } = await a.client
       .from("profiles")
       .update({ username: "mallory" })
@@ -100,7 +101,7 @@ describe("RLS", () => {
       .select("username")
       .eq("id", a.id)
       .single();
-    expect(row?.username).not.toBe("mallory");
+    expect(row?.username).toBe(orig?.username);
   });
 
   it("guest cannot see missions during arrival", async () => {

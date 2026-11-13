@@ -1,9 +1,20 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pinToPassword, usernameToEmail, validatePin } from "../auth/credentials";
+import { assignLateJoiner } from "../missions/phase";
 import { generatePin, normalizeName } from "../auth/name";
 
 export type GuestError = "invalid_name" | "invalid_pin" | "name_taken" | "pin_taken";
+
+/** Crypto-backed rng in [0, 1) for PIN generation. */
+export function secureRng(): number {
+  return randomInt(0, 1_000_000) / 1_000_000;
+}
+
+function cleanDisplayName(raw: string): string | null {
+  const name = raw.replace(/\s+/g, " ").trim();
+  return name.length >= 1 && name.length <= 40 ? name : null;
+}
 
 type PgError = { code?: string; message?: string } | null;
 
@@ -19,7 +30,12 @@ async function takenPins(admin: SupabaseClient): Promise<Set<string>> {
 
 /** A free 4-digit PIN for the host form. */
 export async function suggestPinCore(admin: SupabaseClient): Promise<string> {
-  return generatePin(await takenPins(admin));
+  return generatePin(await takenPins(admin), secureRng);
+}
+
+async function cleanupUser(admin: SupabaseClient, id: string): Promise<void> {
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error) console.error("cleanup deleteUser failed", id, error);
 }
 
 export async function createGuestCore(
@@ -27,13 +43,14 @@ export async function createGuestCore(
   input: { name: string; pin?: string; isHost?: boolean },
 ): Promise<{ ok: true; id: string; pin: string } | { ok: false; error: GuestError }> {
   const loginName = normalizeName(input.name);
-  if (!loginName) return { ok: false, error: "invalid_name" };
+  const displayName = cleanDisplayName(input.name);
+  if (!loginName || !displayName) return { ok: false, error: "invalid_name" };
   if (input.pin !== undefined && !validatePin(input.pin)) {
     return { ok: false, error: "invalid_pin" };
   }
 
   const taken = await takenPins(admin);
-  const pin = input.pin ?? generatePin(taken);
+  const pin = input.pin ?? generatePin(taken, secureRng);
   if (taken.has(pin)) return { ok: false, error: "pin_taken" };
   const { count, error: nameErr } = await admin
     .from("profiles")
@@ -55,18 +72,18 @@ export async function createGuestCore(
     id,
     username,
     login_name: loginName,
-    display_name: input.name.replace(/\s+/g, " ").trim(),
+    display_name: displayName,
     is_host: input.isHost ?? false,
     checked_in_at: input.isHost ? new Date().toISOString() : null,
   });
   if (profileErr) {
-    await admin.auth.admin.deleteUser(id);
+    await cleanupUser(admin, id);
     if (isUnique(profileErr, "login_name")) return { ok: false, error: "name_taken" };
     throw new Error(profileErr.message);
   }
   const { error: pinErr } = await admin.from("guest_pins").insert({ user_id: id, pin });
   if (pinErr) {
-    await admin.auth.admin.deleteUser(id);
+    await cleanupUser(admin, id);
     if (pinErr.code === "23505") return { ok: false, error: "pin_taken" };
     throw new Error(pinErr.message);
   }
@@ -77,23 +94,30 @@ export async function updateGuestCore(
   admin: SupabaseClient,
   input: { id: string; name?: string; pin?: string },
 ): Promise<{ ok: true } | { ok: false; error: GuestError }> {
-  const row: Record<string, string> = {};
+  let nameRow: { login_name: string; display_name: string } | null = null;
   if (input.name !== undefined) {
     const loginName = normalizeName(input.name);
-    if (!loginName) return { ok: false, error: "invalid_name" };
+    const displayName = cleanDisplayName(input.name);
+    if (!loginName || !displayName) return { ok: false, error: "invalid_name" };
+    nameRow = { login_name: loginName, display_name: displayName };
+  }
+  if (input.pin !== undefined && !validatePin(input.pin)) {
+    return { ok: false, error: "invalid_pin" };
+  }
+
+  if (nameRow) {
     const { data: clash, error } = await admin
       .from("profiles")
       .select("id")
-      .eq("login_name", loginName)
+      .eq("login_name", nameRow.login_name)
       .neq("id", input.id)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (clash) return { ok: false, error: "name_taken" };
-    row.login_name = loginName;
-    row.display_name = input.name.replace(/\s+/g, " ").trim();
   }
+
+  let oldPin: string | null = null;
   if (input.pin !== undefined) {
-    if (!validatePin(input.pin)) return { ok: false, error: "invalid_pin" };
     const { data: clash, error } = await admin
       .from("guest_pins")
       .select("user_id")
@@ -102,30 +126,87 @@ export async function updateGuestCore(
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (clash) return { ok: false, error: "pin_taken" };
+    const { data: current, error: curErr } = await admin
+      .from("guest_pins")
+      .select("pin")
+      .eq("user_id", input.id)
+      .maybeSingle();
+    if (curErr) throw new Error(curErr.message);
+    oldPin = current?.pin ?? null;
   }
 
-  if (Object.keys(row).length > 0) {
-    const { error } = await admin.from("profiles").update(row).eq("id", input.id);
-    if (error) {
-      if (isUnique(error, "login_name")) return { ok: false, error: "name_taken" };
-      throw new Error(error.message);
-    }
-  }
-  if (input.pin !== undefined) {
-    const { error: pinErr } = await admin
+  async function restorePin() {
+    if (oldPin === null) return;
+    const { error } = await admin.auth.admin.updateUserById(input.id, {
+      password: pinToPassword(oldPin),
+    });
+    if (error) console.error("restore password failed", input.id, error);
+    const { error: pErr } = await admin
       .from("guest_pins")
-      .update({ pin: input.pin })
+      .update({ pin: oldPin })
       .eq("user_id", input.id);
-    if (pinErr) {
-      if (pinErr.code === "23505") return { ok: false, error: "pin_taken" };
-      throw new Error(pinErr.message);
-    }
+    if (pErr) console.error("restore pin failed", input.id, pErr);
+  }
+
+  if (input.pin !== undefined) {
+    // Password first, so a failed step never leaves the stored PIN out of sync with the login.
     const { error: pwErr } = await admin.auth.admin.updateUserById(input.id, {
       password: pinToPassword(input.pin),
     });
     if (pwErr) throw new Error(pwErr.message);
+    const { error: pinErr } =
+      oldPin === null
+        ? await admin.from("guest_pins").insert({ user_id: input.id, pin: input.pin })
+        : await admin.from("guest_pins").update({ pin: input.pin }).eq("user_id", input.id);
+    if (pinErr) {
+      if (oldPin !== null) {
+        const { error } = await admin.auth.admin.updateUserById(input.id, {
+          password: pinToPassword(oldPin),
+        });
+        if (error) console.error("restore password failed", input.id, error);
+      }
+      if (pinErr.code === "23505") return { ok: false, error: "pin_taken" };
+      throw new Error(pinErr.message);
+    }
+  }
+
+  if (nameRow) {
+    const { error } = await admin.from("profiles").update(nameRow).eq("id", input.id);
+    if (error) {
+      await restorePin();
+      if (isUnique(error, "login_name")) return { ok: false, error: "name_taken" };
+      throw new Error(error.message);
+    }
   }
   return { ok: true };
+}
+
+/** Host marks a guest present/absent; during the missions phase a present guest gets missions now. */
+export async function setCheckedInCore(
+  admin: SupabaseClient,
+  userId: string,
+  checkedIn: boolean,
+): Promise<void> {
+  const { data: profile, error } = await admin
+    .from("profiles")
+    .update({ checked_in_at: checkedIn ? new Date().toISOString() : null })
+    .eq("id", userId)
+    .select("is_host")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!checkedIn || !profile || profile.is_host) return;
+  const { data: settings } = await admin
+    .from("event_settings")
+    .select("phase")
+    .eq("id", 1)
+    .maybeSingle();
+  if (settings?.phase === "missions") {
+    try {
+      await assignLateJoiner(admin, userId);
+    } catch (e) {
+      console.error("assignLateJoiner failed", e);
+    }
+  }
 }
 
 export async function deleteGuestCore(admin: SupabaseClient, id: string): Promise<void> {

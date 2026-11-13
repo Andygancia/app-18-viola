@@ -95,7 +95,14 @@ export function GuestActions({ guest }: { guest: GuestRowData }) {
   function save() {
     setMessage(null);
     run(async () => {
-      const res = await updateGuest({ id: guest.id, name, pin });
+      const patch: { id: string; name?: string; pin?: string } = { id: guest.id };
+      if (name !== guest.displayName) patch.name = name;
+      if (pin !== guest.pin) patch.pin = pin;
+      if (patch.name === undefined && patch.pin === undefined) {
+        setEditing(false);
+        return;
+      }
+      const res = await updateGuest(patch);
       if (res.ok) setEditing(false);
       else setMessage(GUEST_MESSAGES[res.error as GuestError]);
     });
@@ -117,7 +124,13 @@ export function GuestActions({ guest }: { guest: GuestRowData }) {
           <button type="button" className={btn} disabled={pending} onClick={save}>
             Salva
           </button>
-          <button type="button" className={btn} disabled={pending} onClick={() => setEditing(false)}>
+          <button type="button" className={btn} disabled={pending} onClick={() => {
+              setName(guest.displayName);
+              setPin(guest.pin);
+              setMessage(null);
+              setEditing(false);
+            }}
+          >
             Annulla
           </button>
         </div>

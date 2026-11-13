@@ -12,13 +12,14 @@ function die(message) {
 const [rawName, pin] = process.argv.slice(2);
 if (!rawName || !pin) die('uso: npm run create-host -- "Tuo Nome" 1234');
 
+const displayName = rawName.replace(/\s+/g, " ").trim();
 const loginName = rawName
   .normalize("NFD")
   .replace(/[̀-ͯ]/g, "")
   .replace(/\s+/g, " ")
   .trim()
   .toLowerCase();
-if (loginName.length < 1 || loginName.length > 40) die("il nome deve avere da 1 a 40 caratteri");
+if (loginName.length < 1 || displayName.length > 40) die("il nome deve avere da 1 a 40 caratteri");
 if (!/^\d{4}$/.test(pin)) die("il PIN deve avere esattamente 4 cifre");
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -50,18 +51,22 @@ const { error: e4 } = await admin.from("profiles").insert({
   id,
   username,
   login_name: loginName,
-  display_name: rawName.replace(/\s+/g, " ").trim(),
+  display_name: displayName,
   is_host: true,
   checked_in_at: new Date().toISOString(),
 });
+async function cleanup() {
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error) console.error(`Attenzione: pulizia dell'utente ${id} fallita: ${error.message}`);
+}
 if (e4) {
-  await admin.auth.admin.deleteUser(id);
+  await cleanup();
   die(`creazione profilo fallita: ${e4.message}`);
 }
 const { error: e5 } = await admin.from("guest_pins").insert({ user_id: id, pin });
 if (e5) {
-  await admin.auth.admin.deleteUser(id);
+  await cleanup();
   die(`salvataggio PIN fallito: ${e5.message}`);
 }
 
-console.log(`Host creato: ${rawName.replace(/\s+/g, " ").trim()} (PIN ${pin})`);
+console.log(`Host creato: ${displayName} (PIN ${pin})`);

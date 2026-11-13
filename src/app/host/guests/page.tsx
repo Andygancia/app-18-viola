@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { requireHost } from "@/lib/auth/require-host";
 import { generatePin } from "@/lib/auth/name";
+import { secureRng } from "@/lib/guests/manage";
+import { ToggleButton } from "@/components/host/ToggleButton";
+import { setCheckedIn } from "../actions";
 import { AddGuestForm, GuestActions } from "@/components/host/GuestAdmin";
 
 const fmt = new Intl.DateTimeFormat("it-IT", {
@@ -26,7 +29,7 @@ async function GuestsPageContent() {
   );
   let initialPin = "";
   try {
-    initialPin = generatePin(new Set(pins.values()));
+    initialPin = generatePin(new Set(pins.values()), secureRng);
   } catch {
     initialPin = "";
   }
@@ -42,6 +45,7 @@ async function GuestsPageContent() {
               <th className="p-2">Nome</th>
               <th className="p-2">PIN</th>
               <th className="p-2">Arrivato alle</th>
+              <th className="p-2">Presenza</th>
               <th className="p-2">Regole</th>
               <th className="p-2">Punti</th>
               <th className="p-2">Azioni</th>
@@ -59,6 +63,14 @@ async function GuestsPageContent() {
                 <td className="p-2 font-mono">{pins.get(g.id) ?? "—"}</td>
                 <td className="p-2">
                   {g.checked_in_at ? fmt.format(new Date(g.checked_in_at)) : "—"}
+                </td>
+                <td className="p-2">
+                  <ToggleButton
+                    on={!!g.checked_in_at}
+                    labelOn="Presente"
+                    labelOff="Assente"
+                    action={setCheckedIn.bind(null, g.id)}
+                  />
                 </td>
                 <td className="p-2">{g.rules_accepted_at ? "Lette" : "No"}</td>
                 <td className="p-2">{g.is_host ? "—" : (points.get(g.id) ?? 0)}</td>

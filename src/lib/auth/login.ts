@@ -4,15 +4,14 @@ import { pinToPassword, usernameToEmail } from "./credentials";
 import { normalizeName } from "./name";
 import { isRateLimitError } from "./rate-limit";
 
-export const MAX_FAILURES = 5;
-export const LOCK_MINUTES = 5;
-
 export type LoginError = "invalid_credentials" | "locked" | "rate_limited";
 
 export type SignInFn = (
   email: string,
   password: string,
 ) => Promise<{ error: unknown | null }>;
+
+const MAX_FAILURES = 5;
 
 export async function loginWithNameCore(
   admin: SupabaseClient,
@@ -22,70 +21,65 @@ export async function loginWithNameCore(
   const loginName = normalizeName(input.name);
   if (!loginName) return { ok: false, error: "invalid_credentials" };
 
-  const { data: attempt } = await admin
-    .from("login_attempts")
-    .select("failures, locked_until")
-    .eq("login_name", loginName)
-    .maybeSingle();
-  if (attempt?.locked_until && new Date(attempt.locked_until).getTime() > Date.now()) {
+  // Count the attempt atomically before checking the PIN; fail closed on any error.
+  const { data: rows, error: attemptErr } = await admin.rpc("register_login_attempt", {
+    p_login_name: loginName,
+  });
+  const attempt = Array.isArray(rows) ? rows[0] : rows;
+  if (attemptErr || !attempt) {
+    console.error("register_login_attempt failed", attemptErr);
+    return { ok: false, error: "invalid_credentials" };
+  }
+  if (
+    attempt.failures > MAX_FAILURES ||
+    (attempt.locked_until && new Date(attempt.locked_until).getTime() > Date.now())
+  ) {
     return { ok: false, error: "locked" };
   }
-  // An expired lock starts a fresh round of attempts.
-  const previousFailures = attempt?.locked_until ? 0 : (attempt?.failures ?? 0);
 
-  async function recordFailure() {
-    const failures = previousFailures + 1;
-    await admin.from("login_attempts").upsert({
-      login_name: loginName,
-      failures,
-      locked_until:
-        failures >= MAX_FAILURES
-          ? new Date(Date.now() + LOCK_MINUTES * 60_000).toISOString()
-          : null,
-    });
-  }
-
-  const { data: profile } = await admin
+  const { data: profile, error: profileErr } = await admin
     .from("profiles")
-    .select("id, username, checked_in_at")
+    .select("id, username, checked_in_at, is_host")
     .eq("login_name", loginName)
     .maybeSingle();
-  if (!profile) {
-    await recordFailure();
+  if (profileErr) {
+    console.error("profile lookup failed", profileErr);
     return { ok: false, error: "invalid_credentials" };
   }
 
-  const { error } = await signIn(usernameToEmail(profile.username), pinToPassword(input.pin));
+  // Unknown names still hit signIn so response time and rate limiting look the same.
+  const email = usernameToEmail(profile?.username ?? "g_unknown");
+  const { error } = await signIn(email, pinToPassword(input.pin));
   if (error) {
     if (isRateLimitError(error as { status?: number; code?: string })) {
       return { ok: false, error: "rate_limited" };
     }
-    await recordFailure();
     return { ok: false, error: "invalid_credentials" };
   }
+  if (!profile) return { ok: false, error: "invalid_credentials" };
 
-  await admin.from("login_attempts").delete().eq("login_name", loginName);
+  const { error: delErr } = await admin.from("login_attempts").delete().eq("login_name", loginName);
+  if (delErr) console.error("login_attempts cleanup failed", delErr);
 
   if (!profile.checked_in_at) {
-    const { data: claimed } = await admin
+    const { error: ciErr } = await admin
       .from("profiles")
       .update({ checked_in_at: new Date().toISOString() })
       .eq("id", profile.id)
-      .is("checked_in_at", null)
-      .select("id");
-    if (claimed && claimed.length > 0) {
+      .is("checked_in_at", null);
+    if (ciErr) console.error("check-in failed", ciErr);
+  }
+  if (!profile.is_host) {
+    // Idempotent: returns early when the guest already has assignments.
+    try {
       const { data: settings } = await admin
         .from("event_settings")
         .select("phase")
         .eq("id", 1)
         .maybeSingle();
-      if (settings?.phase === "missions") {
-        try {
-          await assignLateJoiner(admin, profile.id);
-        } catch (e) {
-          console.error("assignLateJoiner failed", e);
-        }
-      }
+      if (settings?.phase === "missions") await assignLateJoiner(admin, profile.id);
+    } catch (e) {
+      console.error("assignLateJoiner failed", e);
     }
   }
   return { ok: true, userId: profile.id };
