@@ -8,7 +8,7 @@ async function SettingsPageContent() {
   const { data } = await supabase
     .from("event_settings")
     .select(
-      "phase, join_code, individual_per_player, group_size, max_songs_per_guest, auto_approve, leaderboard_visible",
+      "phase, individual_per_player, group_size, max_songs_per_guest, auto_approve, leaderboard_visible",
     )
     .eq("id", 1)
     .maybeSingle();

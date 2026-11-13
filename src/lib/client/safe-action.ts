@@ -2,7 +2,12 @@
 
 import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
-import type { FormState } from "@/app/join/actions";
+
+export type FormState = {
+  error: string | null;
+  // Re-fills the (non-secret) fields: React resets uncontrolled forms after an action.
+  values?: { name?: string };
+};
 
 export const NETWORK_ERROR = "Connessione assente o errore, riprova";
 
@@ -20,10 +25,7 @@ export function safeFormAction(
       unstable_rethrow(e);
       return {
         error: NETWORK_ERROR,
-        values: {
-          displayName: String(formData.get("displayName") ?? ""),
-          username: String(formData.get("username") ?? ""),
-        },
+        values: { name: String(formData.get("name") ?? "") },
       };
     }
   };

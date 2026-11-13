@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { registerGuestCore } from "@/lib/auth/register";
+import { createGuestCore } from "@/lib/guests/manage";
+import { loginWithNameCore } from "@/lib/auth/login";
 import { upsertMissionCore } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { createSubmissionCore } from "@/lib/missions/submit";
@@ -242,13 +243,20 @@ describe("waves", () => {
     await admin.rpc("release_wave", { p_wave_id: wAll });
     await admin.rpc("release_wave", { p_wave_id: wRandom });
 
-    const res = await registerGuestCore(admin, {
-      code: "FESTA2026",
-      displayName: "Tardivo",
-      username: "tardivo",
-      pin: "123456",
-    });
-    if (!res.ok) throw new Error("registration failed");
+    const created = await createGuestCore(admin, { name: "Tardivo", pin: "4321" });
+    if (!created.ok) throw new Error("create failed");
+    const { createClient } = await import("@supabase/supabase-js");
+    const client = createClient(
+      process.env.SUPABASE_TEST_URL!,
+      process.env.SUPABASE_TEST_ANON_KEY!,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    );
+    const res = await loginWithNameCore(
+      admin,
+      (email, password) => client.auth.signInWithPassword({ email, password }),
+      { name: "Tardivo", pin: "4321" },
+    );
+    if (!res.ok) throw new Error("login failed");
     const { data } = await admin
       .from("assignments")
       .select("mission_id, released_at, expires_at")

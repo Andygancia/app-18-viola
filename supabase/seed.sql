@@ -1,5 +1,5 @@
-insert into public.event_settings (id, phase, join_code)
-values (1, 'arrival', 'FESTA2026')
+insert into public.event_settings (id, phase)
+values (1, 'arrival')
 on conflict (id) do nothing;
 
 insert into public.info_sections (title, body, position, is_rule) values

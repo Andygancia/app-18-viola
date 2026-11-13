@@ -27,7 +27,7 @@ async function HostSummaryPageContent() {
   const phase = settings.data?.phase as string | undefined;
 
   const stats = [
-    ["Registrati", registered],
+    ["Invitati", registered],
     ["Presenti", present],
     ["Regole lette", rules],
     ["Canzoni proposte", songs],

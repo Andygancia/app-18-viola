@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { Client } from "pg";
-import { usernameToEmail } from "../../src/lib/auth/credentials";
+import { pinToPassword, usernameToEmail } from "../../src/lib/auth/credentials";
+import { createGuestCore } from "../../src/lib/guests/manage";
 
 const url = process.env.SUPABASE_TEST_URL!;
 const anonKey = process.env.SUPABASE_TEST_ANON_KEY!;
@@ -15,33 +16,40 @@ const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 
 export const admin: SupabaseClient = createClient(url, serviceKey, noSession);
 
+/**
+ * Creates a guest through createGuestCore and signs a client in as them.
+ * Tests assume present guests, so they are checked in unless `checkedIn: false`.
+ */
 export async function createGuest(
-  username: string,
-  opts: { host?: boolean } = {},
-): Promise<{ id: string; client: SupabaseClient }> {
-  const email = usernameToEmail(username);
-  const pin = "123456";
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: pin,
-    email_confirm: true,
+  name: string,
+  opts: { host?: boolean; pin?: string; checkedIn?: boolean } = {},
+): Promise<{ id: string; client: SupabaseClient; pin: string }> {
+  const res = await createGuestCore(admin, {
+    name,
+    pin: opts.pin,
+    isHost: opts.host ?? false,
   });
-  if (error) throw error;
-  const id = data.user.id;
-  const { error: pErr } = await admin.from("profiles").insert({
-    id,
-    username,
-    display_name: username,
-    is_host: opts.host ?? false,
-  });
+  if (!res.ok) throw new Error(`createGuest failed: ${res.error}`);
+  if (opts.checkedIn !== false && !opts.host) {
+    const { error } = await admin
+      .from("profiles")
+      .update({ checked_in_at: new Date().toISOString() })
+      .eq("id", res.id);
+    if (error) throw error;
+  }
+  const { data: profile, error: pErr } = await admin
+    .from("profiles")
+    .select("username")
+    .eq("id", res.id)
+    .single();
   if (pErr) throw pErr;
   const client = createClient(url, anonKey, noSession);
   const { error: sErr } = await client.auth.signInWithPassword({
-    email,
-    password: pin,
+    email: usernameToEmail(profile.username),
+    password: pinToPassword(res.pin),
   });
   if (sErr) throw sErr;
-  return { id, client };
+  return { id: res.id, client, pin: res.pin };
 }
 
 export async function resetDb(): Promise<void> {
@@ -53,6 +61,7 @@ export async function resetDb(): Promise<void> {
         public.groups, public.missions, public.song_requests, public.info_sections,
         public.event_settings, public.profiles, public.waves,
         public.passkeys, public.webauthn_challenges,
+        public.guest_pins, public.login_attempts,
         public.notifications, public.push_subscriptions restart identity cascade`);
     await pg.query("delete from auth.users");
     await pg.query(readFileSync(path.resolve("supabase/seed.sql"), "utf8"));

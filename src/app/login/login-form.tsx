@@ -1,8 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import type { FormState } from "../join/actions";
-import { safeFormAction } from "@/lib/client/safe-action";
+import { safeFormAction, type FormState } from "@/lib/client/safe-action";
 import { loginAction } from "./actions";
 
 const initial: FormState = { error: null };
@@ -13,12 +12,12 @@ export function LoginForm() {
   return (
     <form action={action} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1 text-sm font-medium">
-        Username
+        Nome
         <input
-          name="username"
-          defaultValue={state.values?.username}
+          name="name"
+          defaultValue={state.values?.name}
           required
-          autoCapitalize="none"
+          maxLength={40}
           autoCorrect="off"
           autoComplete="username"
           className="rounded-lg border border-zinc-300 px-3 py-3 text-base"
@@ -30,13 +29,14 @@ export function LoginForm() {
           name="pin"
           type="password"
           inputMode="numeric"
-          pattern="\d{6}"
-          maxLength={6}
+          pattern="\d{4}"
+          maxLength={4}
           required
           autoComplete="current-password"
           className="rounded-lg border border-zinc-300 px-3 py-3 text-base"
         />
       </label>
+      <p className="text-sm text-zinc-700">Nome e PIN te li dà l&apos;organizzatore</p>
       {state.error && (
         <p role="alert" className="text-sm text-red-600">
           {state.error}

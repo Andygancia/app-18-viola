@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { updateSettings } from "@/app/host/actions";
 
 type Settings = {
-  join_code: string;
   individual_per_player: number;
   group_size: number;
   max_songs_per_guest: number;
@@ -20,7 +19,6 @@ export function SettingsForm({ settings }: { settings: Settings }) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const patch = {
-      joinCode: String(fd.get("joinCode") ?? ""),
       individualPerPlayer: Number(fd.get("individualPerPlayer")),
       groupSize: Number(fd.get("groupSize")),
       maxSongsPerGuest: Number(fd.get("maxSongsPerGuest")),
@@ -34,7 +32,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
       } catch {
         setMessage({
           ok: false,
-          text: "Valori non validi: codice 4-32 caratteri, missioni >= 1, gruppo >= 2, canzoni >= 1",
+          text: "Valori non validi: missioni >= 1, gruppo >= 2, canzoni >= 1",
         });
       }
     });
@@ -45,10 +43,6 @@ export function SettingsForm({ settings }: { settings: Settings }) {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
-      <label className={label}>
-        Codice di registrazione
-        <input name="joinCode" defaultValue={settings.join_code} required className={field} />
-      </label>
       <label className={label}>
         Missioni individuali per invitato
         <input name="individualPerPlayer" type="number" min={1} step={1} defaultValue={settings.individual_per_player} className={field} />

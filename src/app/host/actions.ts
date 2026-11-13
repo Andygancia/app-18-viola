@@ -2,6 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { requireHostForAction } from "@/lib/auth/require-host";
+import {
+  createGuestCore,
+  deleteGuestCore,
+  suggestPinCore,
+  updateGuestCore,
+  type GuestError,
+} from "@/lib/guests/manage";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -62,7 +69,6 @@ export async function deleteInfoSection(id: number): Promise<void> {
 
 export async function updateSettings(
   patch: Partial<{
-    joinCode: string;
     individualPerPlayer: number;
     groupSize: number;
     maxSongsPerGuest: number;
@@ -73,11 +79,6 @@ export async function updateSettings(
   const { supabase } = await requireHostForAction();
   const row: Record<string, string | number | boolean> = {};
 
-  if (patch.joinCode !== undefined) {
-    const code = patch.joinCode.trim();
-    if (code.length < 4 || code.length > 32) fail("invalid_join_code");
-    row.join_code = code;
-  }
   const ints: [keyof typeof patch, string, number][] = [
     ["individualPerPlayer", "individual_per_player", 1],
     ["groupSize", "group_size", 2],
@@ -232,4 +233,38 @@ export async function scheduleWave(id: number, scheduledAt: string | null): Prom
   if (!data || data.length === 0) fail("wave_not_editable");
   revalidatePath("/host/waves");
   return { ok: true };
+}
+
+type GuestResult = { ok: true } | { ok: false; error: GuestError };
+
+export async function createGuest(input: {
+  name: string;
+  pin?: string;
+}): Promise<GuestResult> {
+  await requireHostForAction();
+  const res = await createGuestCore(createAdminClient(), input);
+  if (res.ok) revalidatePath("/host", "layout");
+  return res.ok ? { ok: true } : res;
+}
+
+export async function updateGuest(input: {
+  id: string;
+  name?: string;
+  pin?: string;
+}): Promise<GuestResult> {
+  await requireHostForAction();
+  const res = await updateGuestCore(createAdminClient(), input);
+  if (res.ok) revalidatePath("/host", "layout");
+  return res;
+}
+
+export async function deleteGuest(id: string): Promise<void> {
+  await requireHostForAction();
+  await deleteGuestCore(createAdminClient(), id);
+  revalidatePath("/host", "layout");
+}
+
+export async function suggestPin(): Promise<string> {
+  await requireHostForAction();
+  return suggestPinCore(createAdminClient());
 }

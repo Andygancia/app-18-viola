@@ -51,7 +51,7 @@ export function PasskeyLoginButton({ configured }: { configured: boolean }) {
         if (!res.ok) {
           setError(
             res.error === "unknown_passkey"
-              ? "Questa passkey non è più valida, entra con username e PIN"
+              ? "Questa passkey non è più valida, entra con nome e PIN"
               : res.error === "rate_limited"
                 ? AUTH_MESSAGES.rate_limited
                 : GENERIC_ERROR,

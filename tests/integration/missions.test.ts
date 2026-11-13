@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { usernameToEmail } from "@/lib/auth/credentials";
-import { registerGuestCore } from "@/lib/auth/register";
+import { createGuestCore } from "@/lib/guests/manage";
+import { loginWithNameCore } from "@/lib/auth/login";
 import { upsertMissionCore } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { createSubmissionCore } from "@/lib/missions/submit";
@@ -60,7 +60,7 @@ describe("missions phase", () => {
     const { data: members } = await admin.from("group_members").select("user_id, group_id");
     expect(members).toHaveLength(9);
     expect(new Set(members!.map((m) => m.user_id)).size).toBe(9);
-    const { data: host } = await admin.from("profiles").select("id").eq("username", "host").single();
+    const { data: host } = await admin.from("profiles").select("id").eq("login_name", "host").single();
     expect(members!.some((m) => m.user_id === host!.id)).toBe(false);
     for (const gr of groups!) {
       const { data } = await admin.from("assignments").select("id").eq("group_id", gr.id);
@@ -88,13 +88,20 @@ describe("missions phase", () => {
     const [smallest] = [...sizes.entries()].sort((x, y) => x[1] - y[1]);
     expect(smallest[1]).toBeLessThan(Math.max(...sizes.values()));
 
-    const res = await registerGuestCore(admin, {
-      code: "FESTA2026",
-      displayName: "Tardivo",
-      username: "tardivo",
-      pin: "123456",
-    });
-    if (!res.ok) throw new Error("registration failed");
+    const created = await createGuestCore(admin, { name: "Tardivo", pin: "4321" });
+    if (!created.ok) throw new Error("create failed");
+    const { createClient } = await import("@supabase/supabase-js");
+    const client = createClient(
+      process.env.SUPABASE_TEST_URL!,
+      process.env.SUPABASE_TEST_ANON_KEY!,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    );
+    const res = await loginWithNameCore(
+      admin,
+      (email, password) => client.auth.signInWithPassword({ email, password }),
+      { name: "Tardivo", pin: "4321" },
+    );
+    if (!res.ok) throw new Error("login failed");
 
     const { data: indiv } = await admin
       .from("assignments")
@@ -110,13 +117,6 @@ describe("missions phase", () => {
     expect(gm?.group_id).toBe(smallest[0]);
 
     // The guest sees the group's assignments through RLS.
-    const { createClient } = await import("@supabase/supabase-js");
-    const client = createClient(
-      process.env.SUPABASE_TEST_URL!,
-      process.env.SUPABASE_TEST_ANON_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } },
-    );
-    await client.auth.signInWithPassword({ email: usernameToEmail("tardivo"), password: "123456" });
     const { data: visible } = await client.from("assignments").select("id, group_id");
     expect(visible!.filter((r) => r.group_id === smallest[0])).toHaveLength(2);
   });
@@ -345,9 +345,9 @@ describe("final-review fixes", () => {
     expect((await song({ link: "https://example.com/" + "x".repeat(500) })).error).not.toBeNull();
     expect((await song({ link: "https://example.com/ok" })).error).toBeNull();
 
-    expect((await a.client.from("profiles").update({ display_name: "   " }).eq("id", a.id)).error).not.toBeNull();
+    expect((await admin.from("profiles").update({ display_name: "   " }).eq("id", a.id)).error).not.toBeNull();
     expect(
-      (await a.client.from("profiles").update({ display_name: "x".repeat(41) }).eq("id", a.id)).error,
+      (await admin.from("profiles").update({ display_name: "x".repeat(41) }).eq("id", a.id)).error,
     ).not.toBeNull();
   });
 

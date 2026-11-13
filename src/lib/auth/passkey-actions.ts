@@ -81,7 +81,7 @@ export async function startPasskeyRegistration(): Promise<PublicKeyCredentialCre
   const options = await generateRegistrationOptions({
     rpName: cfg.rpName,
     rpID: cfg.rpID,
-    userName: profile.username,
+    userName: profile.display_name,
     userDisplayName: profile.display_name,
     userID: new TextEncoder().encode(user.id),
     authenticatorSelection: {

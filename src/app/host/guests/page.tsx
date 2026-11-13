@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { requireHost } from "@/lib/auth/require-host";
-import { ToggleButton } from "@/components/host/ToggleButton";
-import { setCheckedIn } from "../actions";
+import { generatePin } from "@/lib/auth/name";
+import { AddGuestForm, GuestActions } from "@/components/host/GuestAdmin";
 
 const fmt = new Intl.DateTimeFormat("it-IT", {
   dateStyle: "short",
@@ -11,47 +11,65 @@ const fmt = new Intl.DateTimeFormat("it-IT", {
 
 async function GuestsPageContent() {
   const { supabase } = await requireHost();
-  const { data } = await supabase
-    .from("profiles")
-    .select("id, username, display_name, checked_in_at, rules_accepted_at, is_host")
-    .order("created_at");
+  const [{ data }, { data: pinRows }, { data: board }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, display_name, login_name, checked_in_at, rules_accepted_at, is_host")
+      .order("login_name"),
+    supabase.from("guest_pins").select("user_id, pin"),
+    supabase.rpc("leaderboard"),
+  ]);
   const guests = data ?? [];
-  const { data: board } = await supabase.rpc("leaderboard");
+  const pins = new Map<string, string>((pinRows ?? []).map((r) => [r.user_id, r.pin]));
   const points = new Map<string, number>(
     ((board ?? []) as { user_id: string; points: number }[]).map((r) => [r.user_id, r.points]),
   );
+  let initialPin = "";
+  try {
+    initialPin = generatePin(new Set(pins.values()));
+  } catch {
+    initialPin = "";
+  }
 
   return (
     <>
       <h1 className="text-2xl font-bold">Invitati ({guests.length})</h1>
+      <AddGuestForm initialPin={initialPin} />
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full text-left text-sm text-zinc-900">
           <thead className="bg-zinc-100 text-zinc-700">
             <tr>
               <th className="p-2">Nome</th>
-              <th className="p-2">Username</th>
-              <th className="p-2">Punti</th>
-              <th className="p-2">Check-in</th>
+              <th className="p-2">PIN</th>
+              <th className="p-2">Arrivato alle</th>
               <th className="p-2">Regole</th>
-              <th className="p-2">Presenza</th>
+              <th className="p-2">Punti</th>
+              <th className="p-2">Azioni</th>
             </tr>
           </thead>
           <tbody>
             {guests.map((g) => (
-              <tr key={g.id} className="border-t border-zinc-200">
-                <td className="p-2">{g.display_name}</td>
-                <td className="p-2">{g.username}</td>
-                <td className="p-2">{g.is_host ? "-" : (points.get(g.id) ?? 0)}</td>
+              <tr key={g.id} className="border-t border-zinc-200 align-top">
                 <td className="p-2">
-                  {g.checked_in_at ? fmt.format(new Date(g.checked_in_at)) : "-"}
+                  {g.display_name}
+                  {g.is_host && (
+                    <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs">host</span>
+                  )}
+                </td>
+                <td className="p-2 font-mono">{pins.get(g.id) ?? "—"}</td>
+                <td className="p-2">
+                  {g.checked_in_at ? fmt.format(new Date(g.checked_in_at)) : "—"}
                 </td>
                 <td className="p-2">{g.rules_accepted_at ? "Lette" : "No"}</td>
+                <td className="p-2">{g.is_host ? "—" : (points.get(g.id) ?? 0)}</td>
                 <td className="p-2">
-                  <ToggleButton
-                    on={!!g.checked_in_at}
-                    labelOn="Presente"
-                    labelOff="Assente"
-                    action={setCheckedIn.bind(null, g.id)}
+                  <GuestActions
+                    guest={{
+                      id: g.id,
+                      displayName: g.display_name,
+                      pin: pins.get(g.id) ?? "",
+                      isHost: g.is_host,
+                    }}
                   />
                 </td>
               </tr>

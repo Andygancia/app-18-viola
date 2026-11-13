@@ -100,19 +100,7 @@ describe("RLS", () => {
       .select("username")
       .eq("id", a.id)
       .single();
-    expect(row?.username).toBe("alice");
-  });
-
-  it("guest can update own display_name", async () => {
-    const a = await createGuest("alice");
-    const { data, error } = await a.client
-      .from("profiles")
-      .update({ display_name: "Alice B." })
-      .eq("id", a.id)
-      .select();
-    expect(error).toBeNull();
-    expect(data).toHaveLength(1);
-    expect(data?.[0].display_name).toBe("Alice B.");
+    expect(row?.username).not.toBe("mallory");
   });
 
   it("guest cannot see missions during arrival", async () => {

@@ -1,0 +1,153 @@
+"use client";
+
+import { useState } from "react";
+import { createGuest, deleteGuest, suggestPin, updateGuest } from "@/app/host/actions";
+import { GUEST_MESSAGES } from "@/lib/auth/messages";
+import { useSafeTransition } from "@/lib/client/safe-action";
+import type { GuestError } from "@/lib/guests/manage";
+
+const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
+const btn = "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 disabled:opacity-50";
+
+function ErrorLine({ error }: { error: string | null }) {
+  return error ? (
+    <p role="alert" className="text-sm text-red-600">
+      {error}
+    </p>
+  ) : null;
+}
+
+export function AddGuestForm({ initialPin }: { initialPin: string }) {
+  const [name, setName] = useState("");
+  const [pin, setPin] = useState(initialPin);
+  const [message, setMessage] = useState<string | null>(null);
+  const { pending, error, run } = useSafeTransition();
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setMessage(null);
+    run(async () => {
+      const res = await createGuest({ name, pin });
+      if (res.ok) {
+        setName("");
+        setPin(await suggestPin());
+      } else {
+        setMessage(GUEST_MESSAGES[res.error]);
+      }
+    });
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3">
+      <h2 className="font-semibold text-zinc-900">Aggiungi invitato</h2>
+      <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+        Nome
+        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} className={field} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+        PIN
+        <span className="flex gap-2">
+          <input
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            required
+            inputMode="numeric"
+            pattern="\d{4}"
+            maxLength={4}
+            className={`${field} w-24`}
+          />
+          <button
+            type="button"
+            className={btn}
+            disabled={pending}
+            onClick={() => run(async () => setPin(await suggestPin()))}
+          >
+            Nuovo PIN
+          </button>
+        </span>
+      </label>
+      <button
+        type="submit"
+        disabled={pending}
+        className="rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+      >
+        Aggiungi
+      </button>
+      <ErrorLine error={message ?? error} />
+    </form>
+  );
+}
+
+export type GuestRowData = {
+  id: string;
+  displayName: string;
+  pin: string;
+  isHost: boolean;
+};
+
+export function GuestActions({ guest }: { guest: GuestRowData }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(guest.displayName);
+  const [pin, setPin] = useState(guest.pin);
+  const [message, setMessage] = useState<string | null>(null);
+  const { pending, error, run } = useSafeTransition();
+
+  function save() {
+    setMessage(null);
+    run(async () => {
+      const res = await updateGuest({ id: guest.id, name, pin });
+      if (res.ok) setEditing(false);
+      else setMessage(GUEST_MESSAGES[res.error as GuestError]);
+    });
+  }
+
+  if (editing) {
+    return (
+      <div className="flex flex-col gap-2">
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Nome" className={field} />
+        <input
+          value={pin}
+          onChange={(e) => setPin(e.target.value)}
+          inputMode="numeric"
+          maxLength={4}
+          aria-label="PIN"
+          className={`${field} w-24`}
+        />
+        <div className="flex gap-2">
+          <button type="button" className={btn} disabled={pending} onClick={save}>
+            Salva
+          </button>
+          <button type="button" className={btn} disabled={pending} onClick={() => setEditing(false)}>
+            Annulla
+          </button>
+        </div>
+        <ErrorLine error={message ?? error} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex gap-2">
+        <button type="button" className={btn} onClick={() => setEditing(true)}>
+          Modifica
+        </button>
+        {!guest.isHost && (
+          <button
+            type="button"
+            className={btn}
+            disabled={pending}
+            onClick={() => {
+              if (confirm(`Eliminare ${guest.displayName}? Perderà missioni e punti.`)) {
+                run(() => deleteGuest(guest.id));
+              }
+            }}
+          >
+            Elimina
+          </button>
+        )}
+      </div>
+      <ErrorLine error={error} />
+    </div>
+  );
+}
