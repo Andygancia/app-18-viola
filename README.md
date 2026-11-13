@@ -86,6 +86,12 @@ Il codice di invito locale (dal seed) è `FESTA2026`: apri `http://localhost:300
    - chiave `service_role` / secret → `SUPABASE_SERVICE_ROLE_KEY` (segreta: non condividerla né committarla)
 5. **Authentication:** le conferme email **non servono**. Gli account vengono creati dal server
    (username + PIN, nessuna email reale), quindi non devi configurare provider né SMTP.
+6. **Authentication → Rate Limits:** alza i limiti di sign-in/sign-up e di verifica token
+   (es. 300 ogni 5 minuti). Tutte le richieste di login/registrazione partono dall'IP del server
+   Vercel, quindi i limiti di default si condividono fra tutti gli invitati e possono scattare
+   durante l'arrivo ("Troppi tentativi, riprova tra un minuto").
+7. **Password policy:** non impostare requisiti di password più forti di 6 caratteri senza regole
+   (**Authentication → Sign In / Providers → Email**), altrimenti la registrazione con PIN a 6 cifre fallisce.
 
 Il bucket privato `proofs` per le foto viene creato dalle migrazioni.
 
@@ -126,7 +132,12 @@ Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che ch
 1. Pubblica il codice su un repository GitHub (privato va bene).
 2. Su https://vercel.com crea un account (Hobby, gratuito) → **Add New → Project** → importa il
    repository. In alternativa, da terminale: `npx vercel` (e poi `npx vercel --prod`).
-3. In **Environment Variables** aggiungi esattamente queste tre (più le tre per le passkey, qui sotto):
+3. In **Environment Variables** inserisci tutte le variabili in un colpo solo. Riepilogo:
+   - **3 obbligatorie:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+   - **3 opzionali per le passkey:** `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN`, `WEBAUTHN_RP_NAME`
+   - **4 opzionali per le push:** `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_DISPATCH_SECRET` (vedi la sezione "Notifiche push" sopra)
+
+   Le tre obbligatorie:
 
    | Nome                            | Valore                          |
    | ------------------------------- | ------------------------------- |
@@ -161,7 +172,8 @@ Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che ch
    ```sql
    update profiles set is_host = true where username = '<tuo-username>';
    ```
-3. Esci e rientra da `/login`: compare l'area host (`/host`).
+3. Esci e rientra da `/login`: gli host vengono portati direttamente a `/host`; da `/home` c'è anche
+   il link **Area host**.
 
 ---
 
@@ -232,8 +244,13 @@ Lascia missioni, sezioni Info, ondate e impostazioni; elimina il resto.
      public.groups, public.song_requests restart identity cascade;
    update public.event_settings
      set phase = 'arrival', leaderboard_visible = false where id = 1;
-   update public.waves set status = 'draft', released_at = null;  -- le ondate tornano bozza: reimposta l'orario di quelle programmate
+   update public.waves set status = 'draft', released_at = null;  -- le ondate tornano bozza
+   update public.missions set deadline_at = null;  -- re-imposta le scadenze fisse
    ```
+
+   Le ondate tornano in bozza: da `/host/waves` ri-programma l'orario di quelle che vuoi far partire
+   da sole (lo stato torna a "Programmata"). Anche le scadenze fisse delle missioni vanno reimpostate
+   in `/host/missions` se servono.
 
 2. **Authentication → Users**: seleziona e cancella tutti gli utenti di prova (tranne il tuo account
    host; i relativi `profiles` vengono rimossi in cascata). Non toccare `profiles` a mano per gli
@@ -254,3 +271,19 @@ Lascia missioni, sezioni Info, ondate e impostazioni; elimina il resto.
 4. **Lancia le ondate** in `/host/waves` (**Lancia ora**) oppure lascia che partano all'orario scelto.
 5. **Svela la classifica** da `/host/leaderboard` quando vuoi il momento della verità.
 6. **Chiudi la serata:** `/host/settings` → **Chiudi la serata**. Gli invii di prove si bloccano.
+
+Suggerimenti:
+
+- Se qualcuno si registra mentre **Avvia le missioni** è in corso e non vede missioni, premi di nuovo
+  **Avvia le missioni**: l'operazione è idempotente e assegna solo ciò che manca.
+- Se un invitato ottiene "Username già in uso" ma l'account è suo, basta usare **Accedi** con lo
+  stesso username e PIN.
+
+---
+
+## 9. Controlli al primo deploy
+
+1. Una registrazione e un login sul dominio vero (`https://<nome>.vercel.app`).
+2. Nel SQL Editor: `select * from cron.job;` deve mostrare entrambi i job (ondate e promemoria).
+3. Con il Vault configurato per le push: `select * from net._http_response order by created desc limit 5;`
+   deve mostrare risposte `200`.
