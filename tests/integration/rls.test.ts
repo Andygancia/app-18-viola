@@ -88,6 +88,33 @@ describe("RLS", () => {
     expect(row?.is_host).toBe(false);
   });
 
+  it("guest cannot change own username", async () => {
+    const a = await createGuest("alice");
+    const { error } = await a.client
+      .from("profiles")
+      .update({ username: "mallory" })
+      .eq("id", a.id);
+    expect(error).not.toBeNull();
+    const { data: row } = await admin
+      .from("profiles")
+      .select("username")
+      .eq("id", a.id)
+      .single();
+    expect(row?.username).toBe("alice");
+  });
+
+  it("guest can update own display_name", async () => {
+    const a = await createGuest("alice");
+    const { data, error } = await a.client
+      .from("profiles")
+      .update({ display_name: "Alice B." })
+      .eq("id", a.id)
+      .select();
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+    expect(data?.[0].display_name).toBe("Alice B.");
+  });
+
   it("guest cannot see missions during arrival", async () => {
     const a = await createGuest("alice");
     const m = await mission();
@@ -125,13 +152,16 @@ describe("RLS", () => {
     const a = await createGuest("alice");
     const b = await createGuest("bob");
     const c = await createGuest("carol");
-    const { data: g1 } = await admin.from("groups").insert({ name: "G1" }).select().single();
-    const { data: g2 } = await admin.from("groups").insert({ name: "G2" }).select().single();
-    await admin.from("group_members").insert([
+    const { data: g1, error: e1 } = await admin.from("groups").insert({ name: "G1" }).select().single();
+    const { data: g2, error: e2 } = await admin.from("groups").insert({ name: "G2" }).select().single();
+    expect(e1).toBeNull();
+    expect(e2).toBeNull();
+    const { error: em } = await admin.from("group_members").insert([
       { group_id: g1!.id, user_id: a.id },
       { group_id: g1!.id, user_id: b.id },
       { group_id: g2!.id, user_id: c.id },
     ]);
+    expect(em).toBeNull();
     const m = await mission("group");
     const { error } = await admin
       .from("assignments")

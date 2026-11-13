@@ -13,7 +13,11 @@ as $$
   );
 $$;
 
-create function public.my_group_id()
+-- Non-exposed schema: PostgREST does not serve it, so these helpers are not RPC-callable.
+create schema private;
+grant usage on schema private to authenticated;
+
+create function private.my_group_id()
 returns bigint
 language sql
 stable
@@ -34,7 +38,7 @@ as $$
 $$;
 
 -- True if the current user owns the assignment directly or via their group.
-create function public.is_my_assignment(a_id bigint)
+create function private.is_my_assignment(a_id bigint)
 returns boolean
 language sql
 stable
@@ -45,14 +49,18 @@ as $$
     select 1 from public.assignments a
     where a.id = a_id
       and (a.user_id = auth.uid()
-           or (a.group_id is not null and a.group_id = public.my_group_id()))
+           or (a.group_id is not null and a.group_id = private.my_group_id()))
   );
 $$;
 
-revoke all on function public.is_host(), public.my_group_id(),
-  public.current_phase(), public.is_my_assignment(bigint) from public, anon;
-grant execute on function public.is_host(), public.my_group_id(),
-  public.current_phase(), public.is_my_assignment(bigint) to authenticated;
+revoke all on function public.is_host(), private.my_group_id(),
+  public.current_phase(), private.is_my_assignment(bigint) from public, anon;
+grant execute on function public.is_host(), private.my_group_id(),
+  public.current_phase(), private.is_my_assignment(bigint) to authenticated;
+
+-- Guests may only edit these profile columns (host edits go through service role).
+revoke update on public.profiles from authenticated;
+grant update (display_name, rules_accepted_at) on public.profiles to authenticated;
 
 -- Submissions: the client cannot choose status / reviewed_at on insert.
 create function public.set_submission_status()
@@ -118,7 +126,7 @@ create policy missions_guest_select on public.missions for select to authenticat
       select 1 from public.assignments a
       where a.mission_id = missions.id
         and (a.user_id = auth.uid()
-             or (a.group_id is not null and a.group_id = public.my_group_id()))
+             or (a.group_id is not null and a.group_id = private.my_group_id()))
     )
   );
 create policy missions_host_all on public.missions for all to authenticated
@@ -126,12 +134,12 @@ create policy missions_host_all on public.missions for all to authenticated
 
 -- groups / group_members
 create policy groups_guest_select on public.groups for select to authenticated
-  using (public.current_phase() <> 'arrival' and id = public.my_group_id());
+  using (public.current_phase() <> 'arrival' and id = private.my_group_id());
 create policy groups_host_all on public.groups for all to authenticated
   using (public.is_host()) with check (public.is_host());
 
 create policy group_members_guest_select on public.group_members for select to authenticated
-  using (public.current_phase() <> 'arrival' and group_id = public.my_group_id());
+  using (public.current_phase() <> 'arrival' and group_id = private.my_group_id());
 create policy group_members_host_all on public.group_members for all to authenticated
   using (public.is_host()) with check (public.is_host());
 
@@ -140,19 +148,19 @@ create policy assignments_guest_select on public.assignments for select to authe
   using (
     public.current_phase() <> 'arrival'
     and (user_id = auth.uid()
-         or (group_id is not null and group_id = public.my_group_id()))
+         or (group_id is not null and group_id = private.my_group_id()))
   );
 create policy assignments_host_all on public.assignments for all to authenticated
   using (public.is_host()) with check (public.is_host());
 
 -- submissions
 create policy submissions_guest_select on public.submissions for select to authenticated
-  using (public.is_my_assignment(assignment_id));
+  using (private.is_my_assignment(assignment_id));
 create policy submissions_guest_insert on public.submissions for insert to authenticated
   with check (
     submitted_by = auth.uid()
     and public.current_phase() = 'missions'
-    and public.is_my_assignment(assignment_id)
+    and private.is_my_assignment(assignment_id)
   );
 create policy submissions_host_select on public.submissions for select to authenticated
   using (public.is_host());

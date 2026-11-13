@@ -2,7 +2,7 @@
 
 create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
-  username text unique not null,
+  username text unique not null check (username ~ '^[a-z0-9_.]{3,20}$'),
   display_name text not null,
   is_host boolean not null default false,
   rules_accepted_at timestamptz,
