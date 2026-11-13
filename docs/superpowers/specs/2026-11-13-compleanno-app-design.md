@@ -34,13 +34,17 @@ Un'unica impostazione globale `phase`:
 
 Il cambio fase arriva in tempo reale sui telefoni degli invitati (Supabase Realtime), con fallback al refresh della pagina.
 
-## Fase 1: registrazione e presenza
+## Fase 1: invitati, accesso e presenza
 
-- Il QR code punta a `https://<app>/join?code=<JOIN_CODE>`. Il codice impedisce a chi non ha il QR di registrarsi.
-- L'invitato sceglie **nome visualizzato**, **username** e un **PIN di 6 cifre**. Niente email: l'account è creato lato server con un'email fittizia derivata dallo username, così l'invitato può rientrare da un altro telefono con username + PIN.
-- La registrazione **è** il check-in: `checked_in_at` viene impostato alla creazione. L'host può anche segnare/annullare la presenza a mano.
-- **Accesso con Face ID / Touch ID / impronta (opzionale):** dopo la registrazione, se il telefono lo supporta, l'app propone di creare una passkey (WebAuthn). Gli accessi successivi da `/login` avvengono con un tocco, senza PIN. Username + PIN resta sempre disponibile (browser interni delle app QR, navigazione privata, telefoni vecchi). Il dato biometrico non lascia mai il telefono.
-- Dopo la registrazione l'invitato vede le sezioni informative (regole e spiegazioni, testi definiti in seguito dall'host e modificabili dalla dashboard) e deve confermare "Ho letto le regole".
+*(Rivisto il 2026-11-13: niente più registrazione libera; gli invitati li crea l'host.)*
+
+- **L'host crea gli invitati** dalla dashboard: per ognuno scrive il **nome** (unico, es. "Marco R.") e l'app propone un **PIN casuale di 4 cifre**, diverso per ogni invitato, che l'host può cambiare. L'host vede in ogni momento nome e PIN di tutti (per comunicarli a voce o su un biglietto), può modificarli o eliminare un invitato.
+- Il QR code punta a `https://<app>/login`. L'invitato scrive **nome + PIN**: se corrispondono entra nel profilo che l'host gli ha assegnato. Il confronto del nome ignora maiuscole, spazi in più e accenti.
+- **Il primo accesso è il check-in**: `checked_in_at` viene impostato al primo login riuscito. L'host può anche segnare/annullare la presenza a mano. Chi entra dopo l'avvio delle missioni le riceve al primo accesso.
+- Protezione dai tentativi: dopo 5 PIN sbagliati per lo stesso nome, quel nome è bloccato per 5 minuti ("Troppi tentativi, riprova tra qualche minuto").
+- Lo stesso login nome + PIN vale per l'host. Il primo account host si crea con uno script (`npm run create-host`), descritto nel README.
+- **Accesso con Face ID / Touch ID / impronta (opzionale):** dopo il primo accesso, se il telefono lo supporta, l'app propone di creare una passkey (WebAuthn). Gli accessi successivi da `/login` avvengono con un tocco. Nome + PIN resta sempre disponibile. Il dato biometrico non lascia mai il telefono.
+- Dopo l'accesso l'invitato vede le sezioni informative (regole e spiegazioni, testi definiti in seguito dall'host e modificabili dalla dashboard) e deve confermare "Ho letto le regole".
 - Proposte canzoni: titolo, artista, link opzionale. Massimo 3 per invitato (configurabile). L'host le vede tutte e può segnarle come suonate.
 
 ## Fase 2: missioni
@@ -91,9 +95,17 @@ Fattibile e gratuita:
 - Punteggio invitato = somma dei punti delle submission approvate delle sue missioni individuali/specifiche + delle missioni dei gruppi di cui fa parte.
 - La classifica è visibile all'host sempre; agli invitati solo se l'host attiva `leaderboard_visible` (es. reveal a fine serata).
 
+## Salva serata e reset serata
+
+*(Aggiunto il 2026-11-13.)*
+
+- **Salva serata:** l'host dà un nome e una data alla serata; l'app salva un'istantanea con, per ogni invitato, nome, orario di arrivo (o "non arrivato"), punti, missioni completate e posizione in classifica. Le serate salvate si consultano in una pagina "Serate salvate" della dashboard (elenco + dettaglio). Il salvataggio non cambia nulla della serata in corso.
+- **Reset serata:** azzera la serata per ripartire da capo. Cancella invitati e i loro account (tranne gli host), PIN, canzoni, foto e prove, squadre, assegnazioni, punti, notifiche, passkey e iscrizioni push degli invitati, e le missioni specifiche (sono legate a invitati che non esistono più). Riporta la fase ad "arrivo", nasconde la classifica, rimette le ondate "da lanciare" (senza orario). Tiene missioni individuali e di gruppo, ondate, regole/spiegazioni, impostazioni e le serate salvate.
+- Il reset chiede una doppia conferma: l'host deve scrivere `RESET`; la finestra ricorda di salvare prima la serata.
+
 ## Dashboard host
 
-Sezioni: Invitati (presenza, regole lette, punteggio), Canzoni, Info/Regole (editor), Missioni (pool, specifiche, di gruppo, durata/scadenza), Ondate (prepara, lancia ora, programma), Revisione prove, Classifica, QR code, Impostazioni (fase, join code, N, G, limiti, auto-approve, visibilità classifica).
+Sezioni: Invitati (crea/modifica nome e PIN, presenza, regole lette, punteggio), Canzoni, Info/Regole (editor), Missioni (pool, specifiche, di gruppo, durata/scadenza), Ondate (prepara, lancia ora, programma), Revisione prove, Classifica, QR code, Impostazioni (fase, N, G, limiti, auto-approve, visibilità classifica), Serate salvate, Salva serata, Reset serata.
 
 ## Fuori scope
 

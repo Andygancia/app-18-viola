@@ -562,3 +562,107 @@ UI:
   - App aperta: arriva l'avviso a comparsa con il suono e la campanella si aggiorna.
   - Missione da 6 minuti → dopo circa 1 minuto arriva "Mancano 5 minuti!", una volta sola.
 - [ ] **Step 9:** Commit `feat: in-app and push notifications for waves, deadlines and reviews`.
+
+---
+
+# Modifiche richieste il 2026-11-13 (Task 14–16)
+
+Spec aggiornata: sezioni "Fase 1: invitati, accesso e presenza" e "Salva serata e reset serata". Questi task si eseguono sul branch esistente `feat/app`. Nessun database di produzione esiste ancora, ma per chiarezza le modifiche allo schema vanno in migrazioni nuove (0007, 0008, 0009).
+
+Vincoli aggiuntivi (valgono per i Task 14–16):
+- Niente più registrazione libera: gli account invitati li crea solo l'host. `/join` reindirizza a `/login`; il QR punta a `/login`.
+- PIN: esattamente 4 cifre, unico tra tutti gli account (host compresi). Password Supabase derivata: `pinToPassword(pin) = "festa-pin-" + pin` (soddisfa il minimo di 6 caratteri di Supabase Auth).
+- Nome di accesso: `normalizeName` = trim, spazi multipli → uno, minuscolo, accenti rimossi (NFD senza segni diacritici); unico (`profiles.login_name`). `display_name` conserva il nome come scritto dall'host (1–40 caratteri).
+- Blocco: 5 tentativi falliti per lo stesso `login_name` → bloccato 5 minuti.
+- Il primo login riuscito imposta `checked_in_at` (se nullo) e, se la fase è `missions`, chiama `assignLateJoiner`.
+
+### Task 14: Invitati creati dall'host e accesso nome + PIN
+
+**Files:**
+- Create: `supabase/migrations/0007_host_guests.sql`, `src/lib/auth/name.ts`, `src/lib/guests/manage.ts`, `src/lib/auth/login.ts`, `scripts/create-host.mjs`, `tests/unit/name.test.ts`, `tests/integration/guests.test.ts`
+- Modify: `src/lib/auth/credentials.ts` (aggiunge `pinToPassword`, `validatePin` → 4 cifre), `src/app/login/{page,actions,login-form}.tsx` (campi Nome + PIN), `src/app/join/*` (solo redirect a /login), `src/app/host/guests/page.tsx` (+ componenti client per crea/modifica/elimina), `src/app/host/actions.ts`, `src/app/host/qr/page.tsx` (URL `/login`), `src/app/host/settings/page.tsx` (via il join code), `supabase/seed.sql`, `tests/integration/helpers.ts` (`createGuest` crea anche login_name e PIN), `package.json` (script `create-host`), `README.md`
+- Delete: `src/lib/auth/register.ts`, `tests/integration/register.test.ts` (sostituito da `guests.test.ts`) e ogni riferimento a `join_code`
+
+**Interfaces:**
+- Consumes: `assignLateJoiner(admin, userId)` (Task 6), `postLoginPath` (fix wave), `isRateLimitError` (fix wave), `requireHostForAction()` (Task 5).
+- Produces:
+  - Migrazione 0007: `profiles.login_name text not null unique` (check `char_length between 1 and 40`); default di `profiles.checked_in_at` → `null`; tabella `guest_pins(user_id uuid pk → profiles on delete cascade, pin text not null unique check (pin ~ '^\d{4}$'))` con RLS: select solo host, nessuna scrittura per authenticated; tabella `login_attempts(login_name text pk, failures int not null default 0, locked_until timestamptz)` con RLS attivo e nessuna policy; `revoke update (display_name) on profiles from authenticated` (gli invitati aggiornano solo `rules_accepted_at`); `alter table event_settings drop column join_code`.
+  - `normalizeName(raw: string): string | null` (null se vuoto o > 40 caratteri dopo trim).
+  - `pinToPassword(pin: string): string`; `validatePin(pin)` vero solo per `^\d{4}$`.
+  - `generatePin(taken: Set<string>, rng?: () => number): string` — 4 cifre (con zeri iniziali) non in `taken`; lancia `Error("no_pins_left")` se sono finiti.
+  - In `src/lib/guests/manage.ts` (moduli normali, client admin come parametro):
+    - `createGuestCore(admin, input: { name: string; pin?: string; isHost?: boolean }): Promise<{ ok: true; id: string; pin: string } | { ok: false; error: "invalid_name" | "invalid_pin" | "name_taken" | "pin_taken" }>` — `username` interno generato (`"g_" + 10 hex`), email `usernameToEmail(username)`, `admin.auth.admin.createUser({ email, password: pinToPassword(pin), email_confirm: true })`, poi insert in `profiles` (`checked_in_at` null) e `guest_pins`; se un passo dopo createUser fallisce elimina l'utente auth creato.
+    - `updateGuestCore(admin, input: { id: string; name?: string; pin?: string })` stesso tipo di errori; un nuovo PIN aggiorna anche la password (`admin.auth.admin.updateUserById`).
+    - `deleteGuestCore(admin, id: string): Promise<void>` — rifiuta di eliminare un host (`Error("cannot_delete_host")`), elimina l'utente auth (cascata).
+  - `loginWithNameCore(admin, signIn: (email: string, password: string) => Promise<{ error: unknown | null }>, input: { name: string; pin: string }): Promise<{ ok: true; userId: string } | { ok: false; error: "invalid_credentials" | "locked" | "rate_limited" }>` in `src/lib/auth/login.ts`: nome sconosciuto e PIN sbagliato danno lo stesso `invalid_credentials` e contano entrambi come tentativo; blocco con `login_attempts`; al successo azzera i tentativi, imposta `checked_in_at` se nullo e chiama `assignLateJoiner` se era il primo check-in e la fase è `missions` (errore loggato, login comunque riuscito).
+  - Server action `loginAction` usa `loginWithNameCore` con `signInWithPassword` del client con cookie, poi `redirect(await postLoginPath(...))`. Messaggi: `invalid_credentials` "Nome o PIN errati", `locked` "Troppi tentativi, riprova tra qualche minuto", `rate_limited` "Troppi tentativi, riprova tra un minuto".
+  - Host actions: `createGuest(input: { name: string; pin?: string })`, `updateGuest(input: { id: string; name?: string; pin?: string })`, `deleteGuest(id: string)`, `suggestPin(): Promise<string>` — tutte `requireHostForAction()` poi client admin; ritornano i risultati dei core (nessun errore lanciato per i casi previsti).
+  - `scripts/create-host.mjs <nome> <pin>`: crea un account host (stessa logica di `createGuestCore` con `is_host = true` e `checked_in_at = now()`), legge `NEXT_PUBLIC_SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` dall'ambiente; script npm `"create-host": "node --env-file=.env.local scripts/create-host.mjs"`. Messaggi d'errore in italiano (nome o PIN già usati).
+
+UI `/host/guests`: modulo "Aggiungi invitato" (Nome, PIN precompilato con `suggestPin`, bottone "Nuovo PIN"); tabella con nome, PIN, arrivato alle (orario o "—"), regole lette, punti, azioni "Modifica" (nome/PIN in linea) ed "Elimina" (con `confirm`). Ordinata per nome. Gli host compaiono con l'etichetta "host" e senza "Elimina".
+UI `/login`: campi "Nome" e "PIN" (`inputMode="numeric"`, `maxLength={4}`), bottone passkey sopra come prima. Testo d'aiuto: "Nome e PIN te li dà l'organizzatore".
+
+- [ ] **Step 1: Unit test** `name.test.ts`: `normalizeName("  Marco   Rossi ")` → `"marco rossi"`; `normalizeName("Nicolò")` → `"nicolo"`; `normalizeName("ÉLISA")` → `"elisa"`; `normalizeName("   ")` → `null`; nome di 41 caratteri → `null`; `generatePin(new Set())` ha 4 cifre; con `taken` che contiene tutti tranne `"0042"` → `"0042"`; con tutti i 10000 presi → lancia `no_pins_left`; `validatePin("0123")` vero, `"123"` / `"12345"` / `"12a4"` falsi.
+- [ ] **Step 2:** `npm test -- name` → FAIL; implementare `name.ts`, `generatePin` (in `manage.ts` o `name.ts`), `pinToPassword`/`validatePin` → PASS.
+- [ ] **Step 3: Integration test** `guests.test.ts`:
+  - `host creates guest with suggested pin` — `createGuestCore(admin, { name: "Marco R." })` → ok, PIN di 4 cifre, profilo con `login_name = "marco r."` e `checked_in_at` nullo, riga in `guest_pins`.
+  - `duplicate name or pin rejected` — stesso nome con maiuscole/accenti diversi → `name_taken`; PIN già usato → `pin_taken`; in entrambi i casi nessun utente auth in più.
+  - `login with name and pin checks in` — `loginWithNameCore` con " marco r. " e il PIN → ok, stesso id, `checked_in_at` impostato; secondo login non cambia `checked_in_at`.
+  - `wrong pin and unknown name give same error` → entrambi `invalid_credentials`.
+  - `five failures lock the name` — 5 PIN sbagliati → il sesto tentativo, anche con PIN giusto, dà `locked`; dopo aver portato `locked_until` nel passato via admin il PIN giusto funziona e azzera i tentativi.
+  - `pin change updates login` — `updateGuestCore` con nuovo PIN → il vecchio dà `invalid_credentials`, il nuovo funziona.
+  - `first login during missions assigns late joiner` — fase `missions` già avviata, invitato creato dopo → al primo login riceve le missioni individuali e una squadra.
+  - `guest cannot read pins` — un invitato fa select su `guest_pins` → vuoto; l'host vede tutte le righe.
+  - `guest cannot rename self` — update di `display_name` dall'invitato → errore.
+  - `host cannot be deleted` — `deleteGuestCore` su un host → `cannot_delete_host`.
+- [ ] **Step 4:** `npm run db:reset && npm run test:int -- guests` → FAIL; scrivere la migrazione, i core, le azioni, aggiornare `helpers.ts` e tutti i test esistenti che usavano la registrazione → `npm run test:int` (intera suite) PASS.
+- [ ] **Step 5:** Pagine `/login`, `/host/guests`, QR, settings, redirect di `/join`; rimuovere `register.ts` e i riferimenti a `join_code`. `npm run build` e lint OK.
+- [ ] **Step 6:** README: nuovo flusso (crea l'host con `npm run create-host -- "Tuo Nome" 1234` in locale; in produzione con le variabili di produzione), crea gli invitati da `/host/guests`, il QR porta a `/login`; aggiornare la checklist della prova generale e le istruzioni di pulizia (anche `guest_pins`, `login_attempts`).
+- [ ] **Step 7:** Commit `feat(auth): host-created guests with name + 4-digit PIN login`.
+
+### Task 15: Salva serata (archivio)
+
+**Files:**
+- Create: `supabase/migrations/0008_saved_evenings.sql`, `src/lib/evenings/save.ts`, `src/app/host/evenings/page.tsx`, `src/app/host/evenings/[id]/page.tsx`, componente client per il modulo di salvataggio, `tests/unit/rank.test.ts`, `tests/integration/evenings.test.ts`
+- Modify: `src/app/host/actions.ts`, `src/app/host/layout.tsx` (voce "Serate"), `tests/integration/helpers.ts` (`resetDb` svuota le nuove tabelle), `README.md`
+
+**Interfaces:**
+- Consumes: `public.leaderboard()` (Task 10, l'host può sempre chiamarla), `requireHostForAction()`.
+- Produces:
+  - Migrazione 0008: `saved_evenings(id bigint identity pk, name text not null check (char_length(btrim(name)) between 1 and 80), event_date date not null, created_at timestamptz default now())`; `saved_evening_guests(id bigint identity pk, evening_id bigint not null → saved_evenings on delete cascade, display_name text not null, checked_in_at timestamptz, points int not null, completed int not null, rank int not null)`. RLS: tutto solo host.
+  - `rankRows(rows: { points: number }[]): number[]` — classifica "a pari merito" (punti 30, 20, 20, 10 → 1, 2, 2, 4); input già ordinato per punti decrescenti.
+  - `saveEveningCore(client, input: { name: string; eventDate: string }): Promise<{ ok: true; id: number; guests: number } | { ok: false; error: "invalid" }>` — `eventDate` formato `YYYY-MM-DD`; righe da `rpc("leaderboard")` più `checked_in_at` da `profiles`; include tutti gli invitati non host (anche non arrivati: `checked_in_at` null).
+  - Host action `saveEvening(input)` = `requireHostForAction()` + core con il client con cookie; `deleteSavedEvening(id: number)`.
+- UI: `/host/evenings` con modulo "Salva serata" (nome, data precompilata con oggi nel fuso del telefono) ed elenco delle serate salvate (nome, data, numero invitati, arrivati) con link al dettaglio ed "Elimina" (con `confirm`). Dettaglio: tabella posizione, nome, arrivato alle (orario in `Europe/Rome` o "non arrivato"), punti, missioni completate.
+
+- [ ] **Step 1: Unit test** `rank.test.ts`: `[30,20,20,10]` → `[1,2,2,4]`; `[]` → `[]`; `[0,0]` → `[1,1]`.
+- [ ] **Step 2: Integration test** `evenings.test.ts`: `save snapshots guests` — 3 invitati (2 arrivati, 1 no), punti 10/0/0 → serata salvata con 3 righe, rank 1/2/2, `checked_in_at` null per chi non è arrivato; `snapshot is independent` — dopo il salvataggio si cambiano i punti/si elimina un invitato → le righe salvate non cambiano; `invalid input rejected` — nome vuoto o data non valida → `invalid`; `guests cannot read saved evenings` — select dall'invitato → vuoto.
+- [ ] **Step 3:** RED → implementare migrazione, core, azioni, pagine → GREEN; intera suite, build, lint.
+- [ ] **Step 4:** README (sezione "Dopo la festa": salva la serata prima del reset).
+- [ ] **Step 5:** Commit `feat(host): save evening snapshots`.
+
+### Task 16: Reset serata
+
+**Files:**
+- Create: `supabase/migrations/0009_reset_evening.sql`, `src/lib/evenings/reset.ts`, componente client `ResetEvening` in `src/components/host/`, `tests/integration/reset.test.ts`
+- Modify: `src/app/host/actions.ts`, `src/app/host/settings/page.tsx` (sezione "Zona pericolosa" con link "Salva serata" e bottone "Reset serata"), `README.md` (la pulizia dopo la prova diventa "premi Reset serata"; restano solo le istruzioni manuali per lo storage se il reset fallisce)
+
+**Interfaces:**
+- Consumes: tabelle di tutti i task precedenti; `requireHostForAction()`.
+- Produces:
+  - `public.reset_evening(): uuid[]` — `security definer`, `set search_path = public`, `execute` solo a `service_role`. In una transazione: cancella submissions, assignments, group_members, groups, notifications, song_requests, login_attempts, webauthn_challenges; cancella passkeys, push_subscriptions e guest_pins degli utenti non host; cancella le missioni `specific`; ondate → `status = 'draft'`, `scheduled_at = null`, `released_at = null`; `event_settings` → `phase = 'arrival'`, `leaderboard_visible = false`. Non tocca missioni individuali/di gruppo, info_sections, impostazioni numeriche, serate salvate, profili e PIN degli host. Ritorna gli id dei profili non host.
+  - `resetEveningCore(admin): Promise<{ guestsRemoved: number; photosRemoved: number }>` — chiama `rpc("reset_evening")`; elimina tutti gli oggetti del bucket `proofs` (elenca le cartelle e i file con `storage.list`, poi `remove` a blocchi di 100); poi elimina gli utenti auth restituiti (`admin.auth.admin.deleteUser`, cascata sui profili). Se l'eliminazione di un utente fallisce continua con gli altri e lo riporta nel log.
+  - Host action `resetEvening(confirmText: string): Promise<{ ok: true; guestsRemoved: number; photosRemoved: number } | { ok: false; error: "confirm_mismatch" }>` — `requireHostForAction()`; procede solo se `confirmText === "RESET"`.
+- UI `ResetEvening`: bottone rosso "Reset serata" → finestra con il testo "Cancella invitati, PIN, canzoni, foto, squadre, punti e notifiche. Missioni, ondate, regole e serate salvate restano. Hai salvato la serata?" + link a `/host/evenings` + campo "Scrivi RESET per confermare" + bottone "Azzera tutto" (abilitato solo con `RESET`); al termine mostra "Serata azzerata: N invitati e M foto eliminati".
+
+- [ ] **Step 1: Integration test** `reset.test.ts`: prepara host + 3 invitati, canzoni, fase `missions` avviata, una submission con foto caricata nello storage, una missione specifica, un'ondata lanciata, una notifica, una serata salvata; poi `resetEveningCore(admin)` →
+  - `guests and their data are gone` — profili e utenti auth restano solo per l'host; nessuna riga in songs/submissions/assignments/groups/group_members/notifications/guest_pins non host.
+  - `missions waves and info are kept` — missioni individuali e di gruppo e info_sections invariate; missioni specifiche sparite; ondate `draft` senza orari.
+  - `settings reset` — fase `arrival`, `leaderboard_visible` falso, le altre impostazioni invariate.
+  - `photos removed` — il bucket `proofs` è vuoto; `photosRemoved` ≥ 1.
+  - `host keeps access` — il login nome + PIN dell'host funziona ancora; la serata salvata esiste ancora.
+  - `guest cannot call reset_evening` — `rpc("reset_evening")` dall'invitato → errore di permesso.
+  - `confirm text required` — la logica dell'azione rifiuta un testo diverso da `RESET` (testare una funzione pura `isResetConfirmed(text)` o il core dell'azione).
+- [ ] **Step 2:** RED → implementare → GREEN; intera suite, build, lint.
+- [ ] **Step 3:** Verifica manuale con il dev server: reset dalla pagina impostazioni con doppia conferma; dopo il reset la dashboard mostra 0 invitati e l'host è ancora dentro.
+- [ ] **Step 4:** Commit `feat(host): reset evening`.
