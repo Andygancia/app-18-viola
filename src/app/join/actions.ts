@@ -20,8 +20,6 @@ export async function registerGuest(
   const res = await registerGuestCore(admin, input);
   if (!res.ok) return res;
 
-  // Task 6: if phase === 'missions' call assignLateJoiner(admin, userId)
-
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: usernameToEmail(normalizeUsername(input.username)!),

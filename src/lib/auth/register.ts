@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { assignLateJoiner } from "../missions/phase";
 import {
   normalizeUsername,
   usernameToEmail,
@@ -40,7 +41,7 @@ export async function registerGuestCore(
 
   const { data: settings, error: settingsError } = await admin
     .from("event_settings")
-    .select("join_code")
+    .select("join_code, phase")
     .eq("id", 1)
     .maybeSingle();
   if (settingsError) return { ok: false, error: "unknown" };
@@ -74,6 +75,15 @@ export async function registerGuestCore(
       ok: false,
       error: profileError.code === "23505" ? "username_taken" : "unknown",
     };
+  }
+
+  if (settings.phase === "missions") {
+    // Registration must succeed even if this fails: re-running "start missions" fixes it.
+    try {
+      await assignLateJoiner(admin, userId);
+    } catch (e) {
+      console.error("assignLateJoiner failed", e);
+    }
   }
 
   return { ok: true, userId };

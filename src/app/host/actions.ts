@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireHostForAction } from "@/lib/auth/require-host";
+import { startMissionsPhase } from "@/lib/missions/phase";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { Phase } from "@/lib/types";
 
 function fail(message: string): never {
   throw new Error(message);
@@ -95,4 +97,21 @@ export async function updateSettings(
   const { error } = await supabase.from("event_settings").update(row).eq("id", 1);
   if (error) fail(error.message);
   revalidatePath("/host", "layout");
+}
+
+export async function setPhase(
+  phase: Phase,
+): Promise<{ players: number; groups: number; assignments: number } | void> {
+  const { supabase } = await requireHostForAction();
+  if (phase === "missions") {
+    const summary = await startMissionsPhase(createAdminClient());
+    revalidatePath("/host", "layout");
+    revalidatePath("/home");
+    return summary;
+  }
+  if (phase !== "finished" && phase !== "arrival") fail("invalid_phase");
+  const { error } = await supabase.from("event_settings").update({ phase }).eq("id", 1);
+  if (error) fail(error.message);
+  revalidatePath("/host", "layout");
+  revalidatePath("/home");
 }
