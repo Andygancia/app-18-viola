@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { Client } from "pg";
+import { usernameToEmail } from "../../src/lib/auth/credentials";
 
 const url = process.env.SUPABASE_TEST_URL!;
 const anonKey = process.env.SUPABASE_TEST_ANON_KEY!;
@@ -18,7 +19,7 @@ export async function createGuest(
   username: string,
   opts: { host?: boolean } = {},
 ): Promise<{ id: string; client: SupabaseClient }> {
-  const email = `${username}@ospiti.festa.local`;
+  const email = usernameToEmail(username);
   const pin = "123456";
   const { data, error } = await admin.auth.admin.createUser({
     email,
