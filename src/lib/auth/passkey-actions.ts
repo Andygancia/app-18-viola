@@ -22,6 +22,8 @@ import {
   purgeExpiredChallenges,
   type PasskeyError,
 } from "./passkey";
+import { postLoginPath } from "./destination";
+import { SessionError } from "./rate-limit";
 import { createSessionForUser } from "./session";
 
 const COOKIE = "wa_challenge";
@@ -135,16 +137,20 @@ export async function finishPasskeyLogin(
 ): Promise<{ ok: true } | { ok: false; error: PasskeyError }> {
   const challengeId = await takeChallengeId();
   if (!challengeId) return { ok: false, error: "expired" };
+  let destination: "/host" | "/home" = "/home";
   try {
     const admin = createAdminClient();
     const res = await finishPasskeyLoginCore(admin, challengeId, response, verifyAuthenticationResponse);
     if (!res.ok) return res;
-    await createSessionForUser(admin, await createClient(), res.userId);
+    const supabase = await createClient();
+    await createSessionForUser(admin, supabase, res.userId);
+    destination = await postLoginPath(supabase);
   } catch (e) {
     console.error("finishPasskeyLogin failed", e);
+    if (e instanceof SessionError && e.rateLimited) return { ok: false, error: "rate_limited" };
     return { ok: false, error: "verification_failed" };
   }
-  redirect("/home");
+  redirect(destination);
 }
 
 export async function removeMyPasskeys(): Promise<{ ok: boolean }> {

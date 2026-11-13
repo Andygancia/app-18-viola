@@ -10,6 +10,7 @@ const MESSAGES = {
   already_submitted: "Questa missione è già stata inviata",
   phase_closed: "La serata è chiusa",
   expired: "Tempo scaduto",
+  inactive: "Missione non più disponibile",
   unknown: "Qualcosa è andato storto, riprova",
 } as const;
 

@@ -25,7 +25,7 @@ export function MissionForm({
 }: {
   mission: Mission;
   guests: { id: string; display_name: string }[];
-  waves?: { id: number; name: string }[];
+  waves?: { id: number; name: string; status?: string }[];
 }) {
   const deadlineRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -158,8 +158,13 @@ export function MissionForm({
             >
               <option value="">Nessuna (all&apos;avvio)</option>
               {waves.map((w) => (
-                <option key={w.id} value={w.id}>
+                <option
+                  key={w.id}
+                  value={w.id}
+                  disabled={w.status === "released" && w.id !== mission.wave_id}
+                >
                   {w.name}
+                  {w.status === "released" ? " (già lanciata)" : ""}
                 </option>
               ))}
             </select>

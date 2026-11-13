@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { postLoginPath } from "@/lib/auth/destination";
 import { createClient } from "@/lib/supabase/server";
 
 async function RootRedirect(): Promise<null> {
@@ -7,7 +8,8 @@ async function RootRedirect(): Promise<null> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  redirect(user ? "/home" : "/login");
+  if (!user) redirect("/login");
+  redirect(await postLoginPath(supabase));
   return null;
 }
 

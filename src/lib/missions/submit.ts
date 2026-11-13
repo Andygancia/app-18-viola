@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type SubmissionError = "already_submitted" | "phase_closed" | "expired" | "unknown";
+export type SubmissionError = "already_submitted" | "phase_closed" | "expired" | "inactive" | "unknown";
 export type SubmissionResult = { ok: true } | { ok: false; error: SubmissionError };
 
 export async function createSubmissionCore(
@@ -10,19 +10,22 @@ export async function createSubmissionCore(
 ): Promise<SubmissionResult> {
   const { data: assignment } = await client
     .from("assignments")
-    .select("id, expires_at, missions(requires_photo)")
+    .select("id, expires_at, missions(requires_photo, active)")
     .eq("id", input.assignmentId)
     .maybeSingle();
   const mission = assignment?.missions as
-    | { requires_photo: boolean }
-    | { requires_photo: boolean }[]
+    | { requires_photo: boolean; active: boolean }
+    | { requires_photo: boolean; active: boolean }[]
     | null
     | undefined;
-  const requiresPhoto = Array.isArray(mission) ? mission[0]?.requires_photo : mission?.requires_photo;
+  const m = Array.isArray(mission) ? mission[0] : mission;
+  const requiresPhoto = m?.requires_photo;
   if (requiresPhoto === undefined) {
     // Not visible to this user (wrong phase or not theirs): decide by phase.
     return { ok: false, error: (await phaseClosed(client)) ? "phase_closed" : "unknown" };
   }
+
+  if (m && m.active === false) return { ok: false, error: "inactive" };
 
   if (await isExpired(client, assignment?.expires_at as string | null | undefined)) {
     return { ok: false, error: "expired" };

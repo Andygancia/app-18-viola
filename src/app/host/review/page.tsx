@@ -70,7 +70,7 @@ async function ReviewContent({
           const a = one(r.assignments);
           const m = one(a?.missions ?? null);
           const who = a?.group_id
-            ? `Squadra ${one(a.groups)?.name ?? a.group_id}`
+            ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
             : (one(a?.profiles ?? null)?.display_name ?? "?");
           const url = r.photo_path ? urls.get(r.photo_path) : undefined;
           return (

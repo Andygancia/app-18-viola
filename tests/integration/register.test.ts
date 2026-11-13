@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { usernameToEmail } from "@/lib/auth/credentials";
-import { registerGuestCore } from "@/lib/auth/register";
+import { registerGuestCore, registerOrLogin, type SignInFn } from "@/lib/auth/register";
 import { admin, resetDb } from "./helpers";
 
 const base = {
@@ -69,5 +69,52 @@ describe("registerGuestCore", () => {
     expect(
       await registerGuestCore(admin, { ...base, displayName: "x".repeat(41) }),
     ).toEqual({ ok: false, error: "invalid_name" });
+  });
+
+  describe("registerOrLogin (retry safe)", () => {
+    const signIn: SignInFn = async (email, password) => {
+      const client = createClient(
+        process.env.SUPABASE_TEST_URL!,
+        process.env.SUPABASE_TEST_ANON_KEY!,
+        { auth: { persistSession: false, autoRefreshToken: false } },
+      );
+      const { error } = await client.auth.signInWithPassword({ email, password });
+      return { error };
+    };
+
+    it("first call registers, second call with same PIN resumes", async () => {
+      expect(await registerOrLogin(admin, signIn, base)).toEqual({ ok: true, mode: "registered" });
+      expect(await registerOrLogin(admin, signIn, base)).toEqual({ ok: true, mode: "resumed" });
+      const { count } = await admin.from("profiles").select("*", { count: "exact", head: true });
+      expect(count).toBe(1);
+    });
+
+    it("same username with a different PIN is username_taken", async () => {
+      await registerOrLogin(admin, signIn, base);
+      expect(await registerOrLogin(admin, signIn, { ...base, pin: "654321" })).toEqual({
+        ok: false,
+        error: "username_taken",
+      });
+    });
+
+    it("account created but sign-in failing is reported distinctly", async () => {
+      const failing: SignInFn = async () => ({ error: { status: 500 } });
+      expect(await registerOrLogin(admin, failing, base)).toEqual({
+        ok: false,
+        error: "created_login_failed",
+      });
+      const { data } = await admin.from("profiles").select("id").eq("username", "marco");
+      expect(data).toHaveLength(1);
+    });
+
+    it("rate limit errors map to rate_limited", async () => {
+      const limited: SignInFn = async () => ({
+        error: { status: 429, code: "over_request_rate_limit" },
+      });
+      expect(await registerOrLogin(admin, limited, base)).toEqual({
+        ok: false,
+        error: "rate_limited",
+      });
+    });
   });
 });

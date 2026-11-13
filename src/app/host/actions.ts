@@ -189,17 +189,26 @@ export async function upsertWave(input: {
   revalidatePath("/host/waves");
 }
 
-export async function releaseWaveNow(id: number): Promise<{ assignments: number }> {
+export type WaveResult<T = object> = ({ ok: true } & T) | { ok: false; error: WaveError };
+export type WaveError = "scheduled_in_past" | "phase_not_missions";
+
+export async function releaseWaveNow(id: number): Promise<WaveResult<{ assignments: number }>> {
   await requireHostForAction();
   if (!Number.isInteger(id)) fail("invalid");
   const { data, error } = await createAdminClient().rpc("release_wave", { p_wave_id: id });
-  if (error) fail(error.message);
+  if (error) {
+    // Messages of thrown errors are hidden in production: return a code instead.
+    if (error.message.includes("phase_not_missions")) {
+      return { ok: false, error: "phase_not_missions" };
+    }
+    fail(error.message);
+  }
   revalidatePath("/host/waves");
   revalidatePath("/home");
-  return { assignments: Number(data ?? 0) };
+  return { ok: true, assignments: Number(data ?? 0) };
 }
 
-export async function scheduleWave(id: number, scheduledAt: string | null): Promise<void> {
+export async function scheduleWave(id: number, scheduledAt: string | null): Promise<WaveResult> {
   const { supabase } = await requireHostForAction();
   if (!Number.isInteger(id)) fail("invalid");
   let row: { status: "draft" | "scheduled"; scheduled_at: string | null };
@@ -210,7 +219,7 @@ export async function scheduleWave(id: number, scheduledAt: string | null): Prom
     if (Number.isNaN(at)) fail("invalid_date");
     const { data: now } = await supabase.rpc("server_now");
     const nowMs = typeof now === "string" ? Date.parse(now) : Date.now();
-    if (at <= nowMs) fail("scheduled_in_past");
+    if (at <= nowMs) return { ok: false, error: "scheduled_in_past" };
     row = { status: "scheduled", scheduled_at: new Date(at).toISOString() };
   }
   const { data, error } = await supabase
@@ -222,4 +231,5 @@ export async function scheduleWave(id: number, scheduledAt: string | null): Prom
   if (error) fail(error.message);
   if (!data || data.length === 0) fail("wave_not_editable");
   revalidatePath("/host/waves");
+  return { ok: true };
 }

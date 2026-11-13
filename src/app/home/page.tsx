@@ -9,6 +9,7 @@ import { loadMissions } from "@/lib/missions/load";
 import { NotificationBell } from "@/components/guest/NotificationBell";
 import { NotificationListener } from "@/components/guest/NotificationListener";
 import { PushOptIn } from "@/components/guest/PushOptIn";
+import { isPasskeyConfigured } from "@/lib/auth/passkey";
 import { PasskeyOffer } from "@/components/guest/PasskeyOffer";
 import { RulesCard } from "@/components/guest/RulesCard";
 import { SongForm } from "@/components/guest/SongForm";
@@ -34,7 +35,7 @@ async function HomeContent() {
   const [profileRes, settingsRes, sectionsRes, songsRes, passkeysRes, notifRes] = await Promise.all([
     supabase
       .from("profiles")
-      .select("display_name, rules_accepted_at")
+      .select("display_name, rules_accepted_at, is_host")
       .eq("id", auth.user.id)
       .maybeSingle(),
     supabase
@@ -59,6 +60,7 @@ async function HomeContent() {
   ]);
 
   const profile = profileRes.data;
+  const isHost = !!(profile as { is_host?: boolean } | null)?.is_host;
   const settings = settingsRes.data;
   if (!profile || !settings) return <ProfileError />;
 
@@ -75,8 +77,13 @@ async function HomeContent() {
       <NotificationListener />
       <NotificationBell items={notifRes.data ?? []} />
       <h1 className="text-2xl font-bold">Ciao {profile.display_name}!</h1>
+      {isHost && (
+        <Link href="/host" className="self-start rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900">
+          Area host
+        </Link>
+      )}
       <PushOptIn />
-      <PasskeyOffer hasPasskey={(passkeysRes.count ?? 0) > 0} />
+      <PasskeyOffer configured={isPasskeyConfigured()} hasPasskey={(passkeysRes.count ?? 0) > 0} />
       {phase === "arrival" ? (
         <>
           <RulesCard sections={sections} accepted={!!profile.rules_accepted_at} />

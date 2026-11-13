@@ -28,7 +28,7 @@ async function MissionsContent({
       .order("id"),
     supabase.from("profiles").select("id, display_name").eq("is_host", false).order("display_name"),
     supabase.from("missions").select("target_user_id").eq("kind", "specific"),
-    supabase.from("waves").select("id, name").order("id"),
+    supabase.from("waves").select("id, name, status").order("id"),
   ]);
   const guestList = guests ?? [];
   const covered = new Set((allSpecific ?? []).map((m) => m.target_user_id));

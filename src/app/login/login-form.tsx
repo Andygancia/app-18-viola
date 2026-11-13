@@ -2,12 +2,14 @@
 
 import { useActionState } from "react";
 import type { FormState } from "../join/actions";
+import { safeFormAction } from "@/lib/client/safe-action";
 import { loginAction } from "./actions";
 
 const initial: FormState = { error: null };
+const safeLogin = safeFormAction(loginAction);
 
 export function LoginForm() {
-  const [state, action, pending] = useActionState(loginAction, initial);
+  const [state, action, pending] = useActionState(safeLogin, initial);
   return (
     <form action={action} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1 text-sm font-medium">

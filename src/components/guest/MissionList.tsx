@@ -9,11 +9,11 @@ function Card({ m, phase, serverNow }: { m: MissionCard; phase: Phase; serverNow
   const nowMs = Date.parse(serverNow);
   const missed = isMissed(m, nowMs);
   const open = m.status === "todo" || m.status === "rejected";
-  const canSubmit = phase === "missions" && open && !missed;
-  const fresh = isNewMission(m, nowMs) && !missed;
+  const canSubmit = phase === "missions" && open && !missed && m.active;
+  const fresh = isNewMission(m, nowMs) && !missed && m.active;
   return (
     <li
-      className={`rounded-2xl border p-4 ${missed ? "border-zinc-200 bg-zinc-100 text-zinc-500" : "border-zinc-200 bg-white text-zinc-900"}`}
+      className={`rounded-2xl border p-4 ${missed || !m.active ? "border-zinc-200 bg-zinc-100 text-zinc-500" : "border-zinc-200 bg-white text-zinc-900"}`}
       data-missed={missed || undefined}
     >
       <div className="flex items-start justify-between gap-2">
@@ -28,10 +28,10 @@ function Card({ m, phase, serverNow }: { m: MissionCard; phase: Phase; serverNow
         <span className="shrink-0 text-sm text-zinc-600">{m.points} pt</span>
       </div>
       {m.description && <p className="mt-1 text-sm text-zinc-700">{m.description}</p>}
-      <p className="mt-2 text-sm font-medium" data-status={missed ? "missed" : m.status}>
-        {missed ? "Scaduta" : STATUS_LABELS[m.status]}
+      <p className="mt-2 text-sm font-medium" data-status={!m.active && open ? "inactive" : missed ? "missed" : m.status}>
+        {!m.active && open ? "Missione disattivata" : missed ? "Scaduta" : STATUS_LABELS[m.status]}
       </p>
-      {m.expiresAt && open && !missed && phase === "missions" && (
+      {m.active && m.expiresAt && open && !missed && phase === "missions" && (
         <p className="mt-1 text-sm">
           <Countdown expiresAt={m.expiresAt} serverNow={serverNow} />
         </p>

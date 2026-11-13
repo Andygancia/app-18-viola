@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { addSong } from "@/app/home/actions";
+import { NETWORK_ERROR } from "@/lib/client/safe-action";
 
 const MESSAGES = {
   song_limit_reached: "Hai raggiunto il limite di canzoni",
@@ -22,12 +24,17 @@ export function SongForm({ count, max }: { count: number; max: number }) {
       link: String(fd.get("link") ?? ""),
     };
     start(async () => {
-      const res = await addSong(input);
-      if (res.ok) {
-        setError(null);
-        formRef.current?.reset();
-      } else {
-        setError(MESSAGES[res.error]);
+      try {
+        const res = await addSong(input);
+        if (res.ok) {
+          setError(null);
+          formRef.current?.reset();
+        } else {
+          setError(MESSAGES[res.error]);
+        }
+      } catch (e) {
+        unstable_rethrow(e);
+        setError(NETWORK_ERROR);
       }
     });
   }

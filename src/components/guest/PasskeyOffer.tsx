@@ -11,7 +11,13 @@ import {
 
 const DISMISS_KEY = "passkey-offer-dismissed";
 
-export function PasskeyOffer({ hasPasskey }: { hasPasskey: boolean }) {
+export function PasskeyOffer({
+  hasPasskey,
+  configured,
+}: {
+  hasPasskey: boolean;
+  configured: boolean;
+}) {
   const [supported, setSupported] = useState(false);
   const [dismissed, setDismissed] = useState(true);
   const [has, setHas] = useState(hasPasskey);
@@ -36,7 +42,7 @@ export function PasskeyOffer({ hasPasskey }: { hasPasskey: boolean }) {
     };
   }, []);
 
-  if (!supported) return null;
+  if (!configured || !supported) return null;
 
   function dismiss() {
     try {

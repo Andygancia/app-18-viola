@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { releaseWaveNow, scheduleWave, upsertWave } from "@/app/host/actions";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { releaseWaveNow, scheduleWave, upsertWave, type WaveError } from "@/app/host/actions";
 
 export type Wave = {
   id?: number;
@@ -23,6 +23,11 @@ const STATUS: Record<Wave["status"], string> = {
 
 const field = "rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
 
+const ERRORS: Record<WaveError, string> = {
+  scheduled_in_past: "L'orario è già passato",
+  phase_not_missions: "Le missioni non sono ancora iniziate",
+};
+
 function localLabel(iso: string) {
   return new Date(iso).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
 }
@@ -34,19 +39,28 @@ export function WaveCard({ wave }: { wave: Wave }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const when = useRef<HTMLInputElement>(null);
+  // Dates are formatted after mount: the server renders in UTC, the phone in its own zone.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- time zone is only known after mount
+    setMounted(true);
+  }, []);
 
-  function run(fn: () => Promise<string | void>, after?: () => void) {
+  function run(
+    fn: () => Promise<string | { error: WaveError } | void>,
+    after?: () => void,
+  ) {
     start(async () => {
       try {
-        const text = await fn();
-        setMsg({ ok: true, text: text || "Fatto" });
+        const out = await fn();
+        if (out && typeof out === "object") {
+          setMsg({ ok: false, text: ERRORS[out.error] });
+          return;
+        }
+        setMsg({ ok: true, text: out || "Fatto" });
         after?.();
-      } catch (e) {
-        const m = e instanceof Error ? e.message : "";
-        setMsg({
-          ok: false,
-          text: m.includes("scheduled_in_past") ? "L'orario è già passato" : "Operazione non riuscita",
-        });
+      } catch {
+        setMsg({ ok: false, text: "Operazione non riuscita" });
       }
     });
   }
@@ -79,8 +93,8 @@ export function WaveCard({ wave }: { wave: Wave }) {
         {!isNew && (
           <span className="ml-2 text-sm font-normal text-zinc-600">
             {STATUS[wave.status]}
-            {wave.status === "scheduled" && wave.scheduled_at && ` – ${localLabel(wave.scheduled_at)}`}
-            {wave.status === "released" && wave.released_at && ` – ${localLabel(wave.released_at)}`}
+            {mounted && wave.status === "scheduled" && wave.scheduled_at && ` – ${localLabel(wave.scheduled_at)}`}
+            {mounted && wave.status === "released" && wave.released_at && ` – ${localLabel(wave.released_at)}`}
           </span>
         )}
       </h2>
@@ -148,8 +162,8 @@ export function WaveCard({ wave }: { wave: Wave }) {
               const v = when.current?.value;
               if (!v) return setMsg({ ok: false, text: "Scegli data e ora" });
               run(async () => {
-                await scheduleWave(wave.id!, new Date(v).toISOString());
-                return "Programmata";
+                const r = await scheduleWave(wave.id!, new Date(v).toISOString());
+                return r.ok ? "Programmata" : { error: r.error };
               });
             }}
             className="rounded-xl border border-zinc-900 px-4 py-2 disabled:opacity-50"
@@ -178,7 +192,7 @@ export function WaveCard({ wave }: { wave: Wave }) {
               if (!confirm("Lanciare l'ondata adesso? Le missioni compariranno subito sui telefoni.")) return;
               run(async () => {
                 const r = await releaseWaveNow(wave.id!);
-                return `Ondata lanciata: ${r.assignments} assegnazioni`;
+                return r.ok ? `Ondata lanciata: ${r.assignments} assegnazioni` : { error: r.error };
               });
             }}
             className="rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"

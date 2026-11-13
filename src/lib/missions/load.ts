@@ -7,6 +7,7 @@ export type MissionCard = {
   description: string | null;
   points: number;
   requiresPhoto: boolean;
+  active: boolean;
   kind: "individual" | "specific" | "group";
   status: MissionStatus;
   releasedAt: string | null;
@@ -62,6 +63,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
       description: m.description,
       points: m.points,
       requiresPhoto: m.requires_photo,
+      active: m.active,
       kind: m.kind,
       status: deriveMissionStatus(subs.filter((s) => s.assignment_id === r.id)),
       releasedAt: (r.released_at as string | null) ?? null,

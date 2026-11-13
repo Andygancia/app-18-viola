@@ -1,12 +1,15 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
+import { safeFormAction } from "@/lib/client/safe-action";
 import { registerAction, type FormState } from "./actions";
 
 const initial: FormState = { error: null };
+const safeRegister = safeFormAction(registerAction);
 
 export function JoinForm({ code }: { code: string }) {
-  const [state, action, pending] = useActionState(registerAction, initial);
+  const [state, action, pending] = useActionState(safeRegister, initial);
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="code" value={code} />
@@ -51,6 +54,14 @@ export function JoinForm({ code }: { code: string }) {
       {state.error && (
         <p role="alert" className="text-sm text-red-600">
           {state.error}
+          {state.showLogin && (
+            <>
+              {" "}
+              <Link href="/login" className="font-medium underline">
+                Accedi
+              </Link>
+            </>
+          )}
         </p>
       )}
       <button

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { assignLateJoiner } from "../missions/phase";
+import { isRateLimitError } from "./rate-limit";
 import {
   normalizeUsername,
   usernameToEmail,
@@ -12,6 +13,8 @@ export type RegisterError =
   | "invalid_pin"
   | "invalid_name"
   | "username_taken"
+  | "rate_limited"
+  | "created_login_failed"
   | "unknown";
 
 export type RegisterInput = {
@@ -56,6 +59,7 @@ export async function registerGuestCore(
       email_confirm: true,
     });
   if (createError || !created.user) {
+    if (isRateLimitError(createError)) return { ok: false, error: "rate_limited" };
     const taken =
       createError?.code === "email_exists" ||
       createError?.status === 422 ||
@@ -87,4 +91,45 @@ export async function registerGuestCore(
   }
 
   return { ok: true, userId };
+}
+
+export type SignInFn = (
+  email: string,
+  password: string,
+) => Promise<{ error: { status?: number; code?: string } | null }>;
+
+export type RegisterOrLoginResult =
+  | { ok: true; mode: "registered" | "resumed" }
+  | { ok: false; error: RegisterError };
+
+/**
+ * Retry-safe registration. When the username already exists, a matching PIN
+ * means this is the same guest retrying (e.g. a lost response): sign them in.
+ * A different PIN is a genuine "username_taken".
+ */
+export async function registerOrLogin(
+  admin: SupabaseClient,
+  signIn: SignInFn,
+  input: RegisterInput,
+): Promise<RegisterOrLoginResult> {
+  const res = await registerGuestCore(admin, input);
+  const email = usernameToEmail(normalizeUsername(input.username) ?? "");
+
+  if (!res.ok) {
+    if (res.error !== "username_taken") return res;
+    const { error } = await signIn(email, input.pin);
+    if (error) {
+      return { ok: false, error: isRateLimitError(error) ? "rate_limited" : "username_taken" };
+    }
+    return { ok: true, mode: "resumed" };
+  }
+
+  const { error } = await signIn(email, input.pin);
+  if (error) {
+    return {
+      ok: false,
+      error: isRateLimitError(error) ? "rate_limited" : "created_login_failed",
+    };
+  }
+  return { ok: true, mode: "registered" };
 }

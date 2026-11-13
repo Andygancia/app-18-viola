@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
+import { AUTH_MESSAGES } from "@/lib/auth/messages";
 import { finishPasskeyLogin, startPasskeyLogin } from "@/lib/auth/passkey-actions";
 
 export async function canUsePasskeys(): Promise<boolean> {
@@ -18,7 +19,7 @@ export async function canUsePasskeys(): Promise<boolean> {
 
 const GENERIC_ERROR = "Accesso non riuscito, riprova o usa il PIN";
 
-export function PasskeyLoginButton() {
+export function PasskeyLoginButton({ configured }: { configured: boolean }) {
   const [supported, setSupported] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -33,7 +34,7 @@ export function PasskeyLoginButton() {
     };
   }, []);
 
-  if (!supported) return null;
+  if (!configured || !supported) return null;
 
   function onClick() {
     setError(null);
@@ -51,7 +52,9 @@ export function PasskeyLoginButton() {
           setError(
             res.error === "unknown_passkey"
               ? "Questa passkey non è più valida, entra con username e PIN"
-              : GENERIC_ERROR,
+              : res.error === "rate_limited"
+                ? AUTH_MESSAGES.rate_limited
+                : GENERIC_ERROR,
           );
         }
       } catch (e) {

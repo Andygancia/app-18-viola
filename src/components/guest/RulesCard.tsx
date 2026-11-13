@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useSafeTransition } from "@/lib/client/safe-action";
 import { acceptRules } from "@/app/home/actions";
 
 export type InfoSection = {
@@ -47,7 +47,7 @@ export function RulesCard({
   accepted: boolean;
   collapsible?: boolean;
 }) {
-  const [pending, start] = useTransition();
+  const { pending, error, run } = useSafeTransition();
 
   if (collapsible) {
     return (
@@ -70,11 +70,16 @@ export function RulesCard({
         <button
           type="button"
           disabled={pending}
-          onClick={() => start(() => acceptRules())}
+          onClick={() => run(() => acceptRules())}
           className="rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50"
         >
           Ho letto le regole
         </button>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
       )}
     </div>
   );

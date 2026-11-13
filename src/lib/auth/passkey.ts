@@ -9,7 +9,7 @@ import { isoBase64URL } from "@simplewebauthn/server/helpers";
 
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
-export type PasskeyError = "expired" | "unknown_passkey" | "verification_failed";
+export type PasskeyError = "expired" | "unknown_passkey" | "verification_failed" | "rate_limited";
 export type VerifyLogin = typeof verifyAuthenticationResponse;
 export type VerifyRegistration = typeof verifyRegistrationResponse;
 
@@ -23,6 +23,11 @@ export function getWebAuthnConfig(): WebAuthnConfig {
     throw new Error("Missing WEBAUTHN_RP_ID or WEBAUTHN_ORIGIN environment variable");
   }
   return { rpID, origin, rpName: process.env.WEBAUTHN_RP_NAME || "Festa" };
+}
+
+/** Whether passkeys can be offered at all (server-side env check). */
+export function isPasskeyConfigured(): boolean {
+  return !!process.env.WEBAUTHN_RP_ID && !!process.env.WEBAUTHN_ORIGIN;
 }
 
 export function isChallengeValid(expiresAt: Date, now: Date): boolean {

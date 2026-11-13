@@ -1,0 +1,49 @@
+"use client";
+
+import { unstable_rethrow } from "next/navigation";
+import { useState, useTransition } from "react";
+import type { FormState } from "@/app/join/actions";
+
+export const NETWORK_ERROR = "Connessione assente o errore, riprova";
+
+/**
+ * Wraps a server action used with useActionState: a network blip becomes an
+ * error state instead of an uncaught exception (redirects are re-thrown).
+ */
+export function safeFormAction(
+  action: (prev: FormState, formData: FormData) => Promise<FormState>,
+): (prev: FormState, formData: FormData) => Promise<FormState> {
+  return async (prev, formData) => {
+    try {
+      return await action(prev, formData);
+    } catch (e) {
+      unstable_rethrow(e);
+      return {
+        error: NETWORK_ERROR,
+        values: {
+          displayName: String(formData.get("displayName") ?? ""),
+          username: String(formData.get("username") ?? ""),
+        },
+      };
+    }
+  };
+}
+
+/** useTransition + try/catch: runs a server action and exposes an inline error. */
+export function useSafeTransition() {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function run(fn: () => Promise<unknown>) {
+    setError(null);
+    start(async () => {
+      try {
+        await fn();
+      } catch (e) {
+        unstable_rethrow(e);
+        setError(NETWORK_ERROR);
+      }
+    });
+  }
+  return { pending, error, run };
+}

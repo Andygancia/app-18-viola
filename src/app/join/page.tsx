@@ -1,5 +1,9 @@
+import Link from "next/link";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { AUTH_MESSAGES } from "@/lib/auth/messages";
+import { postLoginPath } from "@/lib/auth/destination";
+import { createClient } from "@/lib/supabase/server";
 import { JoinForm } from "./join-form";
 
 async function JoinContent({
@@ -8,15 +12,28 @@ async function JoinContent({
   searchParams: Promise<{ code?: string | string[] }>;
 }) {
   const { code } = await searchParams;
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (data.user) redirect(await postLoginPath(supabase));
+
   const value = Array.isArray(code) ? code[0] : code;
-  if (!value) {
-    return (
-      <p role="alert" className="text-red-600">
-        {AUTH_MESSAGES.invalid_code}
+  return (
+    <>
+      {value ? (
+        <JoinForm code={value} />
+      ) : (
+        <p role="alert" className="text-red-600">
+          {AUTH_MESSAGES.invalid_code}
+        </p>
+      )}
+      <p className="text-sm text-zinc-700">
+        Hai già un account?{" "}
+        <Link href="/login" className="font-medium underline">
+          Accedi
+        </Link>
       </p>
-    );
-  }
-  return <JoinForm code={value} />;
+    </>
+  );
 }
 
 export default function JoinPage({

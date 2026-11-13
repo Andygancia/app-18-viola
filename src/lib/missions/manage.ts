@@ -67,7 +67,14 @@ export async function upsertMissionCore(
   };
 
   let id: number;
+  let previousTarget: string | null = null;
   if (input.id !== undefined) {
+    const { data: prev } = await client
+      .from("missions")
+      .select("target_user_id")
+      .eq("id", input.id)
+      .maybeSingle();
+    previousTarget = (prev?.target_user_id as string | null | undefined) ?? null;
     const { error } = await client.from("missions").update(row).eq("id", input.id);
     if (error) throw new Error(error.message);
     id = input.id;
@@ -75,6 +82,27 @@ export async function upsertMissionCore(
     const { data, error } = await client.from("missions").insert(row).select("id").single();
     if (error) throw new Error(error.message);
     id = data.id as number;
+  }
+
+  // Target changed: drop the old target's assignment unless it already has submissions.
+  if (previousTarget && previousTarget !== (specific ? input.targetUserId : null)) {
+    const { data: old, error: oErr } = await client
+      .from("assignments")
+      .select("id")
+      .eq("mission_id", id)
+      .eq("user_id", previousTarget);
+    if (oErr) throw new Error(oErr.message);
+    for (const a of old ?? []) {
+      const { count, error: cErr } = await client
+        .from("submissions")
+        .select("id", { count: "exact", head: true })
+        .eq("assignment_id", a.id);
+      if (cErr) throw new Error(cErr.message);
+      if ((count ?? 0) === 0) {
+        const { error } = await client.from("assignments").delete().eq("id", a.id);
+        if (error) throw new Error(error.message);
+      }
+    }
   }
 
   if (specific) {
