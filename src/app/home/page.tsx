@@ -14,6 +14,7 @@ import { PasskeyOffer } from "@/components/guest/PasskeyOffer";
 import { RulesCard } from "@/components/guest/RulesCard";
 import { SongForm } from "@/components/guest/SongForm";
 import { SongList } from "@/components/guest/SongList";
+import { ProfileSetup } from "@/components/guest/ProfileSetup";
 
 function ProfileError() {
   return (
@@ -35,7 +36,7 @@ async function HomeContent() {
   const [profileRes, settingsRes, sectionsRes, songsRes, passkeysRes, notifRes] = await Promise.all([
     supabase
       .from("profiles")
-      .select("display_name, rules_accepted_at, is_host")
+      .select("display_name, rules_accepted_at, is_host, nickname, avatar_path")
       .eq("id", auth.user.id)
       .maybeSingle(),
     supabase
@@ -64,6 +65,15 @@ async function HomeContent() {
   const settings = settingsRes.data;
   if (!profile || !settings) return <ProfileError />;
 
+  const avatarUrl = profile.avatar_path
+    ? ((await supabase.storage.from("avatars").createSignedUrl(profile.avatar_path, 3600)).data?.signedUrl ?? null)
+    : null;
+
+  // First access: a guest picks a nickname before anything else, rules included.
+  if (!isHost && !profile.nickname) {
+    return <ProfileSetup mode="setup" initialNickname={null} avatarUrl={avatarUrl} />;
+  }
+
   const phase = settings.phase as Phase;
   const sections = sectionsRes.data ?? [];
   const songs = songsRes.data ?? [];
@@ -76,7 +86,7 @@ async function HomeContent() {
       <PhaseListener initialPhase={phase} />
       <NotificationListener />
       <NotificationBell items={notifRes.data ?? []} />
-      <h1 className="text-2xl font-bold">Ciao {profile.display_name}!</h1>
+      <h1 className="text-2xl font-bold">Ciao {profile.nickname ?? profile.display_name}!</h1>
       {isHost && (
         <Link href="/host" className="self-start rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900">
           Area host
@@ -111,6 +121,7 @@ async function HomeContent() {
           {missions && <MissionList data={missions} phase={phase} serverNow={new Date().toISOString()} />}
         </>
       )}
+      <ProfileSetup mode="edit" initialNickname={profile.nickname} avatarUrl={avatarUrl} />
     </>
   );
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { validateSong } from "@/lib/songs";
 import { createSubmissionCore, type SubmissionResult } from "@/lib/missions/submit";
+import { saveProfileCore, type SaveProfileResult } from "@/lib/profile/save";
 
 export async function acceptRules(): Promise<void> {
   const supabase = await createClient();
@@ -55,5 +56,20 @@ export async function createSubmission(input: {
   if (!data.user) return { ok: false, error: "unknown" };
   const res = await createSubmissionCore(supabase, data.user.id, input);
   if (res.ok) revalidatePath("/home");
+  return res;
+}
+
+export async function saveProfile(input: {
+  nickname: string;
+  avatarPath?: string | null;
+}): Promise<SaveProfileResult | { ok: false; error: "unknown" }> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { ok: false, error: "unknown" };
+  const res = await saveProfileCore(supabase, data.user.id, input);
+  if (res.ok) {
+    revalidatePath("/home");
+    revalidatePath("/leaderboard");
+  }
   return res;
 }
