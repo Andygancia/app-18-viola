@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
-import { PhaseControls } from "@/components/host/PhaseControls";
 import { ResetEvening } from "@/components/host/ResetEvening";
 import { SettingsForm } from "@/components/host/SettingsForm";
 
@@ -18,7 +17,13 @@ async function SettingsPageContent() {
   return (
     <>
       <h1 className="text-2xl font-bold">Impostazioni</h1>
-      <PhaseControls phase={data.phase} />
+      <p className="rounded-xl border border-zinc-200 bg-white p-3 text-sm text-zinc-700">
+        Avvio delle missioni e chiusura della serata sono in{" "}
+        <Link href="/host/phases" className="font-medium underline">
+          Fasi
+        </Link>
+        .
+      </p>
       <SettingsForm settings={data} />
       <section className="flex flex-col gap-3 rounded-xl border border-red-200 bg-white p-3">
         <h2 className="font-semibold text-red-700">Zona pericolosa</h2>

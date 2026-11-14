@@ -343,20 +343,20 @@ Supabase, seleziona tutto e **Delete**; poi ripremi **Reset serata**.
 
 1. Gli invitati arrivano, aprono `/login` dal QR, entrano con nome e PIN, leggono le regole e propongono canzoni.
    Controlla in `/host/guests` chi è arrivato (check-in) e in `/host/songs` le canzoni.
-2. **Avvia le missioni:** `/host/settings` → **Avvia le missioni**. Si assegnano missioni e squadre
+2. **Avvia le missioni:** **Fasi** (`/host/phases`) → **Avvia le missioni**. Si assegnano missioni e squadre
    a tutti gli invitati con check-in; i telefoni passano alla fase missioni da soli.
 3. **Revisiona le prove** in `/host/review` (approva o rifiuta). Con l'approvazione automatica
    attiva nelle impostazioni la coda si svuota da sola.
 4. **Lancia le ondate** in `/host/waves` (**Lancia ora**) oppure lascia che partano all'orario scelto.
 5. **Svela la classifica** da `/host/leaderboard` quando vuoi il momento della verità.
-6. **Chiudi la serata:** `/host/settings` → **Chiudi la serata**. Gli invii di prove si bloccano.
+6. **Chiudi la serata:** **Fasi** → **Chiudi la serata**. Gli invii di prove si bloccano (da lì puoi anche **Riaprire le missioni**).
 7. **Dopo la festa:** salva la serata da **Serate** → **Salva serata** prima di fare il reset: l'archivio
    conserva per ogni invitato arrivo, punti, missioni completate e posizione.
 
 Suggerimenti:
 
-- Se un invitato entra per la prima volta mentre **Avvia le missioni** è in corso e non vede missioni, premi di nuovo
-  **Avvia le missioni**: l'operazione è idempotente e assegna solo ciò che manca.
+- Se un invitato entra per la prima volta mentre **Avvia le missioni** è in corso e non vede missioni, premi in **Fasi**
+  **Riassegna a chi è arrivato dopo**: assegna solo ciò che manca, senza cambiare le missioni degli altri.
 - Se un invitato dimentica il PIN o il nome è bloccato, cambia il PIN da `/host/guests` (**Modifica**);
   cambiare PIN o nome azzera subito il blocco, così l'invitato può riprovare subito (altrimenti scade da solo in pochi minuti).
 - Eliminare un invitato cancella anche le sue prove, comprese quelle di gruppo: la squadra può perdere quei punti.

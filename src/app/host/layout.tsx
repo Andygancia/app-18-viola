@@ -5,6 +5,7 @@ import { requireHost } from "@/lib/auth/require-host";
 
 const LINKS = [
   { href: "/host", label: "Riepilogo" },
+  { href: "/host/phases", label: "Fasi" },
   { href: "/host/guests", label: "Invitati" },
   { href: "/host/missions", label: "Missioni" },
   { href: "/host/waves", label: "Ondate" },
