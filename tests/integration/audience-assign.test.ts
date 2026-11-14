@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { setMissionAudienceCore } from "@/lib/missions/audience";
 import { assignLateJoiner, startMissionsPhase } from "@/lib/missions/phase";
 import { admin, createGuest, resetDb } from "./helpers";
 
@@ -165,5 +166,48 @@ describe("mission audience in TS assignment", () => {
     expect(await assignmentCount(m1)).toBe(2);
     expect(await assignmentCount(only)).toBe(0);
     expect(await assignmentCount(groupOnly)).toBe(0);
+  });
+});
+
+describe("setMissionAudienceCore", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await clearMissions();
+  });
+
+  async function rows(id: number): Promise<string[]> {
+    const { data, error } = await admin.from("mission_audience").select("user_id").eq("mission_id", id);
+    if (error) throw error;
+    return (data ?? []).map((r) => r.user_id as string).sort();
+  }
+
+  it("replaces the list and all clears it", async () => {
+    const host = await createGuest("hostH", { host: true });
+    const a = await createGuest("guestA");
+    const b = await createGuest("guestB");
+    const m = await mission();
+    expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "only", userIds: [a.id, b.id] })).toEqual({ ok: true });
+    expect(await rows(m)).toEqual([a.id, b.id].sort());
+    expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "only", userIds: [b.id] })).toEqual({ ok: true });
+    expect(await rows(m)).toEqual([b.id]);
+    const { data } = await admin.from("missions").select("audience").eq("id", m).single();
+    expect(data?.audience).toBe("only");
+    expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "all", userIds: [b.id] })).toEqual({ ok: true });
+    expect(await rows(m)).toEqual([]);
+  });
+
+  it("not_found for specific mission", async () => {
+    const host = await createGuest("hostH", { host: true });
+    const g = await createGuest("guestA");
+    const m = await mission({ kind: "specific", target_user_id: g.id });
+    expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "all", userIds: [] })).toEqual({ ok: false, error: "not_found" });
+  });
+
+  it("invalid input", async () => {
+    const host = await createGuest("hostH", { host: true });
+    const m = await mission();
+    expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "x" as never, userIds: [] })).toEqual({ ok: false, error: "invalid" });
+    expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "only", userIds: ["nope"] })).toEqual({ ok: false, error: "invalid" });
+    expect(await setMissionAudienceCore(host.client, { missionId: 1.5, audience: "all", userIds: [] })).toEqual({ ok: false, error: "invalid" });
   });
 });

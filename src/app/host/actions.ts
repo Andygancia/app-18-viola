@@ -13,6 +13,7 @@ import {
 import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
 import { deleteProofCore } from "@/lib/missions/delete-proof";
 import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
+import { setMissionAudienceCore, type Audience } from "@/lib/missions/audience";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -308,4 +309,15 @@ export async function resetEvening(
   revalidatePath("/host", "layout");
   revalidatePath("/home");
   return { ok: true, ...res };
+}
+
+export async function setMissionAudience(input: {
+  missionId: number;
+  audience: Audience;
+  userIds: string[];
+}): Promise<{ ok: true } | { ok: false; error: "invalid" | "not_found" }> {
+  const { supabase } = await requireHostForAction();
+  const result = await setMissionAudienceCore(supabase, input);
+  revalidatePath("/host/missions/audience");
+  return result;
 }

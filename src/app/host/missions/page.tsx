@@ -37,6 +37,9 @@ async function MissionsContent({
   return (
     <>
       <h1 className="text-2xl font-bold">Missioni</h1>
+      <Link href="/host/missions/audience" className="inline-flex min-h-11 items-center text-sm text-zinc-700 underline">
+        Chi riceve cosa →
+      </Link>
       <div className="flex flex-wrap gap-2 text-sm">
         {TABS.map((t) => (
           <Link
