@@ -1,3 +1,4 @@
+import { guestLabel } from "@/lib/profile/label";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
@@ -17,7 +18,7 @@ async function SongsContent({ searchParams }: { searchParams: Promise<{ [k: stri
   if (onlyUnplayed) query = query.eq("played", false);
   const [{ data: songData }, { data: guestData }] = await Promise.all([
     query,
-    supabase.from("profiles").select("id, display_name").eq("is_host", false),
+    supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false),
   ]);
   const songs = songData ?? [];
   // "Tutte" lists every guest (also who proposed nothing); "Non suonate" only guests with songs left.
@@ -41,7 +42,7 @@ async function SongsContent({ searchParams }: { searchParams: Promise<{ [k: stri
         {groups.map(({ guest, songs: list }) => (
           <section key={guest.id} className="flex flex-col gap-2">
             <h2 className="flex items-baseline justify-between font-semibold">
-              <span>{guest.display_name}</span>
+              <span>{guestLabel(guest.display_name, guest.nickname)}</span>
               <span className="text-sm font-normal text-zinc-600">
                 {list.length} {list.length === 1 ? "canzone" : "canzoni"}
               </span>

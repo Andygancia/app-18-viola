@@ -38,6 +38,7 @@ export async function saveEveningCore(
   const rows = (board.data ?? []) as {
     user_id: string;
     display_name: string;
+    nickname: string | null;
     points: number;
     completed: number;
   }[];
@@ -59,6 +60,7 @@ export async function saveEveningCore(
       rows.map((r, i) => ({
         evening_id: id,
         display_name: r.display_name,
+        nickname: r.nickname ?? null,
         checked_in_at: checkedIn.get(r.user_id) ?? null,
         points: r.points,
         completed: r.completed,

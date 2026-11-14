@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signAvatarUrls } from "../../src/lib/profile/avatars";
+import { clearGuestAvatarCore, clearGuestNicknameCore } from "../../src/lib/guests/manage";
 import { saveProfileCore } from "../../src/lib/profile/save";
 import { admin, createGuest, resetDb } from "./helpers";
 
@@ -139,5 +140,28 @@ describe("signAvatarUrls", () => {
     const a = await createGuest("anna");
     expect((await signAvatarUrls(a.client, [null, null])).size).toBe(0);
     expect((await signAvatarUrls(a.client, [])).size).toBe(0);
+  });
+});
+
+describe("host moderation", () => {
+  beforeEach(resetDb);
+  afterEach(async () => {
+    if (uploaded.length) await admin.storage.from("avatars").remove(uploaded.splice(0));
+  });
+
+  it("clearing a nickname nulls it", async () => {
+    const a = await createGuest("anna");
+    expect(await saveProfileCore(a.client, a.id, { nickname: "Pippo" })).toEqual({ ok: true });
+    await clearGuestNicknameCore(admin, a.id);
+    expect((await profile(a.id)).nickname).toBeNull();
+  });
+
+  it("clearing an avatar removes the file and nulls the path", async () => {
+    const a = await createGuest("anna");
+    const path = await upload(a.client, a.id);
+    expect(await saveProfileCore(a.client, a.id, { nickname: "Pippo", avatarPath: path })).toEqual({ ok: true });
+    await clearGuestAvatarCore(admin, a.id);
+    expect(await profile(a.id)).toEqual({ nickname: "Pippo", avatar_path: null });
+    expect(await listFolder(a.id)).toEqual([]);
   });
 });

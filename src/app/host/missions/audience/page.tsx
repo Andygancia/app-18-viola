@@ -1,3 +1,4 @@
+import { guestLabel } from "@/lib/profile/label";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
@@ -15,7 +16,7 @@ async function AudienceContent() {
       .order("kind")
       .order("id"),
     supabase.from("mission_audience").select("mission_id, user_id"),
-    supabase.from("profiles").select("id, display_name").eq("is_host", false).order("display_name"),
+    supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).order("display_name"),
     supabase.from("waves").select("id, name"),
   ]);
   const waveName = new Map((waves ?? []).map((w) => [w.id as number, w.name as string]));
@@ -25,7 +26,7 @@ async function AudienceContent() {
     list.push(r.user_id as string);
     selected.set(r.mission_id as number, list);
   }
-  const guestList = (guests ?? []).map((g) => ({ id: g.id as string, name: g.display_name as string }));
+  const guestList = (guests ?? []).map((g) => ({ id: g.id as string, name: guestLabel(g.display_name as string, (g.nickname as string | null) ?? null) }));
 
   return (
     <>

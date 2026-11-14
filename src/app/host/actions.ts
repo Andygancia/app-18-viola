@@ -8,6 +8,8 @@ import {
   setCheckedInCore,
   suggestPinCore,
   updateGuestCore,
+  clearGuestAvatarCore,
+  clearGuestNicknameCore,
   type GuestError,
 } from "@/lib/guests/manage";
 import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
@@ -153,6 +155,24 @@ export async function deleteProof(id: string): Promise<{ ok: true } | { ok: fals
   revalidatePath("/host", "layout");
   revalidatePath("/home");
   return result;
+}
+
+export async function clearGuestNickname(id: string): Promise<void> {
+  await requireHostForAction();
+  if (typeof id !== "string" || !UUID_RE.test(id)) fail("invalid");
+  await clearGuestNicknameCore(createAdminClient(), id);
+  revalidatePath("/host", "layout");
+  revalidatePath("/home");
+  revalidatePath("/leaderboard");
+}
+
+export async function clearGuestAvatar(id: string): Promise<void> {
+  await requireHostForAction();
+  if (typeof id !== "string" || !UUID_RE.test(id)) fail("invalid");
+  await clearGuestAvatarCore(createAdminClient(), id);
+  revalidatePath("/host", "layout");
+  revalidatePath("/home");
+  revalidatePath("/leaderboard");
 }
 
 export async function getProofUrl(path: string): Promise<string> {

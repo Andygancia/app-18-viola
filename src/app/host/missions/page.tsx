@@ -1,3 +1,4 @@
+import { guestLabel } from "@/lib/profile/label";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
@@ -26,11 +27,11 @@ async function MissionsContent({
       )
       .eq("kind", kind)
       .order("id"),
-    supabase.from("profiles").select("id, display_name").eq("is_host", false).order("display_name"),
+    supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).order("display_name"),
     supabase.from("missions").select("target_user_id").eq("kind", "specific"),
     supabase.from("waves").select("id, name, status").order("id"),
   ]);
-  const guestList = guests ?? [];
+  const guestList = (guests ?? []).map((g) => ({ id: g.id, display_name: guestLabel(g.display_name, g.nickname) }));
   const covered = new Set((allSpecific ?? []).map((m) => m.target_user_id));
   const without = guestList.filter((g) => !covered.has(g.id));
 

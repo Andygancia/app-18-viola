@@ -166,3 +166,20 @@ describe("reset evening", () => {
     expect(await count("profiles")).toBe(1);
   });
 });
+
+describe("reset evening avatars", () => {
+  beforeEach(resetDb);
+
+  it("removes avatar files", async () => {
+    const { a } = await setup();
+    const path = `${a.id}/${crypto.randomUUID()}.jpg`;
+    const up = await a.client.storage.from("avatars").upload(path, jpeg(), { contentType: "image/jpeg" });
+    if (up.error) throw up.error;
+    const res = await resetEveningCore(admin);
+    const { data: top } = await admin.storage.from("avatars").list("");
+    expect(top ?? []).toEqual([]);
+    const { data: proofs } = await admin.storage.from("proofs").list("");
+    expect(proofs ?? []).toEqual([]);
+    expect(res.photosRemoved).toBeGreaterThanOrEqual(1);
+  });
+});

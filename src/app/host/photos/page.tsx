@@ -1,3 +1,4 @@
+import { guestLabel } from "@/lib/profile/label";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
@@ -5,6 +6,10 @@ import { PhotoGallery, type GalleryPhoto } from "@/components/host/PhotoGallery"
 import { photoFileNames } from "@/lib/zip";
 
 type One<T> = T | T[] | null;
+function profileLabel(p: { display_name: string; nickname: string | null } | null, fallback: string): string {
+  return p ? guestLabel(p.display_name, p.nickname) : fallback;
+}
+
 function one<T>(v: One<T>): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : v;
 }
@@ -16,7 +21,7 @@ type Row = {
   assignments: One<{
     group_id: number | null;
     missions: One<{ title: string | null }>;
-    profiles: One<{ display_name: string }>;
+    profiles: One<{ display_name: string; nickname: string | null }>;
     groups: One<{ name: string | null }>;
   }>;
 };
@@ -32,7 +37,7 @@ async function PhotosContent({
 
   let query = supabase
     .from("submissions")
-    .select("id, status, photo_path, assignments(group_id, missions(title), profiles(display_name), groups(name))")
+    .select("id, status, photo_path, assignments(group_id, missions(title), profiles(display_name, nickname), groups(name))")
     .not("photo_path", "is", null)
     .order("created_at", { ascending: false });
   query = onlyApproved ? query.eq("status", "approved") : query.neq("status", "rejected");
@@ -53,7 +58,7 @@ async function PhotosContent({
     const mission = one(a?.missions ?? null)?.title ?? "Missione";
     const who = a?.group_id
       ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
-      : (one(a?.profiles ?? null)?.display_name ?? "Invitato");
+      : profileLabel(one(a?.profiles ?? null), "Invitato");
     return { r, mission, who };
   });
   const names = photoFileNames(described.map(({ mission, who }) => ({ mission, who })));

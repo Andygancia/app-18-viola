@@ -235,3 +235,26 @@ export async function deleteGuestCore(admin: SupabaseClient, id: string): Promis
   const { error: delErr } = await admin.auth.admin.deleteUser(id);
   if (delErr) throw new Error(delErr.message);
 }
+
+/** Host moderation: removes a guest's nickname (the guest sees the setup screen again). */
+export async function clearGuestNicknameCore(admin: SupabaseClient, userId: string): Promise<void> {
+  const { error } = await admin.from("profiles").update({ nickname: null }).eq("id", userId);
+  if (error) throw new Error(error.message);
+}
+
+/** Host moderation: removes a guest's avatar file and clears the path. */
+export async function clearGuestAvatarCore(admin: SupabaseClient, userId: string): Promise<void> {
+  const { data, error } = await admin
+    .from("profiles")
+    .select("avatar_path")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const path = data?.avatar_path as string | null | undefined;
+  if (path) {
+    const { error: rmErr } = await admin.storage.from("avatars").remove([path]);
+    if (rmErr) throw new Error(rmErr.message);
+  }
+  const { error: upErr } = await admin.from("profiles").update({ avatar_path: null }).eq("id", userId);
+  if (upErr) throw new Error(upErr.message);
+}

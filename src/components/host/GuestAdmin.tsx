@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { createGuest, deleteGuest, suggestPin, updateGuest } from "@/app/host/actions";
+import { clearGuestAvatar, clearGuestNickname, createGuest, deleteGuest, suggestPin, updateGuest } from "@/app/host/actions";
 import { GUEST_MESSAGES } from "@/lib/auth/messages";
 import { useSafeTransition } from "@/lib/client/safe-action";
 import type { GuestError } from "@/lib/guests/manage";
@@ -83,6 +83,8 @@ export type GuestRowData = {
   displayName: string;
   pin: string;
   isHost: boolean;
+  hasNickname: boolean;
+  hasAvatar: boolean;
 };
 
 export function GuestActions({ guest }: { guest: GuestRowData }) {
@@ -160,6 +162,38 @@ export function GuestActions({ guest }: { guest: GuestRowData }) {
           </button>
         )}
       </div>
+      {(guest.hasNickname || guest.hasAvatar) && (
+        <div className="flex gap-2">
+          {guest.hasNickname && (
+            <button
+              type="button"
+              className={btn}
+              disabled={pending}
+              onClick={() => {
+                if (confirm(`Togliere il soprannome a ${guest.displayName}?`)) {
+                  run(() => clearGuestNickname(guest.id));
+                }
+              }}
+            >
+              Togli soprannome
+            </button>
+          )}
+          {guest.hasAvatar && (
+            <button
+              type="button"
+              className={btn}
+              disabled={pending}
+              onClick={() => {
+                if (confirm(`Togliere la foto a ${guest.displayName}?`)) {
+                  run(() => clearGuestAvatar(guest.id));
+                }
+              }}
+            >
+              Togli foto
+            </button>
+          )}
+        </div>
+      )}
       <ErrorLine error={error} />
     </div>
   );

@@ -1,3 +1,4 @@
+import { guestLabel } from "@/lib/profile/label";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -19,7 +20,7 @@ async function EveningContent({ params }: { params: Promise<{ id: string }> }) {
   if (!evening) notFound();
   const { data } = await supabase
     .from("saved_evening_guests")
-    .select("id, display_name, checked_in_at, points, completed, rank")
+    .select("id, display_name, nickname, checked_in_at, points, completed, rank")
     .eq("evening_id", evening.id)
     .order("rank")
     .order("display_name");
@@ -47,7 +48,7 @@ async function EveningContent({ params }: { params: Promise<{ id: string }> }) {
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-zinc-200">
                 <td className="p-2">{r.rank}</td>
-                <td className="p-2">{r.display_name}</td>
+                <td className="p-2">{guestLabel(r.display_name, r.nickname)}</td>
                 <td className="p-2">
                   {r.checked_in_at ? timeFmt.format(new Date(r.checked_in_at)) : "non arrivato"}
                 </td>

@@ -4,6 +4,7 @@ import { generatePin } from "@/lib/auth/name";
 import { secureRng } from "@/lib/guests/manage";
 import { ToggleButton } from "@/components/host/ToggleButton";
 import { setCheckedIn } from "../actions";
+import { guestLabel } from "@/lib/profile/label";
 import { AddGuestForm, GuestActions } from "@/components/host/GuestAdmin";
 
 const fmt = new Intl.DateTimeFormat("it-IT", {
@@ -17,7 +18,7 @@ async function GuestsPageContent() {
   const [{ data }, { data: pinRows }, { data: board }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, display_name, login_name, checked_in_at, rules_accepted_at, is_host")
+      .select("id, display_name, nickname, avatar_path, login_name, checked_in_at, rules_accepted_at, is_host")
       .order("login_name"),
     supabase.from("guest_pins").select("user_id, pin"),
     supabase.rpc("leaderboard"),
@@ -55,7 +56,7 @@ async function GuestsPageContent() {
             {guests.map((g) => (
               <tr key={g.id} className="border-t border-zinc-200 align-top">
                 <td className="p-2">
-                  {g.display_name}
+                  {guestLabel(g.display_name, g.nickname)}
                   {g.is_host && (
                     <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs">host</span>
                   )}
@@ -79,6 +80,8 @@ async function GuestsPageContent() {
                     guest={{
                       id: g.id,
                       displayName: g.display_name,
+                      hasNickname: !!g.nickname,
+                      hasAvatar: !!g.avatar_path,
                       pin: pins.get(g.id) ?? "",
                       isHost: g.is_host,
                     }}

@@ -8,7 +8,7 @@ export function validateSong(input: SongInput): { title: string; artist: string 
   return { title, artist: artist || null };
 }
 
-type Guest = { id: string; display_name: string };
+type Guest = { id: string; display_name: string; nickname?: string | null };
 
 /** Groups songs under their guest, guests sorted by name (Italian collation), songs in input order. */
 export function groupSongsByGuest<G extends Guest, S extends { user_id: string }>(

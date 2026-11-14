@@ -28,6 +28,24 @@ async function scoreTen(userId: string) {
 describe("saved evenings", () => {
   beforeEach(resetDb);
 
+  it("save stores the nickname", async () => {
+    const host = await createGuest("Host", { host: true });
+    const a = await createGuest("Anna");
+    await createGuest("Bruno");
+    await admin.from("profiles").update({ nickname: "Annina" }).eq("id", a.id);
+    const res = await saveEveningCore(host.client, { name: "S", eventDate: "2026-11-13" });
+    if (!res.ok) throw new Error("save failed");
+    const { data } = await admin
+      .from("saved_evening_guests")
+      .select("display_name, nickname")
+      .eq("evening_id", res.id)
+      .order("display_name");
+    expect(data).toEqual([
+      { display_name: "Anna", nickname: "Annina" },
+      { display_name: "Bruno", nickname: null },
+    ]);
+  });
+
   it("save snapshots guests", async () => {
     const host = await createGuest("Host", { host: true });
     const a = await createGuest("Anna");

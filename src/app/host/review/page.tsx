@@ -1,9 +1,14 @@
+import { guestLabel } from "@/lib/profile/label";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
 import { ReviewButtons } from "@/components/host/ReviewButtons";
 
 type One<T> = T | T[] | null;
+function profileLabel(p: { display_name: string; nickname: string | null } | null, fallback: string): string {
+  return p ? guestLabel(p.display_name, p.nickname) : fallback;
+}
+
 function one<T>(v: One<T>): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : v;
 }
@@ -17,7 +22,7 @@ type Row = {
     user_id: string | null;
     group_id: number | null;
     missions: One<{ title: string | null; points: number }>;
-    profiles: One<{ display_name: string }>;
+    profiles: One<{ display_name: string; nickname: string | null }>;
     groups: One<{ name: string | null }>;
   }>;
 };
@@ -34,7 +39,7 @@ async function ReviewContent({
   const base = supabase
     .from("submissions")
     .select(
-      "id, status, photo_path, note, assignments(user_id, group_id, missions(title, points), profiles(display_name), groups(name))",
+      "id, status, photo_path, note, assignments(user_id, group_id, missions(title, points), profiles(display_name, nickname), groups(name))",
     );
   const { data } = done
     ? await base
@@ -71,7 +76,7 @@ async function ReviewContent({
           const m = one(a?.missions ?? null);
           const who = a?.group_id
             ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
-            : (one(a?.profiles ?? null)?.display_name ?? "?");
+            : profileLabel(one(a?.profiles ?? null), "?");
           const url = r.photo_path ? urls.get(r.photo_path) : undefined;
           return (
             <li
