@@ -23,11 +23,50 @@ async function loadSettings(admin: SupabaseClient) {
   return res.data as { individual_per_player: number; group_size: number };
 }
 
+/** Random pool: active non-wave individual missions, except "only" ones (assigned to their list). */
 async function individualPool(admin: SupabaseClient): Promise<number[]> {
   const rows = check<{ id: number }[]>(
-    await admin.from("missions").select("id").eq("kind", "individual").eq("active", true).is("wave_id", null),
+    await admin
+      .from("missions")
+      .select("id")
+      .eq("kind", "individual")
+      .eq("active", true)
+      .is("wave_id", null)
+      .neq("audience", "only"),
   );
   return rows.map((r) => r.id);
+}
+
+type Audiences = Map<number, { audience: "except" | "only"; userIds: Set<string> }>;
+
+/** Audience lists of the missions whose audience is not "all". */
+async function loadAudiences(admin: SupabaseClient): Promise<Audiences> {
+  const missions = check<{ id: number; audience: "except" | "only" }[]>(
+    await admin.from("missions").select("id, audience").neq("audience", "all"),
+  );
+  const out: Audiences = new Map(
+    missions.map((m) => [m.id, { audience: m.audience, userIds: new Set<string>() }]),
+  );
+  if (out.size === 0) return out;
+  const rows = check<{ mission_id: number; user_id: string }[]>(
+    await admin
+      .from("mission_audience")
+      .select("mission_id, user_id")
+      .in("mission_id", [...out.keys()]),
+  );
+  for (const r of rows) out.get(r.mission_id)?.userIds.add(r.user_id);
+  return out;
+}
+
+/**
+ * Whether a mission may go to a player (one user id) or a team (its members):
+ * "except" needs no member in the list, "only" needs at least one.
+ */
+function audienceAllows(audiences: Audiences, missionId: number, userIds: string[]): boolean {
+  const a = audiences.get(missionId);
+  if (!a) return true;
+  const hit = userIds.some((id) => a.userIds.has(id));
+  return a.audience === "except" ? !hit : hit;
 }
 
 /** Per-mission count of individual assignments, and the users that already have one. */
@@ -63,6 +102,12 @@ async function insertUserAssignments(
 /** One assignment per (group, active group mission), only where missing. */
 async function ensureGroupAssignments(admin: SupabaseClient, groupIds: number[]): Promise<number> {
   if (groupIds.length === 0) return 0;
+  const audiences = await loadAudiences(admin);
+  const members = check<{ group_id: number; user_id: string }[]>(
+    await admin.from("group_members").select("group_id, user_id").in("group_id", groupIds),
+  );
+  const membersOf = new Map<number, string[]>(groupIds.map((id) => [id, []]));
+  for (const m of members) membersOf.get(m.group_id)?.push(m.user_id);
   const missions = check<{ id: number }[]>(
     await admin
       .from("missions")
@@ -72,7 +117,9 @@ async function ensureGroupAssignments(admin: SupabaseClient, groupIds: number[])
       .is("wave_id", null),
   );
   const rows = groupIds.flatMap((group_id) =>
-    missions.map((m) => ({ mission_id: m.id, group_id })),
+    missions
+      .filter((m) => audienceAllows(audiences, m.id, membersOf.get(group_id) ?? []))
+      .map((m) => ({ mission_id: m.id, group_id })),
   );
   if (rows.length === 0) return 0;
   const res = await admin
@@ -98,6 +145,35 @@ async function ensureSpecificAssignments(
   return insertUserAssignments(
     admin,
     missions.map((m) => ({ mission_id: m.id, user_id: m.target_user_id })),
+  );
+}
+
+/** Non-wave individual "only" missions go to every chosen checked-in guest (only if missing). */
+async function ensureOnlyAssignments(admin: SupabaseClient, onlyUserId?: string): Promise<number> {
+  const missions = check<{ id: number }[]>(
+    await admin
+      .from("missions")
+      .select("id")
+      .eq("kind", "individual")
+      .eq("active", true)
+      .is("wave_id", null)
+      .eq("audience", "only"),
+  );
+  if (missions.length === 0) return 0;
+  let q = admin
+    .from("mission_audience")
+    .select("mission_id, user_id, profiles!inner(is_host, checked_in_at)")
+    .in(
+      "mission_id",
+      missions.map((m) => m.id),
+    )
+    .eq("profiles.is_host", false)
+    .not("profiles.checked_in_at", "is", null);
+  if (onlyUserId) q = q.eq("user_id", onlyUserId);
+  const rows = check<{ mission_id: number; user_id: string }[]>(await q);
+  return insertUserAssignments(
+    admin,
+    rows.map((r) => ({ mission_id: r.mission_id, user_id: r.user_id })),
   );
 }
 
@@ -148,12 +224,14 @@ export async function startMissionsPhase(
   const pool = await individualPool(admin);
   const { usage, users: withMissions } = await individualUsage(admin);
   const needing = players.filter((id) => !withMissions.has(id));
+  const audiences = await loadAudiences(admin);
   const picks = pickIndividualMissions(
     pool,
     needing,
     settings.individual_per_player,
     rng,
     usage,
+    (missionId, userId) => audienceAllows(audiences, missionId, [userId]),
   );
   created += await insertUserAssignments(
     admin,
@@ -191,6 +269,7 @@ export async function startMissionsPhase(
     sizes.map((g) => g.groupId),
   );
   created += await ensureSpecificAssignments(admin);
+  created += await ensureOnlyAssignments(admin);
 
   const res = await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
   if (res.error) throw new Error(res.error.message);
@@ -213,12 +292,14 @@ export async function assignLateJoiner(
   const settings = await loadSettings(admin);
   const pool = await individualPool(admin);
   const { usage } = await individualUsage(admin);
+  const audiences = await loadAudiences(admin);
   const picks = pickIndividualMissions(
     pool,
     [userId],
     settings.individual_per_player,
     rng,
     usage,
+    (missionId, id) => audienceAllows(audiences, missionId, [id]),
   );
   await insertUserAssignments(
     admin,
@@ -239,10 +320,14 @@ export async function assignLateJoiner(
     await ensureGroupAssignments(admin, [groupId]);
   }
   await ensureSpecificAssignments(admin, userId);
+  await ensureOnlyAssignments(admin, userId);
   await ensureReleasedWaveAssignments(admin, userId);
 }
 
-/** Individual missions of already released "all" waves go to the late joiner too. */
+/**
+ * Individual missions of already released "all" waves go to the late joiner too,
+ * respecting each mission's audience.
+ */
 async function ensureReleasedWaveAssignments(admin: SupabaseClient, userId: string) {
   const waves = check<{ id: number }[]>(
     await admin.from("waves").select("id").eq("status", "released").eq("target_mode", "all"),
@@ -259,8 +344,11 @@ async function ensureReleasedWaveAssignments(admin: SupabaseClient, userId: stri
         waves.map((w) => w.id),
       ),
   );
+  const audiences = await loadAudiences(admin);
   await insertUserAssignments(
     admin,
-    missions.map((m) => ({ mission_id: m.id, user_id: userId })),
+    missions
+      .filter((m) => audienceAllows(audiences, m.id, [userId]))
+      .map((m) => ({ mission_id: m.id, user_id: userId })),
   );
 }

@@ -1,0 +1,169 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { assignLateJoiner, startMissionsPhase } from "@/lib/missions/phase";
+import { admin, createGuest, resetDb } from "./helpers";
+
+async function clearMissions() {
+  const { error } = await admin.from("missions").delete().gt("id", 0);
+  if (error) throw error;
+}
+
+async function perPlayer(n: number) {
+  const { error } = await admin.from("event_settings").update({ individual_per_player: n }).eq("id", 1);
+  if (error) throw error;
+}
+
+async function mission(fields: Record<string, unknown> = {}): Promise<number> {
+  const { data, error } = await admin
+    .from("missions")
+    .insert({ kind: "individual", title: "m", points: 10, ...fields })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id as number;
+}
+
+async function audience(missionId: number, userIds: string[]) {
+  const { error } = await admin
+    .from("mission_audience")
+    .insert(userIds.map((user_id) => ({ mission_id: missionId, user_id })));
+  if (error) throw error;
+}
+
+async function wave(fields: Record<string, unknown> = {}): Promise<number> {
+  const { data, error } = await admin
+    .from("waves")
+    .insert({ name: "Ondata", ...fields })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id as number;
+}
+
+async function group(name: string, members: string[]): Promise<number> {
+  const { data, error } = await admin.from("groups").insert({ name }).select("id").single();
+  if (error) throw error;
+  const { error: mErr } = await admin
+    .from("group_members")
+    .insert(members.map((user_id) => ({ group_id: data.id, user_id })));
+  if (mErr) throw mErr;
+  return data.id as number;
+}
+
+async function missionsOf(userId: string): Promise<number[]> {
+  const { data, error } = await admin.from("assignments").select("mission_id").eq("user_id", userId);
+  if (error) throw error;
+  return data.map((r) => r.mission_id as number).sort((x, y) => x - y);
+}
+
+async function assignedGroups(m: number): Promise<number[]> {
+  const { data, error } = await admin.from("assignments").select("group_id").eq("mission_id", m);
+  if (error) throw error;
+  return data.map((r) => r.group_id as number).sort((x, y) => x - y);
+}
+
+async function assignmentCount(m: number): Promise<number> {
+  const { count, error } = await admin
+    .from("assignments")
+    .select("id", { count: "exact", head: true })
+    .eq("mission_id", m);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function checkIn(userId: string) {
+  const { error } = await admin
+    .from("profiles")
+    .update({ checked_in_at: new Date().toISOString() })
+    .eq("id", userId);
+  if (error) throw error;
+}
+
+const sorted = (ids: number[]) => [...ids].sort((x, y) => x - y);
+
+describe("mission audience in TS assignment", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await clearMissions();
+  });
+
+  it("start: except mission never assigned to excluded guest", async () => {
+    await perPlayer(2);
+    const a = await createGuest("guestA");
+    const b = await createGuest("guestB");
+    const m1 = await mission();
+    const m2 = await mission({ audience: "except" });
+    await audience(m2, [a.id]);
+    await startMissionsPhase(admin);
+    expect(await missionsOf(a.id)).toEqual([m1]);
+    expect(await missionsOf(b.id)).toEqual(sorted([m1, m2]));
+  });
+
+  it("start: only mission assigned to all chosen, not in random pool, on top of N", async () => {
+    await perPlayer(1);
+    const a = await createGuest("guestA");
+    const b = await createGuest("guestB");
+    const m1 = await mission();
+    const m2 = await mission({ audience: "only" });
+    await audience(m2, [a.id]);
+    await startMissionsPhase(admin);
+    expect(await missionsOf(a.id)).toEqual(sorted([m1, m2]));
+    expect(await missionsOf(b.id)).toEqual([m1]);
+  });
+
+  it("start: group except/only filters teams", async () => {
+    const a = await createGuest("guestA");
+    const b = await createGuest("guestB");
+    const c = await createGuest("guestC");
+    const team1 = await group("team1", [a.id, b.id]);
+    const team2 = await group("team2", [c.id]);
+    const all = await mission({ kind: "group" });
+    const x = await mission({ kind: "group", audience: "except" });
+    await audience(x, [b.id]);
+    const y = await mission({ kind: "group", audience: "only" });
+    await audience(y, [c.id]);
+    await startMissionsPhase(admin);
+    expect(await assignedGroups(all)).toEqual(sorted([team1, team2]));
+    expect(await assignedGroups(x)).toEqual([team2]);
+    expect(await assignedGroups(y)).toEqual([team2]);
+  });
+
+  it("late joiner chosen in only mission gets it; excluded late joiner does not get released all-wave mission", async () => {
+    await perPlayer(1);
+    await createGuest("guestA");
+    const chosen = await createGuest("late1", { checkedIn: false });
+    const excluded = await createGuest("late2", { checkedIn: false });
+    const m1 = await mission();
+    const only = await mission({ audience: "only" });
+    await audience(only, [chosen.id]);
+    const w = await wave();
+    const waveExcept = await mission({ wave_id: w, audience: "except" });
+    await audience(waveExcept, [excluded.id]);
+    const waveOnly = await mission({ wave_id: w, audience: "only" });
+    await audience(waveOnly, [chosen.id]);
+
+    await startMissionsPhase(admin);
+    const { error } = await admin.rpc("release_wave", { p_wave_id: w });
+    if (error) throw error;
+
+    await checkIn(chosen.id);
+    await assignLateJoiner(admin, chosen.id);
+    await checkIn(excluded.id);
+    await assignLateJoiner(admin, excluded.id);
+
+    expect(await missionsOf(chosen.id)).toEqual(sorted([m1, only, waveExcept, waveOnly]));
+    expect(await missionsOf(excluded.id)).toEqual([m1]);
+  });
+
+  it("only mission with empty list assigns nothing", async () => {
+    await perPlayer(2);
+    await createGuest("guestA");
+    await createGuest("guestB");
+    const m1 = await mission();
+    const only = await mission({ audience: "only" });
+    const groupOnly = await mission({ kind: "group", audience: "only" });
+    await startMissionsPhase(admin);
+    expect(await assignmentCount(m1)).toBe(2);
+    expect(await assignmentCount(only)).toBe(0);
+    expect(await assignmentCount(groupOnly)).toBe(0);
+  });
+});

@@ -64,6 +64,25 @@ describe("pickIndividualMissions", () => {
   });
 });
 
+describe("pickIndividualMissions with isEligible", () => {
+  it("isEligible filters per player", () => {
+    const eligible = (m: number, p: string) => !(p === "b" && m === 1);
+    for (let seed = 1; seed <= 20; seed++) {
+      const res = pickIndividualMissions([1, 2, 3], ["a", "b"], 2, mulberry32(seed), undefined, eligible);
+      expect(res.get("b")).toHaveLength(2);
+      expect(res.get("b")).not.toContain(1);
+      expect(res.get("a")).toHaveLength(2);
+    }
+  });
+
+  it("player eligible for fewer missions than perPlayer gets fewer", () => {
+    const eligible = (m: number, p: string) => p !== "b" || m === 3;
+    const res = pickIndividualMissions([1, 2, 3], ["a", "b"], 2, mulberry32(7), undefined, eligible);
+    expect(res.get("b")).toEqual([3]);
+    expect(res.get("a")).toHaveLength(2);
+  });
+});
+
 describe("buildGroups", () => {
   it("groups sizes differ by at most one", () => {
     for (const n of [1, 2, 5, 9, 13, 30]) {
