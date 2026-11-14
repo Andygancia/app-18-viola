@@ -207,7 +207,52 @@ Steps:
 - [ ] **Step 3: Verify:** tsc, lint, unit and integration suites, and `npx next build`.
 - [ ] **Step 4: Commit** with message `feat(host): guest labels with nickname, moderation, reset and archive`.
 
+### Task 6: Proofs survive guest deletion (migration 0015)
+
+**Files:**
+- Create: `supabase/migrations/0015_keep_proofs.sql`
+- Modify:
+  - `src/lib/guests/manage.ts` (`deleteGuestCore` also removes the guest's avatar file)
+  - `src/app/host/photos/page.tsx`
+  - `src/app/host/review/page.tsx`
+- Test: `tests/integration/keep-proofs.test.ts`
+
+**Interfaces:**
+- Produces, in 0015:
+  - `submissions.submitted_by` becomes nullable, with FK `on delete set null`;
+  - `submissions.assignment_id` becomes nullable, with FK `on delete set null`;
+  - new nullable columns `submissions.mission_title text` and `submissions.author_label text`;
+  - trigger `before delete on public.profiles for each row`, which runs a security definer function that, for every submission where `submitted_by = old.id` or whose assignment has `user_id = old.id`:
+    - sets `author_label` to `display_name || coalesce(' (' || nickname || ')', '')`;
+    - sets `mission_title` to the mission title;
+    - only fills columns that are still null.
+- Recreate the FKs by looking up their actual constraint names; do not guess them.
+
+Expected behaviour after a guest is deleted:
+- **Individual proofs:** the assignment is deleted (it still cascades), so the submission keeps its photo with `assignment_id` null. Its points disappear because the leaderboard joins through assignments.
+- **Group proofs:** the submission keeps its assignment with `submitted_by` null, and the team keeps its points.
+- **Storage:** proof files are never touched.
+- **Avatar:** the guest's avatar file is removed by `deleteGuestCore`, using the admin client and only inside `<id>/`.
+
+Page changes:
+- **Photos page:** must list orphaned submissions too. Use left joins and fall back to `mission_title` / `author_label` when the joined data is null.
+- **Review page:** hides submissions whose `assignment_id` is null.
+- **Trash:** `deleteProofCore` keeps working by submission id.
+- **Reset serata:** unchanged; it deletes all submissions and empties both buckets.
+
+Steps:
+
+- [ ] **Step 1: Write failing integration tests:**
+  - `deleting a guest keeps their individual proof row and file, with snapshot title and label, and removes their points`;
+  - `deleting a guest keeps a group proof they submitted and the team keeps the points`;
+  - `deleting a guest removes their avatar file`;
+  - `deleteProofCore deletes an orphaned proof and its file`.
+- [ ] **Step 2: Run** them. Expected: FAIL.
+- [ ] **Step 3: Write the migration** and apply it locally. Then implement the `deleteGuestCore` and page changes.
+- [ ] **Step 4: Verify:** run the full unit and integration suites, tsc, lint and next build. Fix any existing test that assumed cascading deletes.
+- [ ] **Step 5: Commit** with message `feat: proofs survive guest deletion`.
+
 ### Task 5: Ship
 
-- [ ] Run `npx supabase db push --remote --dry-run`; only 0014 should be listed. Then run it with `--yes`, with the user's approval for this step, and confirm the columns and bucket exist with a read-only query.
+- [ ] Run `npx supabase db push --remote --dry-run`; only 0014 and 0015 should be listed. Then run it with `--yes`, with the user's approval for this step, and confirm the columns and bucket exist with a read-only query.
 - [ ] Merge to main, `git push origin main`, and check that the Vercel deploy is Ready.

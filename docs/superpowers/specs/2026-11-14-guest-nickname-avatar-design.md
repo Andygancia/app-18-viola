@@ -49,3 +49,21 @@ L'host conosce il nome vero degli invitati prima della festa e lo usa, insieme a
 ## Lasciato a chi implementa
 
 Layout della schermata, nomi dei componenti e struttura interna delle query.
+
+## Aggiunta: le foto restano se l'account viene eliminato
+
+Decisioni prese con l'host:
+
+- Quando l'host elimina un invitato, le sue foto delle missioni e le relative prove restano.
+- In Foto ogni foto continua a mostrare il titolo della missione e "nome (soprannome)", che vengono salvati al momento dell'eliminazione, e resta scaricabile, anche nello zip.
+- Le foto si cancellano solo con il cestino in Foto o con il Reset serata, che continua a cancellare tutto.
+- Le prove individuali dell'invitato eliminato non danno più punti e spariscono da Revisione.
+- Le prove di missioni di gruppo che aveva consegnato restano alla squadra, punti compresi.
+- La foto profilo dell'invitato eliminato si cancella insieme all'account. È una proposta dell'assistente: l'host non ha obiettato.
+
+Approccio scelto:
+
+- i riferimenti da prova a invitato e da prova ad assegnazione diventano "set null" invece di "cascade";
+- un trigger, prima della cancellazione del profilo, salva titolo missione ed etichetta dell'autore.
+
+L'alternativa (copiare le foto in un archivio separato) è stata scartata perché duplica Foto e cestino.
