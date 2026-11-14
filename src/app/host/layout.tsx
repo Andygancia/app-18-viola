@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/host/leaderboard", label: "Classifica" },
   { href: "/host/evenings", label: "Serate" },
   { href: "/host/review", label: "Prove" },
+  { href: "/host/photos", label: "Foto" },
   { href: "/host/songs", label: "Canzoni" },
   { href: "/host/info", label: "Info" },
   { href: "/host/qr", label: "QR" },
