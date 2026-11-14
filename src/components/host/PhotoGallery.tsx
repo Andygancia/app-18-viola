@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { deleteProof } from "@/app/host/actions";
 import { buildZip } from "@/lib/zip";
 
 export type GalleryPhoto = {
@@ -35,7 +37,10 @@ async function fetchPhoto(url: string): Promise<Uint8Array> {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-export function PhotoGallery({ photos, zipName }: { photos: GalleryPhoto[]; zipName: string }) {
+export function PhotoGallery({ photos: initial, zipName }: { photos: GalleryPhoto[]; zipName: string }) {
+  const router = useRouter();
+  const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const photos = initial.filter((p) => !removed.has(p.id));
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +51,29 @@ export function PhotoGallery({ photos, zipName }: { photos: GalleryPhoto[]; zipN
       saveBlob(new Blob([(await fetchPhoto(p.url)) as BlobPart], { type: "image/jpeg" }), p.fileName);
     } catch {
       setError("Download non riuscito. Controlla la connessione e riprova.");
+    }
+  }
+
+  async function remove(p: GalleryPhoto) {
+    if (
+      !confirm(
+        `Eliminare la foto di "${p.mission}" (${p.who})?\n\nLa missione torna da fare e i suoi punti vengono tolti. Se il tempo non è scaduto potrà essere rifatta con una nuova foto. La foto viene cancellata definitivamente.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await deleteProof(p.id);
+      setRemoved((prev) => new Set(prev).add(p.id));
+      if (!res.ok) setError("Questa foto era già stata eliminata.");
+      router.refresh();
+    } catch (e) {
+      unstable_rethrow(e);
+      setError("Eliminazione non riuscita. Controlla la connessione e riprova.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -99,14 +127,28 @@ export function PhotoGallery({ photos, zipName }: { photos: GalleryPhoto[]; zipN
               <p className="text-xs text-zinc-600">
                 {p.who} · {STATUS[p.status]}
               </p>
-              <button
-                type="button"
-                onClick={() => downloadOne(p)}
-                disabled={busy}
-                className="mt-auto min-h-9 rounded-lg border border-zinc-300 text-sm disabled:opacity-50"
-              >
-                Scarica
-              </button>
+              <div className="mt-auto flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadOne(p)}
+                  disabled={busy}
+                  className="min-h-9 flex-1 rounded-lg border border-zinc-300 text-sm disabled:opacity-50"
+                >
+                  Scarica
+                </button>
+                <button
+                  type="button"
+                  onClick={() => remove(p)}
+                  disabled={busy}
+                  aria-label={`Elimina la foto di ${p.mission} (${p.who})`}
+                  title="Elimina foto"
+                  className="flex min-h-9 w-10 items-center justify-center rounded-lg border border-red-200 text-red-600 disabled:opacity-50"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </li>
         ))}

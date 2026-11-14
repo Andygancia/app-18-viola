@@ -27,6 +27,7 @@ export function SubmitProof({
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [, start] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -38,7 +39,10 @@ export function SubmitProof({
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    // Reset so picking the same file again still fires onChange.
+    e.target.value = "";
     if (!file) return;
+    setConfirming(false);
     setError(null);
     setBusy(true);
     try {
@@ -55,6 +59,7 @@ export function SubmitProof({
   }
 
   function sendWithoutPhoto() {
+    setConfirming(false);
     setError(null);
     setBusy(true);
     start(async () => {
@@ -71,6 +76,7 @@ export function SubmitProof({
 
   async function sendPhoto() {
     if (!prepared) return;
+    setConfirming(false);
     setError(null);
     setBusy(true);
     try {
@@ -125,7 +131,6 @@ export function SubmitProof({
             ref={inputRef}
             type="file"
             accept="image/*"
-            capture="environment"
             onChange={onFile}
             className="hidden"
           />
@@ -145,14 +150,29 @@ export function SubmitProof({
           >
             {prepared ? "Cambia foto" : "Scatta o scegli una foto"}
           </button>
-          {prepared && (
-            <button type="button" disabled={busy} onClick={sendPhoto} className={primary}>
+          {prepared && !confirming && (
+            <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={primary}>
               {busy ? "Invio in corso..." : "Invia"}
             </button>
           )}
+          {prepared && confirming && (
+            <ConfirmBox
+              text="Confermi l'invio di questa foto? Dopo l'invio non potrai cambiarla."
+              busy={busy}
+              onConfirm={sendPhoto}
+              onCancel={() => setConfirming(false)}
+            />
+          )}
         </>
+      ) : confirming ? (
+        <ConfirmBox
+          text="Confermi di aver completato la missione?"
+          busy={busy}
+          onConfirm={sendWithoutPhoto}
+          onCancel={() => setConfirming(false)}
+        />
       ) : (
-        <button type="button" disabled={busy} onClick={sendWithoutPhoto} className={primary}>
+        <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={primary}>
           Fatto
         </button>
       )}
@@ -161,6 +181,42 @@ export function SubmitProof({
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+function ConfirmBox({
+  text,
+  busy,
+  onConfirm,
+  onCancel,
+}: {
+  text: string;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div role="group" aria-label="Conferma invio" className="flex flex-col gap-2 rounded-xl border border-zinc-300 bg-zinc-50 p-3">
+      <p className="text-sm text-zinc-800">{text}</p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onConfirm}
+          className="flex-1 rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50"
+        >
+          {busy ? "Invio in corso..." : "Sì, invia"}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onCancel}
+          className="rounded-xl border border-zinc-300 bg-white px-4 py-3 text-zinc-900 disabled:opacity-50"
+        >
+          Annulla
+        </button>
+      </div>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   type GuestError,
 } from "@/lib/guests/manage";
 import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
+import { deleteProofCore } from "@/lib/missions/delete-proof";
 import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
@@ -141,6 +142,16 @@ export async function reviewSubmission(
   if (error) fail(error.message);
   revalidatePath("/host", "layout");
   revalidatePath("/home");
+}
+
+/** Deletes a proof photo and its submission: points removed, mission back to "da fare". */
+export async function deleteProof(id: string): Promise<{ ok: true } | { ok: false; error: "not_found" }> {
+  await requireHostForAction();
+  if (typeof id !== "string" || !UUID_RE.test(id)) fail("invalid");
+  const result = await deleteProofCore(createAdminClient(), id);
+  revalidatePath("/host", "layout");
+  revalidatePath("/home");
+  return result;
 }
 
 export async function getProofUrl(path: string): Promise<string> {
