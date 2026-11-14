@@ -76,7 +76,8 @@ async function PhasesContent() {
       count(supabase.from("song_requests").select("id", head)),
       count(supabase.from("groups").select("id", head)),
       count(supabase.from("assignments").select("id", head)),
-      count(supabase.from("submissions").select("id", head).eq("status", "pending")),
+      // Same filter as Revisione: orphaned proofs of deleted guests are not reviewable.
+      count(supabase.from("submissions").select("id", head).eq("status", "pending").not("assignment_id", "is", null)),
       count(supabase.from("waves").select("id", head).eq("status", "released")),
       count(supabase.from("waves").select("id", head)),
     ]);

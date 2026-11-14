@@ -4,6 +4,8 @@
 --   score nothing; group proofs keep their assignment and the team keeps the points.
 -- - Before a profile is deleted, the mission title and "name (nickname)" are saved on the
 --   submission so Foto can still describe and name the photo.
+-- Orphaned proofs (assignment_id null) are hidden from Revisione and its counters; Foto lists
+-- only those with a photo, so a note-only orphaned proof stays invisible until Reset serata.
 
 alter table public.submissions
   add column if not exists mission_title text,

@@ -8,7 +8,9 @@ export async function PendingCount() {
   const { count } = await supabase
     .from("submissions")
     .select("id", { count: "exact", head: true })
-    .eq("status", "pending");
+    .eq("status", "pending")
+    // Same filter as Revisione: proofs of deleted guests without an assignment are not reviewable.
+    .not("assignment_id", "is", null);
   if (!count) return null;
   return (
     <span

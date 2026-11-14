@@ -145,6 +145,43 @@ describe("proofs survive guest deletion", () => {
     expect((await leaderboard(host)).find((r) => r.user_id === mate.id)?.points).toBe(20);
   });
 
+  it("a pending orphaned proof is not counted as da revisionare", async () => {
+    const { host, g } = await setup();
+    const m = await mission("individual", "Solo nota", 5);
+    await admin.from("missions").update({ requires_photo: false }).eq("id", m);
+    const { data: asg } = await admin
+      .from("assignments")
+      .insert({ mission_id: m, user_id: g.id })
+      .select("id")
+      .single();
+    const res = await createSubmissionCore(g.client, g.id, {
+      assignmentId: asg!.id as number,
+      photoPath: null,
+      note: "fatto!",
+    });
+    expect(res.ok).toBe(true);
+    // Same query as the nav badge (PendingCount) and the Fasi page counter.
+    const pendingCount = async () => {
+      const { count, error } = await host.client
+        .from("submissions")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending")
+        .not("assignment_id", "is", null);
+      expect(error).toBeNull();
+      return count;
+    };
+    expect(await pendingCount()).toBe(1);
+
+    await deleteGuestCore(admin, g.id);
+
+    const { count: all } = await admin
+      .from("submissions")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending");
+    expect(all).toBe(1); // the orphan is kept...
+    expect(await pendingCount()).toBe(0); // ...but not counted
+  });
+
   it("deleting a guest removes their avatar file", async () => {
     const { g } = await setup();
     const other = await createGuest("olga keep");
