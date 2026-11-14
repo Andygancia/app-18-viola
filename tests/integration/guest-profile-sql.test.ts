@@ -44,8 +44,28 @@ describe("guest profile sql", () => {
     const a = await createGuest("anna");
     const b = await createGuest("bruno");
     expect((await a.client.from("profiles").update({ nickname: "Pippo" }).eq("id", a.id)).error).toBeNull();
-    const { error } = await b.client.from("profiles").update({ nickname: " pippo " }).eq("id", b.id);
+    const { error } = await b.client.from("profiles").update({ nickname: "PIPPO" }).eq("id", b.id);
     expect(error?.code).toBe("23505");
+  });
+
+  it("nickname check rejects padding, whitespace runs and control characters", async () => {
+    const a = await createGuest("anna");
+    for (const nickname of [" Pippo", "Pippo ", "Pi  ppo", "Pi\tppo", "Pi\u0001ppo", "Pi\nppo"]) {
+      const { error } = await a.client.from("profiles").update({ nickname }).eq("id", a.id);
+      expect(error?.code, JSON.stringify(nickname)).toBe("23514");
+    }
+    expect((await a.client.from("profiles").update({ nickname: "Pi ppo" }).eq("id", a.id)).error).toBeNull();
+  });
+
+  it("guest cannot point avatar_path at another guest's file", async () => {
+    const a = await createGuest("anna");
+    const b = await createGuest("bruno");
+    for (const avatar_path of [`${b.id}/${randomUUID()}.jpg`, `${a.id}/../${b.id}/${randomUUID()}.jpg`, `${a.id}/x.jpg`]) {
+      const { error } = await a.client.from("profiles").update({ avatar_path }).eq("id", a.id);
+      expect(error?.code, avatar_path).toBe("23514");
+    }
+    const { data } = await admin.from("profiles").select("avatar_path").eq("id", a.id).single();
+    expect(data!.avatar_path).toBeNull();
   });
 
   it("nickname length check", async () => {
@@ -94,10 +114,12 @@ describe("guest profile sql", () => {
 
   it("leaderboard returns nickname and avatar_path", async () => {
     const a = await createGuest("anna");
-    await admin
+    const avatar = `${a.id}/${randomUUID()}.jpg`;
+    const set = await admin
       .from("profiles")
-      .update({ nickname: "Pippo", avatar_path: `${a.id}/x.jpg` })
+      .update({ nickname: "Pippo", avatar_path: avatar })
       .eq("id", a.id);
+    expect(set.error).toBeNull();
     await admin.from("event_settings").update({ leaderboard_visible: true }).eq("id", 1);
     const { data, error } = await a.client.rpc("leaderboard");
     expect(error).toBeNull();
@@ -106,7 +128,7 @@ describe("guest profile sql", () => {
         user_id: a.id,
         display_name: "anna",
         nickname: "Pippo",
-        avatar_path: `${a.id}/x.jpg`,
+        avatar_path: avatar,
         points: 0,
         completed: 0,
       },

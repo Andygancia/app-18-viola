@@ -75,8 +75,14 @@ export function buildZip(files: ZipFile[]): Uint8Array {
 
 /** "Missione - Nome.jpg", without characters that file systems reject, unique within the list. */
 export function photoFileNames(items: { mission: string; who: string }[]): string[] {
+  // Control characters go too (control whitespace such as a newline becomes a space).
   const clean = (s: string) =>
-    s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\.+$/g, "").replace(/\s+/g, " ").trim() || "foto";
+    s
+      .replace(/\p{Cc}/gu, (c) => (/\s/.test(c) ? " " : ""))
+      .replace(/[\\/:*?"<>|]+/g, " ")
+      .replace(/\.+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim() || "foto";
   const seen = new Map<string, number>();
   return items.map(({ mission, who }) => {
     const base = `${clean(mission)} - ${clean(who)}`;

@@ -56,4 +56,9 @@ describe("photoFileNames", () => {
       "Foto di gruppo buffa - Squadra 1.jpg",
     ]);
   });
+  it("strips control characters", () => {
+    expect(photoFileNames([{ mission: "Foto\u0000\u0007 buffa\ndi\tgruppo", who: "Ma\u001frco\u007f" }])).toEqual([
+      "Foto buffa di gruppo - Marco.jpg",
+    ]);
+  });
 });

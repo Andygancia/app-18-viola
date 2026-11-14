@@ -251,7 +251,8 @@ export async function clearGuestAvatarCore(admin: SupabaseClient, userId: string
     .maybeSingle();
   if (error) throw new Error(error.message);
   const path = data?.avatar_path as string | null | undefined;
-  if (path) {
+  // Only ever delete inside this guest's own folder, even if the column were tampered with.
+  if (path && path.startsWith(`${userId}/`)) {
     const { error: rmErr } = await admin.storage.from("avatars").remove([path]);
     if (rmErr) throw new Error(rmErr.message);
   }

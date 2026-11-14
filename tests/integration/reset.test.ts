@@ -182,4 +182,18 @@ describe("reset evening avatars", () => {
     expect(proofs ?? []).toEqual([]);
     expect(res.photosRemoved).toBeGreaterThanOrEqual(1);
   });
+
+  it("clears the host's dangling avatar_path", async () => {
+    const { host } = await setup();
+    const path = `${host.id}/${crypto.randomUUID()}.jpg`;
+    const up = await host.client.storage.from("avatars").upload(path, jpeg(), { contentType: "image/jpeg" });
+    if (up.error) throw up.error;
+    const set = await admin.from("profiles").update({ avatar_path: path }).eq("id", host.id);
+    if (set.error) throw set.error;
+    await resetEveningCore(admin);
+    const { data } = await admin.from("profiles").select("id, avatar_path").not("avatar_path", "is", null);
+    expect(data ?? []).toEqual([]);
+    const { data: hostRow } = await admin.from("profiles").select("avatar_path").eq("id", host.id).single();
+    expect(hostRow!.avatar_path).toBeNull();
+  });
 });

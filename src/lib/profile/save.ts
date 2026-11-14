@@ -19,10 +19,15 @@ export async function saveProfileCore(
   userId: string,
   input: { nickname: string; avatarPath?: string | null },
 ): Promise<SaveProfileResult> {
+  // Server actions receive untyped data: check the runtime types, not just the TS ones.
   const nickname = validateNickname(input.nickname);
   if (!nickname.ok) return { ok: false, error: "length" };
   const { avatarPath } = input;
-  if (typeof avatarPath === "string" && !isOwnAvatarPath(userId, avatarPath)) {
+  if (
+    avatarPath !== undefined &&
+    avatarPath !== null &&
+    !(typeof avatarPath === "string" && isOwnAvatarPath(userId, avatarPath))
+  ) {
     return { ok: false, error: "invalid_path" };
   }
 

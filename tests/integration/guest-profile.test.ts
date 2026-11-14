@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Client } from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signAvatarUrls } from "../../src/lib/profile/avatars";
 import { clearGuestAvatarCore, clearGuestNicknameCore } from "../../src/lib/guests/manage";
@@ -46,6 +47,12 @@ describe("saveProfileCore", () => {
     const res = await saveProfileCore(a.client, a.id, { nickname: "  Pi   ppo " });
     expect(res).toEqual({ ok: true });
     expect(await profile(a.id)).toEqual({ nickname: "Pi ppo", avatar_path: null });
+  });
+
+  it("stores a nickname with control characters stripped", async () => {
+    const a = await createGuest("anna");
+    expect(await saveProfileCore(a.client, a.id, { nickname: "\u0001Pi\u0007p\tpo\n" })).toEqual({ ok: true });
+    expect((await profile(a.id)).nickname).toBe("Pip po");
   });
 
   it("rejects an invalid length", async () => {
@@ -163,5 +170,32 @@ describe("host moderation", () => {
     await clearGuestAvatarCore(admin, a.id);
     expect(await profile(a.id)).toEqual({ nickname: "Pippo", avatar_path: null });
     expect(await listFolder(a.id)).toEqual([]);
+  });
+
+  it("clearing an avatar never deletes a file outside the guest's own folder", async () => {
+    const a = await createGuest("anna");
+    const b = await createGuest("bruno");
+    const victim = await upload(b.client, b.id);
+    // profiles_avatar_path_own makes this row impossible today; simulate a tampered/legacy row by
+    // re-adding the constraint as NOT VALID around the bad update, then restore it fully.
+    const pg = new Client({
+      connectionString: process.env.SUPABASE_TEST_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    });
+    await pg.connect();
+    const check = `check (avatar_path is null or avatar_path ~ ('^' || id::text || '/[0-9a-f-]{36}\\.jpg$'))`;
+    try {
+      await pg.query("alter table public.profiles drop constraint profiles_avatar_path_own");
+      await pg.query("update public.profiles set avatar_path = $1 where id = $2", [victim, a.id]);
+      await pg.query(`alter table public.profiles add constraint profiles_avatar_path_own ${check} not valid`);
+
+      await clearGuestAvatarCore(admin, a.id);
+      expect((await profile(a.id)).avatar_path).toBeNull();
+      expect(await listFolder(b.id)).toEqual([victim]);
+    } finally {
+      await pg.query("update public.profiles set avatar_path = null where id = $1", [a.id]);
+      await pg.query("alter table public.profiles drop constraint if exists profiles_avatar_path_own");
+      await pg.query(`alter table public.profiles add constraint profiles_avatar_path_own ${check}`);
+      await pg.end();
+    }
   });
 });

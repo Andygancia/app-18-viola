@@ -1,9 +1,20 @@
 -- Soprannome e foto profilo degli invitati.
 
+-- Il soprannome arriva gia' normalizzato (normalizeNickname): niente spazi ai bordi,
+-- niente spazi doppi, niente caratteri di controllo. Il check vale anche per gli update REST.
+-- avatar_path punta solo a un file nella cartella dell'invitato stesso: cosi' "Togli foto"
+-- dell'host non puo' cancellare il file di un altro.
 alter table public.profiles
   add column nickname text null
-    check (nickname is null or char_length(btrim(nickname)) between 2 and 20),
-  add column avatar_path text null;
+    constraint profiles_nickname_check
+    check (nickname is null
+           or (nickname = btrim(nickname)
+               and char_length(nickname) between 2 and 20
+               and nickname !~ '[[:cntrl:]]'
+               and nickname !~ '\s\s')),
+  add column avatar_path text null,
+  add constraint profiles_avatar_path_own
+    check (avatar_path is null or avatar_path ~ ('^' || id::text || '/[0-9a-f-]{36}\.jpg$'));
 
 create unique index profiles_nickname_lower_idx on public.profiles (lower(btrim(nickname)));
 

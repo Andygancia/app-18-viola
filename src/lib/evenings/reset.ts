@@ -58,6 +58,12 @@ export async function resetEveningCore(
 
   const photosRemoved = await emptyBucket(admin, "proofs");
   await emptyBucket(admin, "avatars");
+  // The host's profile survives the reset: its avatar file is gone, so drop the dangling path.
+  const { error: avErr } = await admin
+    .from("profiles")
+    .update({ avatar_path: null })
+    .not("avatar_path", "is", null);
+  if (avErr) throw new Error(avErr.message);
 
   let guestsRemoved = 0;
   let guestsFailed = 0;
