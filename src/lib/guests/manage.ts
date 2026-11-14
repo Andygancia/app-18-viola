@@ -224,6 +224,10 @@ export async function setCheckedInCore(
   }
 }
 
+/**
+ * Deletes a guest account. Their mission proofs stay (migration 0015 keeps the rows and saves
+ * the mission title and label); proof files are never touched. The avatar file is removed.
+ */
 export async function deleteGuestCore(admin: SupabaseClient, id: string): Promise<void> {
   const { data, error } = await admin
     .from("profiles")
@@ -234,6 +238,18 @@ export async function deleteGuestCore(admin: SupabaseClient, id: string): Promis
   if (data?.is_host) throw new Error("cannot_delete_host");
   const { error: delErr } = await admin.auth.admin.deleteUser(id);
   if (delErr) throw new Error(delErr.message);
+  // Avatar files: everything in this guest's own folder (the current one and any stray upload),
+  // never outside it. The account is already gone; a leftover file is removed by Reset serata.
+  const { data: files, error: listErr } = await admin.storage.from("avatars").list(id);
+  if (listErr) {
+    console.error("deleteGuest: avatars not listed", id, listErr.message);
+    return;
+  }
+  const paths = (files ?? []).filter((f) => f.id !== null).map((f) => `${id}/${f.name}`);
+  if (paths.length) {
+    const { error: rmErr } = await admin.storage.from("avatars").remove(paths);
+    if (rmErr) console.error("deleteGuest: avatars not removed", id, rmErr.message);
+  }
 }
 
 /** Host moderation: removes a guest's nickname (the guest sees the setup screen again). */

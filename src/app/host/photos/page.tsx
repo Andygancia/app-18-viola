@@ -18,6 +18,9 @@ type Row = {
   id: string;
   status: GalleryPhoto["status"];
   photo_path: string;
+  // Saved when the guest was deleted (migration 0015); the joined data may then be gone.
+  mission_title: string | null;
+  author_label: string | null;
   assignments: One<{
     group_id: number | null;
     missions: One<{ title: string | null }>;
@@ -37,7 +40,9 @@ async function PhotosContent({
 
   let query = supabase
     .from("submissions")
-    .select("id, status, photo_path, assignments(group_id, missions(title), profiles(display_name, nickname), groups(name))")
+    .select(
+      "id, status, photo_path, mission_title, author_label, assignments(group_id, missions(title), profiles(display_name, nickname), groups(name))",
+    )
     .not("photo_path", "is", null)
     .order("created_at", { ascending: false });
   query = onlyApproved ? query.eq("status", "approved") : query.neq("status", "rejected");
@@ -53,12 +58,13 @@ async function PhotosContent({
     for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
   }
 
+  // Embeds are left joins: proofs of deleted guests (no assignment or profile) are listed too.
   const described = rows.map((r) => {
     const a = one(r.assignments);
-    const mission = one(a?.missions ?? null)?.title ?? "Missione";
+    const mission = one(a?.missions ?? null)?.title ?? r.mission_title ?? "Missione";
     const who = a?.group_id
       ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
-      : profileLabel(one(a?.profiles ?? null), "Invitato");
+      : profileLabel(one(a?.profiles ?? null), r.author_label ?? "Invitato");
     return { r, mission, who };
   });
   const names = photoFileNames(described.map(({ mission, who }) => ({ mission, who })));

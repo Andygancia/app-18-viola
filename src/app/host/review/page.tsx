@@ -40,7 +40,9 @@ async function ReviewContent({
     .from("submissions")
     .select(
       "id, status, photo_path, note, assignments(user_id, group_id, missions(title, points), profiles(display_name, nickname), groups(name))",
-    );
+    )
+    // Proofs of deleted guests without an assignment score nothing: nothing to review.
+    .not("assignment_id", "is", null);
   const { data } = done
     ? await base
         .in("status", ["approved", "rejected"])
