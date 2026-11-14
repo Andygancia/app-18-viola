@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { addSong } from "@/app/home/actions";
+import { addSong } from "@/app/(guest)/home/actions";
 import { NETWORK_ERROR } from "@/lib/client/safe-action";
 
 const MESSAGES = {
@@ -10,7 +10,8 @@ const MESSAGES = {
   invalid: "Controlla i dati: il titolo è obbligatorio (massimo 120 caratteri)",
 } as const;
 
-export function SongForm({ count, max }: { count: number; max: number }) {
+/** The add-a-song fields; the card and its "x/max" counter are the caller's. */
+export function SongForm() {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
@@ -38,32 +39,22 @@ export function SongForm({ count, max }: { count: number; max: number }) {
     });
   }
 
-  const field = "w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
-
   return (
-    <form
-      ref={formRef}
-      onSubmit={onSubmit}
-      className="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white text-zinc-900 p-4"
-    >
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-lg font-semibold">Le tue canzoni</h2>
-        <span className="text-sm text-zinc-600">
-          {count}/{max}
-        </span>
-      </div>
-      <input name="title" placeholder="Titolo" maxLength={120} required className={field} />
-      <input name="artist" placeholder="Artista (facoltativo)" maxLength={120} className={field} />
+    <form ref={formRef} onSubmit={onSubmit} className="flex flex-col gap-3">
+      <input name="title" placeholder="Titolo" aria-label="Titolo" maxLength={120} required className="vv-input" />
+      <input
+        name="artist"
+        placeholder="Artista (facoltativo)"
+        aria-label="Artista (facoltativo)"
+        maxLength={120}
+        className="vv-input"
+      />
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-vv-ko">
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50"
-      >
+      <button type="submit" disabled={pending} className="vv-btn w-full">
         Aggiungi canzone
       </button>
     </form>

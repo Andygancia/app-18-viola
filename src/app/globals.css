@@ -154,3 +154,30 @@ body.vv-body {
     transform: none;
   }
 }
+
+/* Settings bottom sheet entrance. */
+@keyframes vv-sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* "SISTEMA ATTIVO" ring: a slow breath of the outer glow, never a flash. */
+@keyframes vv-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 8px rgb(168 85 247 / 0.12),
+      0 0 0 16px rgb(168 85 247 / 0.06);
+  }
+  50% {
+    box-shadow:
+      0 0 0 10px rgb(168 85 247 / 0.18),
+      0 0 0 20px rgb(168 85 247 / 0.08);
+  }
+}

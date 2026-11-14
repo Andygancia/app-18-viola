@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { createSubmission } from "@/app/home/actions";
+import { createSubmission } from "@/app/(guest)/home/actions";
 import { compressImage } from "@/lib/images/compress";
 import { sendProof } from "@/lib/missions/send-proof";
 import { createClient } from "@/lib/supabase/browser";

@@ -1,7 +1,9 @@
 "use client";
 
 import { useSafeTransition } from "@/lib/client/safe-action";
-import { acceptRules } from "@/app/home/actions";
+import { acceptRules } from "@/app/(guest)/home/actions";
+import { ExpandCard } from "@/components/vv/ExpandCard";
+import { IconCheck, IconRules } from "@/components/vv/icons";
 
 export type InfoSection = {
   id: number;
@@ -17,7 +19,7 @@ function Paragraphs({ text }: { text: string }) {
         .split(/\n\s*\n/)
         .filter((p) => p.trim())
         .map((p, i) => (
-          <p key={i} className="whitespace-pre-line text-sm leading-relaxed text-zinc-700">
+          <p key={i} className="whitespace-pre-line text-[15px] leading-relaxed text-vv-text2">
             {p.trim()}
           </p>
         ))}
@@ -30,7 +32,7 @@ function Sections({ sections }: { sections: InfoSection[] }) {
     <div className="flex flex-col gap-4">
       {sections.map((s) => (
         <section key={s.id} className="flex flex-col gap-1">
-          {s.title && <h3 className="font-semibold">{s.title}</h3>}
+          {s.title && <h3 className="font-display font-bold text-vv-text">{s.title}</h3>}
           {s.body && <Paragraphs text={s.body} />}
         </section>
       ))}
@@ -45,42 +47,39 @@ export function RulesCard({
 }: {
   sections: InfoSection[];
   accepted: boolean;
+  /** Missions phase: closed, read-only. Otherwise it opens by itself until the rules are accepted. */
   collapsible?: boolean;
 }) {
   const { pending, error, run } = useSafeTransition();
 
-  if (collapsible) {
-    return (
-      <details className="rounded-2xl border border-zinc-200 bg-white text-zinc-900 p-4">
-        <summary className="cursor-pointer font-semibold">Regole e informazioni</summary>
-        <div className="mt-3">
-          <Sections sections={sections} />
-        </div>
-      </details>
-    );
-  }
-
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white text-zinc-900 p-4">
-      <h2 className="text-lg font-semibold">Regole e informazioni</h2>
+    <ExpandCard
+      icon={<IconRules size={18} />}
+      title="Regole della serata"
+      defaultOpen={!collapsible && !accepted}
+    >
       <Sections sections={sections} />
-      {accepted ? (
-        <p className="text-sm font-medium text-green-700">Regole lette, grazie!</p>
-      ) : (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => run(() => acceptRules())}
-          className="rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50"
-        >
-          Ho letto le regole
-        </button>
-      )}
+      {!collapsible &&
+        (accepted ? (
+          <p className="flex items-center gap-2 text-sm font-medium text-vv-ok">
+            <IconCheck size={16} />
+            Regole lette, grazie!
+          </p>
+        ) : (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => run(() => acceptRules())}
+            className="vv-btn w-full"
+          >
+            Ho letto le regole
+          </button>
+        ))}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-vv-ko">
           {error}
         </p>
       )}
-    </div>
+    </ExpandCard>
   );
 }

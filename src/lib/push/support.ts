@@ -41,3 +41,21 @@ export function pushOptInView(
   }
   return "prompt";
 }
+
+/**
+ * What the "Notifiche" row shows. "on" only with a live subscription; "checking" while an
+ * already-granted permission is being re-subscribed; "unavailable" hides the row.
+ */
+export type PushToggleState = "unavailable" | "checking" | "install" | "denied" | "on" | "off";
+
+export function pushToggleState(
+  view: PushOptInView,
+  support: PushSupport | null,
+  subscribed: boolean | null,
+): PushToggleState {
+  if (view === "active") return "on";
+  if (view === "install") return "install";
+  if (view === "denied") return "denied";
+  if (view === "prompt") return "off";
+  return support === "granted" && subscribed === null ? "checking" : "unavailable";
+}

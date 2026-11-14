@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { InstallGuide } from "@/components/guest/InstallGuide";
 import { deletePushSubscription, savePushSubscription } from "@/lib/push/actions";
-import { getPushSupport, isIOS, pushOptInView, type PushSupport } from "@/lib/push/support";
+import {
+  getPushSupport,
+  isIOS,
+  pushOptInView,
+  pushToggleState,
+  type PushSupport,
+  type PushToggleState,
+} from "@/lib/push/support";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -68,11 +74,25 @@ async function subscribeAndSave(): Promise<void> {
   });
 }
 
-export function PushOptIn() {
+export type PushToggle = {
+  state: PushToggleState;
+  error: boolean;
+  busy: boolean;
+  enable: () => Promise<void>;
+  disable: () => Promise<void>;
+};
+
+/**
+ * Push subscription state and actions for the settings sheet. Mount it once per page
+ * (the sheet is always mounted): when permission is already granted it re-saves the
+ * subscription for the signed-in user, as the old Home opt-in did.
+ */
+export function usePushToggle(): PushToggle {
   const [support, setSupport] = useState<PushSupport | null>(null);
   // null = not checked yet, true = a subscription exists, false = subscribing failed.
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!VAPID_PUBLIC_KEY) return;
@@ -90,12 +110,9 @@ export function PushOptIn() {
     }
   }, []);
 
-  const view = pushOptInView(!!VAPID_PUBLIC_KEY, support, subscribed);
-  if (view === "hidden") return null;
-  if (view === "install") return <InstallGuide />;
-
   async function enable() {
     setError(false);
+    setBusy(true);
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
@@ -107,13 +124,17 @@ export function PushOptIn() {
       setSubscribed(true);
       setSupport(readSupport());
     } catch {
-      // Keep the prompt visible with the error: the permission alone is not "active".
+      // The permission alone is not "active": keep the toggle off, with the error.
       setSubscribed(false);
       setError(true);
+    } finally {
+      setBusy(false);
     }
   }
 
   async function disable() {
+    setError(false);
+    setBusy(true);
     try {
       const registration = await navigator.serviceWorker.ready;
       const sub = await registration.pushManager.getSubscription();
@@ -127,42 +148,16 @@ export function PushOptIn() {
       setSupport(readSupport());
     } catch {
       setError(true);
+    } finally {
+      setBusy(false);
     }
   }
 
-  const box = "rounded-xl border border-zinc-200 bg-white p-3 text-sm text-zinc-900";
-  if (view === "denied") {
-    return (
-      <p className={box}>
-        Hai bloccato le notifiche. Puoi riattivarle dalle impostazioni del browser.
-      </p>
-    );
-  }
-  if (view === "active") {
-    return (
-      <p className={`${box} flex items-center justify-between`}>
-        <span>Notifiche attive</span>
-        <button type="button" onClick={disable} className="underline">
-          Disattiva
-        </button>
-      </p>
-    );
-  }
-  return (
-    <section className={box}>
-      <p>Vuoi ricevere una notifica quando arrivano nuove missioni?</p>
-      <button
-        type="button"
-        onClick={enable}
-        className="mt-2 rounded-lg bg-pink-600 px-3 py-2 font-semibold text-white"
-      >
-        Attiva notifiche
-      </button>
-      {error && (
-        <p role="alert" className="mt-2 text-red-600">
-          Non è stato possibile attivare le notifiche, riprova.
-        </p>
-      )}
-    </section>
-  );
+  return {
+    state: pushToggleState(pushOptInView(!!VAPID_PUBLIC_KEY, support, subscribed), support, subscribed),
+    error,
+    busy,
+    enable,
+    disable,
+  };
 }

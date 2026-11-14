@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPushSupport, isIOS, pushOptInView } from "@/lib/push/support";
+import { getPushSupport, isIOS, pushOptInView, pushToggleState } from "@/lib/push/support";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
@@ -69,4 +69,27 @@ describe("pushOptInView", () => {
     expect(pushOptInView(true, "granted", false)).toBe("prompt");
   });
   it("prompt", () => expect(pushOptInView(true, "prompt", null)).toBe("prompt"));
+});
+
+describe("pushToggleState", () => {
+  it("on only with a live subscription", () => {
+    expect(pushToggleState("active", "granted", true)).toBe("on");
+  });
+  it("checking while a granted permission is re-subscribed", () => {
+    expect(pushToggleState("hidden", "granted", null)).toBe("checking");
+  });
+  it("off when subscribing failed despite the permission", () => {
+    expect(pushToggleState("prompt", "granted", false)).toBe("off");
+  });
+  it("off when the user can be asked", () => {
+    expect(pushToggleState("prompt", "prompt", null)).toBe("off");
+  });
+  it("install and denied pass through", () => {
+    expect(pushToggleState("install", "needs_install", null)).toBe("install");
+    expect(pushToggleState("denied", "denied", null)).toBe("denied");
+  });
+  it("unavailable when unsupported, unconfigured or not checked yet", () => {
+    expect(pushToggleState("hidden", "unsupported", null)).toBe("unavailable");
+    expect(pushToggleState("hidden", null, null)).toBe("unavailable");
+  });
 });

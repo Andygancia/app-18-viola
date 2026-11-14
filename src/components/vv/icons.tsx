@@ -104,3 +104,11 @@ export const IconClock = makeIcon(
 );
 
 export const IconChevron = makeIcon("IconChevron", <path d="M9 6l6 6-6 6" />);
+
+// Leaderboard tab once the results are revealed (the mockup only shows the locked state).
+export const IconPodium = makeIcon(
+  "IconPodium",
+  <>
+    <path d="M9 21V9h6v12M3 21v-7h6M15 21v-5h6v5M2 21h20" />
+  </>,
+);

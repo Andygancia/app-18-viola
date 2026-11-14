@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { saveProfile } from "@/app/home/actions";
+import { saveProfile } from "@/app/(guest)/home/actions";
 import { Avatar } from "@/components/Avatar";
 import { IconPhoto } from "@/components/vv/icons";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
@@ -132,31 +132,21 @@ export function ProfileSetup({
     }
   }
 
-  // Setup is a full screen of its own (no shell); edit mode keeps its old look until Task 2.
-  const field = isSetup
-    ? "vv-input"
-    : "w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
-  const secondary = isSetup
-    ? "min-h-11 rounded-xl border border-vv-violet/60 bg-vv-card2 px-4 py-2 text-left text-sm text-vv-text transition-colors hover:border-vv-violet disabled:opacity-50"
-    : "rounded-xl border border-zinc-300 bg-white px-4 py-2 text-zinc-900 disabled:opacity-50";
+  // Setup is a full screen of its own (no shell); edit mode sits inside the settings sheet.
+  const field = "vv-input";
+  const secondary =
+    "min-h-11 rounded-xl border border-vv-violet/60 bg-vv-card2 px-4 py-2 text-left text-sm text-vv-text transition-colors hover:border-vv-violet disabled:opacity-50";
 
   const form = (
-    <form
-      onSubmit={onSubmit}
-      className={
-        isSetup
-          ? "vv-card flex flex-col gap-5"
-          : "flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-4 text-zinc-900"
-      }
-    >
+    <form onSubmit={onSubmit} className={isSetup ? "vv-card flex flex-col gap-5" : "flex flex-col gap-5"}>
       {isSetup ? (
         <h1 className="font-display text-2xl font-bold text-vv-text">Come vuoi farti chiamare?</h1>
       ) : (
-        <h2 className="text-lg font-semibold">Il tuo profilo</h2>
+        <h2 className="font-display text-lg font-bold text-vv-text">Il tuo profilo</h2>
       )}
 
       <div className="flex items-center gap-4">
-        <Avatar url={previewUrl} name={initial} size="lg" tone={isSetup ? "vv" : "light"} />
+        <Avatar url={previewUrl} name={initial} size="lg" tone="vv" />
         <div className="flex flex-col gap-2">
           <input
             ref={fileRef}
@@ -171,7 +161,7 @@ export function ProfileSetup({
             onClick={() => fileRef.current?.click()}
             className={secondary}
           >
-            {isSetup && <IconPhoto size={16} className="mr-2 inline-block align-[-3px] text-vv-lilac" />}
+            <IconPhoto size={16} className="mr-2 inline-block align-[-3px] text-vv-lilac" />
             {previewUrl ? "Cambia foto" : "Aggiungi una foto (facoltativa)"}
           </button>
           {!isSetup && previewUrl && (
@@ -182,8 +172,8 @@ export function ProfileSetup({
         </div>
       </div>
 
-      <div className={isSetup ? "flex flex-col gap-2" : "flex flex-col gap-1"}>
-        <label htmlFor={inputId} className={isSetup ? "vv-label" : "text-sm font-medium"}>
+      <div className="flex flex-col gap-2">
+        <label htmlFor={inputId} className="vv-label">
           Soprannome
         </label>
         <input
@@ -202,12 +192,12 @@ export function ProfileSetup({
       </div>
 
       {error && (
-        <p role="alert" className={isSetup ? "text-sm text-vv-ko" : "text-sm text-red-600"}>
+        <p role="alert" className="text-sm text-vv-ko">
           {error}
         </p>
       )}
       {saved && (
-        <p role="status" className="text-sm text-green-700">
+        <p role="status" className="text-sm text-vv-ok">
           Profilo salvato
         </p>
       )}
@@ -215,11 +205,7 @@ export function ProfileSetup({
       <button
         type="submit"
         disabled={busy}
-        className={
-          isSetup
-            ? "vv-btn w-full"
-            : "rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50"
-        }
+        className="vv-btn w-full"
       >
         {busy ? "Salvataggio..." : isSetup ? "Continua" : "Salva"}
       </button>

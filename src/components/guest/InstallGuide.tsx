@@ -1,43 +1,18 @@
-"use client";
-
-import { useState } from "react";
-
-const KEY = "install-guide-dismissed";
-
-function readDismissed(): boolean {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function InstallGuide() {
-  const [hidden, setHidden] = useState(readDismissed);
-  if (hidden) return null;
-
-  function dismiss() {
-    try {
-      localStorage.setItem(KEY, "1");
-    } catch {
-      // Private mode: just hide it for this visit.
-    }
-    setHidden(true);
-  }
-
+/** iPhone/iPad outside the home screen: how to install the app to get notifications. */
+export function InstallGuide({ onClose }: { onClose: () => void }) {
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-3 text-sm text-zinc-900">
+    <section className="rounded-xl border border-vv-violet/35 bg-vv-card2 p-3 text-sm text-vv-text">
       <p className="font-semibold">Per ricevere le notifiche su iPhone:</p>
-      <ol className="my-2 list-decimal space-y-1 pl-5">
+      <ol className="my-2 list-decimal space-y-1 pl-5 text-vv-text2">
         <li>tocca Condividi (il quadrato con la freccia)</li>
         <li>scegli «Aggiungi alla schermata Home»</li>
-        <li>apri la Festa dall&apos;icona e attiva le notifiche.</li>
+        <li>apri VV18 dall&apos;icona e attiva le notifiche.</li>
       </ol>
-      <p>Dovrai rientrare con il PIN o con Face ID.</p>
+      <p className="text-vv-text2">Dovrai rientrare con il PIN o con Face ID.</p>
       <button
         type="button"
-        onClick={dismiss}
-        className="mt-2 rounded-lg bg-zinc-900 px-3 py-2 text-white"
+        onClick={onClose}
+        className="mt-3 min-h-11 rounded-xl border border-vv-violet/60 px-4 text-vv-text hover:border-vv-violet"
       >
         Ho capito
       </button>

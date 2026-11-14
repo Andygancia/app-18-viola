@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { IconBell } from "@/components/vv/icons";
 import { markNotificationsRead } from "@/lib/push/actions";
 
 export type NotificationItem = {
@@ -26,32 +27,35 @@ export function NotificationBell({ items }: { items: NotificationItem[] }) {
   }
 
   return (
-    <div className="relative self-end">
+    <div className="relative shrink-0">
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
         aria-label={unread > 0 ? `Notifiche, ${unread} non lette` : "Notifiche"}
-        className="relative rounded-full border border-zinc-200 bg-white px-3 py-2 text-zinc-900"
+        className={`relative flex h-10 w-10 items-center justify-center rounded-[10px] border text-vv-lilac transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vv-lilac ${
+          open ? "border-vv-violet" : "border-[#3a2a4f] hover:border-vv-violet/60"
+        }`}
       >
-        <span aria-hidden>🔔</span>
+        <IconBell size={17} />
         {unread > 0 && (
-          <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-pink-600 px-1 text-center text-xs font-semibold text-white">
+          <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-vv-violet px-1 text-center font-vv-mono text-[11px] font-medium leading-5 text-white shadow-[0_0_8px_rgb(168_85_247/0.6)]">
             {unread}
           </span>
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 max-h-96 w-72 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-2 text-zinc-900 shadow-lg">
+        <div className="absolute right-0 top-full z-40 mt-2 max-h-96 w-72 max-w-[calc(100vw-32px)] overflow-y-auto rounded-2xl border border-vv-violet/35 bg-vv-card p-2 text-vv-text shadow-[0_10px_30px_rgb(0_0_0/0.5),0_0_20px_rgb(168_85_247/0.2)]">
+          <p className="vv-label px-2 pb-1 pt-1">AVVISI</p>
           {items.length === 0 ? (
-            <p className="p-2 text-sm text-zinc-600">Nessuna notifica.</p>
+            <p className="p-2 text-sm text-vv-text2">Nessuna notifica.</p>
           ) : (
-            <ul className="divide-y divide-zinc-100">
+            <ul className="divide-y divide-[#2c1f3d]">
               {items.map((n) => (
                 <li key={n.id} className="p-2">
                   <p className="text-sm font-semibold">{n.title}</p>
-                  <p className="text-sm">{n.body}</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-sm text-vv-text2">{n.body}</p>
+                  <p className="mt-0.5 font-vv-mono text-[11px] text-vv-text2">
                     {new Date(n.created_at).toLocaleTimeString("it-IT", {
                       hour: "2-digit",
                       minute: "2-digit",
