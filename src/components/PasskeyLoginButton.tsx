@@ -3,6 +3,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
+import { IconFace } from "@/components/vv/icons";
 import { AUTH_MESSAGES } from "@/lib/auth/messages";
 import { finishPasskeyLogin, startPasskeyLogin } from "@/lib/auth/passkey-actions";
 
@@ -73,12 +74,13 @@ export function PasskeyLoginButton({ configured }: { configured: boolean }) {
         type="button"
         onClick={onClick}
         disabled={pending}
-        className="rounded-lg border border-zinc-900 px-4 py-3 text-base font-semibold disabled:opacity-50"
+        className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-vv-violet/60 bg-vv-card px-4 py-3 text-[15px] font-semibold text-vv-text transition-colors hover:border-vv-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vv-lilac disabled:opacity-50"
       >
+        <IconFace className="text-vv-lilac" />
         {pending ? "Un attimo…" : "Accedi con Face ID / impronta"}
       </button>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-vv-ko">
           {error}
         </p>
       )}

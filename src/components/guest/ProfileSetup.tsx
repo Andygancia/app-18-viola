@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { saveProfile } from "@/app/home/actions";
 import { Avatar } from "@/components/Avatar";
+import { IconPhoto } from "@/components/vv/icons";
+import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { NETWORK_ERROR } from "@/lib/client/safe-action";
 import { compressAvatar } from "@/lib/images/compress";
 import { normalizeNickname, validateNickname } from "@/lib/profile/nickname";
@@ -130,22 +132,31 @@ export function ProfileSetup({
     }
   }
 
-  const field = "w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
-  const secondary = "rounded-xl border border-zinc-300 bg-white px-4 py-2 text-zinc-900 disabled:opacity-50";
+  // Setup is a full screen of its own (no shell); edit mode keeps its old look until Task 2.
+  const field = isSetup
+    ? "vv-input"
+    : "w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
+  const secondary = isSetup
+    ? "min-h-11 rounded-xl border border-vv-violet/60 bg-vv-card2 px-4 py-2 text-left text-sm text-vv-text transition-colors hover:border-vv-violet disabled:opacity-50"
+    : "rounded-xl border border-zinc-300 bg-white px-4 py-2 text-zinc-900 disabled:opacity-50";
 
-  return (
+  const form = (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-4 text-zinc-900"
+      className={
+        isSetup
+          ? "vv-card flex flex-col gap-5"
+          : "flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-4 text-zinc-900"
+      }
     >
       {isSetup ? (
-        <h1 className="text-2xl font-bold">Come vuoi farti chiamare?</h1>
+        <h1 className="font-display text-2xl font-bold text-vv-text">Come vuoi farti chiamare?</h1>
       ) : (
         <h2 className="text-lg font-semibold">Il tuo profilo</h2>
       )}
 
       <div className="flex items-center gap-4">
-        <Avatar url={previewUrl} name={initial} size="lg" />
+        <Avatar url={previewUrl} name={initial} size="lg" tone={isSetup ? "vv" : "light"} />
         <div className="flex flex-col gap-2">
           <input
             ref={fileRef}
@@ -160,6 +171,7 @@ export function ProfileSetup({
             onClick={() => fileRef.current?.click()}
             className={secondary}
           >
+            {isSetup && <IconPhoto size={16} className="mr-2 inline-block align-[-3px] text-vv-lilac" />}
             {previewUrl ? "Cambia foto" : "Aggiungi una foto (facoltativa)"}
           </button>
           {!isSetup && previewUrl && (
@@ -170,8 +182,8 @@ export function ProfileSetup({
         </div>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor={inputId} className="text-sm font-medium">
+      <div className={isSetup ? "flex flex-col gap-2" : "flex flex-col gap-1"}>
+        <label htmlFor={inputId} className={isSetup ? "vv-label" : "text-sm font-medium"}>
           Soprannome
         </label>
         <input
@@ -190,7 +202,7 @@ export function ProfileSetup({
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className={isSetup ? "text-sm text-vv-ko" : "text-sm text-red-600"}>
           {error}
         </p>
       )}
@@ -203,10 +215,27 @@ export function ProfileSetup({
       <button
         type="submit"
         disabled={busy}
-        className="rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50"
+        className={
+          isSetup
+            ? "vv-btn w-full"
+            : "rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50"
+        }
       >
         {busy ? "Salvataggio..." : isSetup ? "Continua" : "Salva"}
       </button>
     </form>
+  );
+
+  if (!isSetup) return form;
+
+  // Covers the page it is rendered in, so the setup screen is dark edge to edge.
+  return (
+    <div className="vv-theme fixed inset-0 z-40 overflow-y-auto">
+      <VvBodyTheme />
+      <div className="mx-auto flex min-h-full w-full max-w-sm flex-col justify-center gap-6 px-4 py-10">
+        <p className="vv-logo text-center text-4xl">VV18</p>
+        {form}
+      </div>
+    </div>
   );
 }

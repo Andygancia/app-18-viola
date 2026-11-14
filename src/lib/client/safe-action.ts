@@ -2,11 +2,14 @@
 
 import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
+import type { PostLoginPath } from "@/lib/auth/destination";
 
 export type FormState = {
   error: string | null;
   // Re-fills the (non-secret) fields: React resets uncontrolled forms after an action.
   values?: { name?: string };
+  // Set by a successful login: the client shows a confirmation, then navigates here.
+  redirectTo?: PostLoginPath;
 };
 
 export const NETWORK_ERROR = "Connessione assente o errore, riprova";

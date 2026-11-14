@@ -23,7 +23,8 @@ export async function loginAction(
     { name, pin: String(formData.get("pin") ?? "") },
   );
   if (!res.ok) return { error: AUTH_MESSAGES[res.error], values: { name } };
-  redirect(await postLoginPath(supabase));
+  // The form shows "ACCESSO CONSENTITO" before navigating, so return the destination.
+  return { error: null, redirectTo: await postLoginPath(supabase) };
 }
 
 /** Signs the current user out and goes back to the login page. */

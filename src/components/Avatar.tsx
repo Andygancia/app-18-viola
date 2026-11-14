@@ -7,10 +7,13 @@ export function Avatar({
   url,
   name,
   size = "sm",
+  tone = "light",
 }: {
   url: string | null;
   name: string;
   size?: keyof typeof SIZES;
+  /** "vv": the dark VV18 placeholder (guest side); "light" stays as before. */
+  tone?: "light" | "vv";
 }) {
   const cls = `${SIZES[size]} shrink-0 rounded-full`;
   if (url) {
@@ -23,7 +26,11 @@ export function Avatar({
   return (
     <span
       aria-hidden="true"
-      className={`${cls} flex items-center justify-center bg-zinc-200 font-semibold text-zinc-700`}
+      className={`${cls} flex items-center justify-center font-semibold ${
+        tone === "vv"
+          ? "border border-vv-violet bg-vv-card2 font-display text-vv-lilac"
+          : "bg-zinc-200 text-zinc-700"
+      }`}
     >
       {initial}
     </span>
