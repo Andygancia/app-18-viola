@@ -3,7 +3,7 @@
 import { useSafeTransition } from "@/lib/client/safe-action";
 import { deleteSong } from "@/app/home/actions";
 
-export type Song = { id: number; title: string; artist: string; link: string | null };
+export type Song = { id: number; title: string; artist: string | null };
 
 export function SongList({ songs }: { songs: Song[] }) {
   const { pending, error, run } = useSafeTransition();
@@ -25,7 +25,7 @@ export function SongList({ songs }: { songs: Song[] }) {
         >
           <div className="min-w-0">
             <p className="truncate font-medium">{s.title}</p>
-            <p className="truncate text-sm text-zinc-600">{s.artist}</p>
+            {s.artist && <p className="truncate text-sm text-zinc-600">{s.artist}</p>}
           </div>
           <button
             type="button"

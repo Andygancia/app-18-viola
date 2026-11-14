@@ -341,9 +341,8 @@ describe("final-review fixes", () => {
       a.client.from("song_requests").insert({ user_id: a.id, title: "t", artist: "x", ...f });
     expect((await song({ title: "x".repeat(121) })).error).not.toBeNull();
     expect((await song({ artist: "x".repeat(121) })).error).not.toBeNull();
-    expect((await song({ link: "http://example.com" })).error).not.toBeNull();
-    expect((await song({ link: "https://example.com/" + "x".repeat(500) })).error).not.toBeNull();
-    expect((await song({ link: "https://example.com/ok" })).error).toBeNull();
+    expect((await song({ artist: null })).error).toBeNull();
+    expect((await song({ link: "https://example.com/ok" })).error).not.toBeNull();
 
     expect((await admin.from("profiles").update({ display_name: "   " }).eq("id", a.id)).error).not.toBeNull();
     expect(

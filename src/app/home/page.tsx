@@ -49,7 +49,7 @@ async function HomeContent() {
       .order("position"),
     supabase
       .from("song_requests")
-      .select("id, title, artist, link")
+      .select("id, title, artist")
       .order("created_at"),
     supabase.from("passkeys").select("id", { count: "exact", head: true }),
     supabase

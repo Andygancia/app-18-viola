@@ -11,7 +11,7 @@ async function SongsContent({ searchParams }: { searchParams: Promise<{ [k: stri
 
   let query = supabase
     .from("song_requests")
-    .select("id, title, artist, link, played, created_at, profiles(display_name)")
+    .select("id, title, artist, played, created_at, profiles(display_name)")
     .order("created_at");
   if (onlyUnplayed) query = query.eq("played", false);
   const { data } = await query;
@@ -45,19 +45,10 @@ async function SongsContent({ searchParams }: { searchParams: Promise<{ [k: stri
             >
               <div className="min-w-0">
                 <p className="font-medium">
-                  {s.title} <span className="font-normal text-zinc-600">- {s.artist}</span>
+                  {s.title}
+                  {s.artist && <span className="font-normal text-zinc-600"> - {s.artist}</span>}
                 </p>
-                <p className="text-sm text-zinc-600">
-                  Proposta da {who ?? "?"}
-                  {s.link && (
-                    <>
-                      {" "}
-                      <a href={s.link} target="_blank" rel="noopener noreferrer" className="underline">
-                        link
-                      </a>
-                    </>
-                  )}
-                </p>
+                <p className="text-sm text-zinc-600">Proposta da {who ?? "?"}</p>
               </div>
               <ToggleButton
                 on={s.played}

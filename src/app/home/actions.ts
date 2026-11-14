@@ -18,8 +18,7 @@ export async function acceptRules(): Promise<void> {
 
 export async function addSong(input: {
   title: string;
-  artist: string;
-  link?: string;
+  artist?: string;
 }): Promise<{ ok: true } | { ok: false; error: "song_limit_reached" | "invalid" }> {
   const song = validateSong(input);
   if (!song) return { ok: false, error: "invalid" };

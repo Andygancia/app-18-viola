@@ -7,7 +7,7 @@ import { NETWORK_ERROR } from "@/lib/client/safe-action";
 
 const MESSAGES = {
   song_limit_reached: "Hai raggiunto il limite di canzoni",
-  invalid: "Controlla i dati: titolo e artista sono obbligatori e il link deve iniziare con https://",
+  invalid: "Controlla i dati: il titolo è obbligatorio (massimo 120 caratteri)",
 } as const;
 
 export function SongForm({ count, max }: { count: number; max: number }) {
@@ -21,7 +21,6 @@ export function SongForm({ count, max }: { count: number; max: number }) {
     const input = {
       title: String(fd.get("title") ?? ""),
       artist: String(fd.get("artist") ?? ""),
-      link: String(fd.get("link") ?? ""),
     };
     start(async () => {
       try {
@@ -54,13 +53,7 @@ export function SongForm({ count, max }: { count: number; max: number }) {
         </span>
       </div>
       <input name="title" placeholder="Titolo" maxLength={120} required className={field} />
-      <input name="artist" placeholder="Artista" maxLength={120} required className={field} />
-      <input
-        name="link"
-        type="url"
-        placeholder="Link (facoltativo, https://...)"
-        className={field}
-      />
+      <input name="artist" placeholder="Artista (facoltativo)" maxLength={120} className={field} />
       {error && (
         <p role="alert" className="text-sm text-red-600">
           {error}
