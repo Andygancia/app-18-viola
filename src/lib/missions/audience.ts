@@ -27,23 +27,11 @@ export async function setMissionAudienceCore(
   ) {
     return { ok: false, error: "invalid" };
   }
-  const { data, error } = await supabase
-    .from("missions")
-    .update({ audience })
-    .eq("id", missionId)
-    .in("kind", ["individual", "group"])
-    .select("id");
+  const { data, error } = await supabase.rpc("set_mission_audience", {
+    p_mission_id: missionId,
+    p_audience: audience,
+    p_user_ids: userIds,
+  });
   if (error) throw new Error(error.message);
-  if (!data?.length) return { ok: false, error: "not_found" };
-
-  const { error: dErr } = await supabase.from("mission_audience").delete().eq("mission_id", missionId);
-  if (dErr) throw new Error(dErr.message);
-  const unique = audience === "all" ? [] : [...new Set(userIds)];
-  if (unique.length) {
-    const { error: iErr } = await supabase
-      .from("mission_audience")
-      .insert(unique.map((user_id) => ({ mission_id: missionId, user_id })));
-    if (iErr) throw new Error(iErr.message);
-  }
-  return { ok: true };
+  return data ? { ok: true } : { ok: false, error: "not_found" };
 }

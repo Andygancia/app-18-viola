@@ -56,11 +56,11 @@ export function AudienceCard({
         userIds: audience === "all" ? [] : [...selected],
       });
       if (!res.ok) setError("Salvataggio non riuscito: la missione non esiste più o i dati non sono validi.");
-      router.refresh();
     } catch (e) {
       unstable_rethrow(e);
       setError("Salvataggio non riuscito. Controlla la connessione e riprova.");
     } finally {
+      router.refresh();
       setBusy(false);
     }
   }
@@ -73,7 +73,8 @@ export function AudienceCard({
         {mission.wave ? ` · ${mission.wave}` : ""}
       </p>
       {label && <p className={`text-sm ${warning ? "text-red-600" : "text-zinc-700"}`}>{label}</p>}
-      <div className="flex flex-wrap gap-3 text-sm">
+      <fieldset className="flex flex-wrap gap-3 text-sm">
+        <legend className="sr-only">Chi riceve: {mission.title}</legend>
         {OPTIONS.map((o) => (
           <label key={o.value} className="flex min-h-11 items-center gap-2">
             <input
@@ -85,9 +86,10 @@ export function AudienceCard({
             {o.label}
           </label>
         ))}
-      </div>
+      </fieldset>
       {audience !== "all" && (
-        <div className="grid gap-1 sm:grid-cols-2">
+        <div role="group" aria-label="Ospiti" className="grid gap-1 sm:grid-cols-2">
+          {guests.length === 0 && <p className="text-sm text-zinc-600">Nessun invitato ancora.</p>}
           {guests.map((g) => (
             <label key={g.id} className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={selected.has(g.id)} onChange={() => toggle(g.id)} />

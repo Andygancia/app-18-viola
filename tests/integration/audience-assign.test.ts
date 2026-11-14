@@ -210,4 +210,35 @@ describe("setMissionAudienceCore", () => {
     expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "only", userIds: ["nope"] })).toEqual({ ok: false, error: "invalid" });
     expect(await setMissionAudienceCore(host.client, { missionId: 1.5, audience: "all", userIds: [] })).toEqual({ ok: false, error: "invalid" });
   });
+
+  it("non-host cannot change audience", async () => {
+    const guest = await createGuest("guestA");
+    const m = await mission({ audience: "only" });
+    await audience(m, [guest.id]);
+    await expect(
+      setMissionAudienceCore(guest.client, { missionId: m, audience: "all", userIds: [] }),
+    ).rejects.toThrow();
+    expect(await rows(m)).toEqual([guest.id]);
+    const { data } = await admin.from("missions").select("audience").eq("id", m).single();
+    expect(data?.audience).toBe("only");
+  });
+
+  it("invalid call leaves audience unchanged", async () => {
+    const host = await createGuest("hostH", { host: true });
+    const a = await createGuest("guestA");
+    const m = await mission({ audience: "only" });
+    await audience(m, [a.id]);
+    expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "x" as never, userIds: [] })).toEqual({ ok: false, error: "invalid" });
+    expect(await rows(m)).toEqual([a.id]);
+    const { data } = await admin.from("missions").select("audience").eq("id", m).single();
+    expect(data?.audience).toBe("only");
+  });
+
+  it("de-duplicates user ids", async () => {
+    const host = await createGuest("hostH", { host: true });
+    const a = await createGuest("guestA");
+    const m = await mission();
+    expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "except", userIds: [a.id, a.id] })).toEqual({ ok: true });
+    expect(await rows(m)).toEqual([a.id]);
+  });
 });
