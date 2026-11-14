@@ -2,14 +2,25 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { nextLiveSettings, type LiveSettings } from "@/lib/live-settings";
 import { createClient } from "@/lib/supabase/browser";
 import type { Phase } from "@/lib/types";
 
-export function PhaseListener({ initialPhase }: { initialPhase: Phase }) {
+/**
+ * Refreshes the guest pages (layout included: header points, Classifica tab icon) when the host
+ * changes the phase or reveals/hides the leaderboard, and when a new mission is released.
+ */
+export function PhaseListener({
+  initialPhase,
+  initialLeaderboardVisible,
+}: {
+  initialPhase: Phase;
+  initialLeaderboardVisible: boolean;
+}) {
   const router = useRouter();
 
   useEffect(() => {
-    let current: Phase = initialPhase;
+    let current: LiveSettings = { phase: initialPhase, leaderboardVisible: initialLeaderboardVisible };
     const supabase = createClient();
     const channel = supabase
       .channel("event-phase")
@@ -17,8 +28,11 @@ export function PhaseListener({ initialPhase }: { initialPhase: Phase }) {
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "event_settings" },
         (payload) => {
-          const next = (payload.new as { phase?: Phase }).phase;
-          if (next && next !== current) {
+          const next = nextLiveSettings(
+            current,
+            payload.new as { phase?: Phase; leaderboard_visible?: boolean },
+          );
+          if (next) {
             current = next;
             router.refresh();
           }
@@ -36,7 +50,7 @@ export function PhaseListener({ initialPhase }: { initialPhase: Phase }) {
       document.removeEventListener("visibilitychange", onVisible);
       supabase.removeChannel(channel);
     };
-  }, [initialPhase, router]);
+  }, [initialPhase, initialLeaderboardVisible, router]);
 
   return null;
 }

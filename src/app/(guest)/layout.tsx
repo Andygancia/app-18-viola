@@ -7,6 +7,7 @@ import { GuestHeader } from "@/components/vv/GuestHeader";
 import { TabBar } from "@/components/vv/TabBar";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { isPasskeyConfigured } from "@/lib/auth/passkey";
+import { isLeaderboardLocked } from "@/lib/live-settings";
 import { createClient } from "@/lib/supabase/server";
 import type { Phase } from "@/lib/types";
 
@@ -45,6 +46,7 @@ async function Shell({ children }: { children: ReactNode }) {
   if (!isHost && !profile.nickname) return children;
 
   const phase = settings.phase as Phase;
+  const leaderboardLocked = isLeaderboardLocked(settings);
   const [avatarUrl, points] = await Promise.all([
     profile.avatar_path
       ? supabase.storage
@@ -60,7 +62,7 @@ async function Shell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <PhaseListener initialPhase={phase} />
+      <PhaseListener initialPhase={phase} initialLeaderboardVisible={!leaderboardLocked} />
       <NotificationListener />
       <GuestHeader
         nickname={profile.nickname}
@@ -74,7 +76,7 @@ async function Shell({ children }: { children: ReactNode }) {
       />
       {/* Clears the fixed tab bar (64 px) plus the phone's home-indicator area. */}
       <div className="flex flex-1 flex-col pb-[calc(80px+env(safe-area-inset-bottom))]">{children}</div>
-      <TabBar leaderboardLocked={!settings.leaderboard_visible} />
+      <TabBar leaderboardLocked={leaderboardLocked} />
     </>
   );
 }

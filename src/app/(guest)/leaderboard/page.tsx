@@ -17,10 +17,12 @@ async function LeaderboardContent() {
   if (auth.user) {
     const { data: me } = await supabase
       .from("profiles")
-      .select("role, is_host")
+      .select("role, is_host, nickname")
       .eq("id", auth.user.id)
       .maybeSingle();
     if (me && !me.is_host && me.role === "access") redirect("/accesso");
+    // First access: the nickname setup lives on Home (the layout shows no shell yet).
+    if (me && !me.is_host && !me.nickname) redirect("/home");
   }
   const { data, error } = await supabase.rpc("leaderboard");
   const rows = (data ?? []) as LeaderboardRow[];

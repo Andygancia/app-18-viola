@@ -1,8 +1,12 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 
 /**
  * Collapsible VV18 card: a one-line row (icon, title, short meta) that opens in place.
- * Native <details>, so it works without JavaScript and in server components.
+ * Native <details>, so it still opens and closes before hydration.
+ * `defaultOpen` applies on mount only: later changes (e.g. a revalidation after accepting
+ * the rules) never force the card open or shut over what the user sees.
  */
 export function ExpandCard({
   icon,
@@ -18,8 +22,10 @@ export function ExpandCard({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  // Frozen at mount, so React never rewrites the native open state afterwards.
+  const [initialOpen] = useState(defaultOpen);
   return (
-    <details open={defaultOpen} className="vv-card group p-0">
+    <details open={initialOpen} className="vv-card group p-0">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vv-lilac [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-2.5 text-[15px] font-medium">
           <span className="flex text-vv-lilac">{icon}</span>
