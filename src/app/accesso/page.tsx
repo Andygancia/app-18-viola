@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { WakeLock } from "@/components/access/WakeLock";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { postLoginPath } from "@/lib/auth/destination";
 import { loginQrDataUrl, requestOrigin } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
@@ -26,6 +27,8 @@ async function AccessContent() {
   return (
     <>
       <WakeLock />
+      {/* The screen stays on, so refresh through the proxy: a disabled account is signed out. */}
+      <AutoRefresh seconds={30} />
       <h1 className="text-5xl font-black tracking-tight text-[#A855F7]">VV18</h1>
       <div className="w-full max-w-xs rounded-3xl bg-white p-5 shadow-[0_0_60px_rgba(168,85,247,0.25)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}

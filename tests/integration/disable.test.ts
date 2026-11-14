@@ -183,6 +183,33 @@ describe("disable / re-enable accounts", () => {
       expect(cleared.every((c) => c.value === "")).toBe(true);
     });
 
+    it("disabled_at alone (no ban) is enough to redirect", async () => {
+      const g = await createGuest("Marco", { pin: "1234" });
+      const cookies = await openSession("1234", g.id);
+      await admin.from("profiles").update({ disabled_at: new Date().toISOString() }).eq("id", g.id);
+      const res = await proxy(requestWith("/home", cookies));
+      expect(res.status).toBe(307);
+      const location = new URL(res.headers.get("location")!);
+      expect(`${location.pathname}${location.search}`).toBe("/login?disabled=1");
+      const cleared = res.cookies.getAll().filter((c) => c.name.startsWith("sb-"));
+      expect(cleared.length).toBeGreaterThan(0);
+      expect(cleared.every((c) => c.value === "")).toBe(true);
+    });
+
+    it("a router.refresh() RSC request from /accesso is redirected to /login?disabled=1", async () => {
+      const a = await createGuest("Autista", { pin: "1234", role: "access" });
+      const cookies = await openSession("1234", a.id);
+      await setUserDisabledCore(admin, a.id, true);
+      const base = requestWith("/accesso?_rsc=abc12", cookies);
+      const rscReq = new NextRequest(base.url, {
+        headers: { cookie: base.headers.get("cookie")!, rsc: "1", "next-router-state-tree": "%5B%5D" },
+      });
+      const res = await proxy(rscReq);
+      expect(res.status).toBe(307);
+      const location = new URL(res.headers.get("location")!);
+      expect(`${location.pathname}${location.search}`).toBe("/login?disabled=1");
+    });
+
     it("does not redirect on /login itself", async () => {
       const g = await createGuest("Marco", { pin: "1234" });
       const cookies = await openSession("1234", g.id);

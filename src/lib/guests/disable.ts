@@ -24,15 +24,24 @@ export async function setUserDisabledCore(
   if (!profile) return { ok: false, error: "not_found" };
   if (profile.is_host) return { ok: false, error: "cannot_disable_host" };
 
-  const { error: banErr } = await admin.auth.admin.updateUserById(id, {
-    ban_duration: disabled ? BAN_FOREVER : "none",
-  });
-  if (banErr) throw new Error(banErr.message);
-
-  const { error: upErr } = await admin
-    .from("profiles")
-    .update({ disabled_at: disabled ? new Date().toISOString() : null })
-    .eq("id", id);
-  if (upErr) throw new Error(upErr.message);
+  // Disable: flag first, so a failed ban still shows as disabled and the proxy blocks it.
+  // Enable: unban first, so a failed unban leaves the account visibly disabled.
+  if (disabled) {
+    await setDisabledAt(admin, id, new Date().toISOString());
+    await setBan(admin, id, BAN_FOREVER);
+  } else {
+    await setBan(admin, id, "none");
+    await setDisabledAt(admin, id, null);
+  }
   return { ok: true };
+}
+
+async function setBan(admin: SupabaseClient, id: string, duration: string): Promise<void> {
+  const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: duration });
+  if (error) throw new Error(error.message);
+}
+
+async function setDisabledAt(admin: SupabaseClient, id: string, value: string | null): Promise<void> {
+  const { error } = await admin.from("profiles").update({ disabled_at: value }).eq("id", id);
+  if (error) throw new Error(error.message);
 }

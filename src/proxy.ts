@@ -76,6 +76,9 @@ export async function proxy(request: NextRequest) {
  * A server action fetch would follow a 307 and re-POST the action to the target page,
  * so for those it answers with Next's action redirect header instead, which makes the
  * client do a full navigation to `url`.
+ * The `x-action-redirect` handling was verified against Next 16.4.6 (server-action-reducer:
+ * a redirect without Flight data takes the completeHardNavigation branch). Re-check it on
+ * any Next upgrade.
  */
 function redirectTo(request: NextRequest, url: URL, response: NextResponse): NextResponse {
   const redirect = request.headers.has("next-action")
