@@ -34,9 +34,15 @@
   --color-vv-warn: var(--vv-warn);
   --color-vv-ko: var(--vv-ko);
 
+  /* Guest side: font-display, font-vv-sans, font-vv-mono. */
   --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-vv-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-vv-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  /* Generic utilities. font-sans is Inter, but host text never reaches it: the body
+     rule below pins Arial. font-mono keeps the previous Geist Mono, used by host pages
+     (PIN columns); guest code uses font-vv-mono. */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 /* Host pages and error screens keep the plain light look. */
@@ -56,7 +62,7 @@ body.vv-body {
   .vv-theme {
     background: var(--vv-bg);
     color: var(--vv-text);
-    font-family: var(--font-sans);
+    font-family: var(--font-vv-sans);
     font-size: 15px;
     color-scheme: dark;
   }
@@ -86,7 +92,7 @@ body.vv-body {
     border-radius: 12px;
     background: var(--vv-violet);
     color: #fff;
-    font-family: var(--font-sans);
+    font-family: var(--font-vv-sans);
     font-size: 15px;
     font-weight: 600;
     letter-spacing: 0.5px;
@@ -113,7 +119,7 @@ body.vv-body {
   }
 
   .vv-label {
-    font-family: var(--font-mono);
+    font-family: var(--font-vv-mono);
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 1.5px;

@@ -47,7 +47,7 @@ export function LoginForm() {
             maxLength={4}
             required
             autoComplete="current-password"
-            className="vv-input font-mono tracking-[0.4em]"
+            className="vv-input font-vv-mono tracking-[0.4em]"
           />
         </label>
         <p className="text-sm text-vv-text2">Nome e PIN te li dà l&apos;organizzatore</p>
