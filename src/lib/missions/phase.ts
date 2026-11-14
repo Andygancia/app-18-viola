@@ -168,6 +168,7 @@ async function ensureOnlyAssignments(admin: SupabaseClient, onlyUserId?: string)
       missions.map((m) => m.id),
     )
     .eq("profiles.is_host", false)
+    .eq("profiles.role", "guest")
     .not("profiles.checked_in_at", "is", null);
   if (onlyUserId) q = q.eq("user_id", onlyUserId);
   const rows = check<{ mission_id: number; user_id: string }[]>(await q);
@@ -254,6 +255,7 @@ export async function startMissionsPhase(
       .from("profiles")
       .select("id")
       .eq("is_host", false)
+      .eq("role", "guest")
       .not("checked_in_at", "is", null),
   ).map((p) => p.id);
 
@@ -322,6 +324,11 @@ export async function assignLateJoiner(
   userId: string,
   rng: Rng = Math.random,
 ): Promise<void> {
+  // Access users never get missions or a team (release_wave's group path relies on this).
+  const who = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (who.error) throw new Error(who.error.message);
+  if (!who.data || who.data.role !== "guest") return;
+
   const existing = await admin
     .from("assignments")
     .select("id", { count: "exact", head: true })

@@ -18,12 +18,15 @@ async function GuestsPageContent() {
   const [{ data }, { data: pinRows }, { data: board }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, display_name, nickname, avatar_path, login_name, checked_in_at, rules_accepted_at, is_host")
+      .select("id, display_name, nickname, avatar_path, login_name, checked_in_at, rules_accepted_at, is_host, role")
       .order("login_name"),
     supabase.from("guest_pins").select("user_id, pin"),
     supabase.rpc("leaderboard"),
   ]);
-  const guests = data ?? [];
+  const all = data ?? [];
+  // Access users only show the entry QR: no check-in, points or moderation.
+  const guests = all.filter((g) => g.is_host || g.role !== "access");
+  const accessUsers = all.filter((g) => !g.is_host && g.role === "access");
   const pins = new Map<string, string>((pinRows ?? []).map((r) => [r.user_id, r.pin]));
   const points = new Map<string, number>(
     ((board ?? []) as { user_id: string; points: number }[]).map((r) => [r.user_id, r.points]),
@@ -92,6 +95,42 @@ async function GuestsPageContent() {
           </tbody>
         </table>
       </div>
+      {accessUsers.length > 0 && (
+        <>
+          <h2 className="text-xl font-bold">Accessi ({accessUsers.length})</h2>
+          <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+            <table className="w-full text-left text-sm text-zinc-900">
+              <thead className="bg-zinc-100 text-zinc-700">
+                <tr>
+                  <th className="p-2">Nome</th>
+                  <th className="p-2">PIN</th>
+                  <th className="p-2">Azioni</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accessUsers.map((g) => (
+                  <tr key={g.id} className="border-t border-zinc-200 align-top">
+                    <td className="p-2">{g.display_name}</td>
+                    <td className="p-2 font-mono">{pins.get(g.id) ?? "—"}</td>
+                    <td className="p-2">
+                      <GuestActions
+                        guest={{
+                          id: g.id,
+                          displayName: g.display_name,
+                          hasNickname: false,
+                          hasAvatar: false,
+                          pin: pins.get(g.id) ?? "",
+                          isHost: false,
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </>
   );
 }

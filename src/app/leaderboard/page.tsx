@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -11,6 +12,14 @@ async function LeaderboardContent() {
   await connection();
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
+  if (auth.user) {
+    const { data: me } = await supabase
+      .from("profiles")
+      .select("role, is_host")
+      .eq("id", auth.user.id)
+      .maybeSingle();
+    if (me && !me.is_host && me.role === "access") redirect("/accesso");
+  }
   const { data, error } = await supabase.rpc("leaderboard");
   const rows = (data ?? []) as LeaderboardRow[];
   const urls = await signAvatarUrls(supabase, rows.map((r) => r.avatar_path));

@@ -1,0 +1,52 @@
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { WakeLock } from "@/components/access/WakeLock";
+import { postLoginPath } from "@/lib/auth/destination";
+import { loginQrDataUrl, requestOrigin } from "@/lib/qr";
+import { createClient } from "@/lib/supabase/server";
+import { logoutAction } from "../login/actions";
+
+async function AccessContent() {
+  await connection();
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) redirect("/login");
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role, is_host")
+    .eq("id", auth.user.id)
+    .maybeSingle();
+  if (!profile || profile.is_host || profile.role !== "access") {
+    redirect(await postLoginPath(supabase));
+  }
+
+  const dataUrl = await loginQrDataUrl(await requestOrigin());
+
+  return (
+    <>
+      <WakeLock />
+      <h1 className="text-5xl font-black tracking-tight text-[#A855F7]">VV18</h1>
+      <div className="w-full max-w-xs rounded-3xl bg-white p-5 shadow-[0_0_60px_rgba(168,85,247,0.25)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={dataUrl} alt="QR code per entrare" width={512} height={512} className="h-auto w-full" />
+      </div>
+      <p className="text-xl font-semibold text-white">Scansiona per entrare</p>
+      <form action={logoutAction}>
+        <button type="submit" className="text-sm text-zinc-500 underline underline-offset-4">
+          Esci
+        </button>
+      </form>
+    </>
+  );
+}
+
+export default function AccessPage() {
+  return (
+    <main className="flex min-h-dvh flex-1 flex-col items-center justify-center gap-8 bg-[#0B0711] px-4 py-10 text-center">
+      <Suspense fallback={<p className="text-zinc-500">Caricamento...</p>}>
+        <AccessContent />
+      </Suspense>
+    </main>
+  );
+}

@@ -1,17 +1,14 @@
 import { Suspense } from "react";
-import { headers } from "next/headers";
-import QRCode from "qrcode";
 import { requireHost } from "@/lib/auth/require-host";
+import { loginQrDataUrl, requestOrigin } from "@/lib/qr";
 import { PrintButton } from "@/components/host/PrintButton";
 
 async function QrPageContent() {
   await requireHost();
 
-  const h = await headers();
-  const proto = h.get("x-forwarded-proto")?.split(",")[0].trim() || "http";
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const url = `${proto}://${host}/login`;
-  const dataUrl = await QRCode.toDataURL(url, { width: 512 });
+  const origin = await requestOrigin();
+  const url = `${origin}/login`;
+  const dataUrl = await loginQrDataUrl(origin);
 
   return (
     <div className="flex flex-col items-center gap-4">

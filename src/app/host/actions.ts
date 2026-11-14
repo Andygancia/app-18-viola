@@ -11,6 +11,7 @@ import {
   clearGuestAvatarCore,
   clearGuestNicknameCore,
   type GuestError,
+  type GuestRole,
 } from "@/lib/guests/manage";
 import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
 import { deleteProofCore } from "@/lib/missions/delete-proof";
@@ -271,9 +272,14 @@ type GuestResult = { ok: true } | { ok: false; error: GuestError };
 export async function createGuest(input: {
   name: string;
   pin?: string;
+  role?: GuestRole;
 }): Promise<{ ok: true; id: string; pin: string } | { ok: false; error: GuestError }> {
   await requireHostForAction();
-  const res = await createGuestCore(createAdminClient(), input);
+  const res = await createGuestCore(createAdminClient(), {
+    name: input.name,
+    pin: input.pin,
+    role: input.role === "access" ? "access" : "guest",
+  });
   if (res.ok) revalidatePath("/host", "layout");
   return res;
 }

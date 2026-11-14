@@ -11,15 +11,16 @@ async function HostSummaryPageContent() {
   const { supabase } = await requireHost();
   const head = { count: "exact", head: true } as const;
   const [registered, present, rules, songs, played, settings] = await Promise.all([
-    count(supabase.from("profiles").select("id", head).eq("is_host", false)),
+    count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest")),
     count(
       supabase
         .from("profiles")
         .select("id", head)
         .eq("is_host", false)
+        .eq("role", "guest")
         .not("checked_in_at", "is", null),
     ),
-    count(supabase.from("profiles").select("id", head).not("rules_accepted_at", "is", null)),
+    count(supabase.from("profiles").select("id", head).eq("role", "guest").not("rules_accepted_at", "is", null)),
     count(supabase.from("song_requests").select("id", head)),
     count(supabase.from("song_requests").select("id", head).eq("played", true)),
     supabase.from("event_settings").select("phase").eq("id", 1).maybeSingle(),

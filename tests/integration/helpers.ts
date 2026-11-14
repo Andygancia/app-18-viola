@@ -19,18 +19,22 @@ export const admin: SupabaseClient = createClient(url, serviceKey, noSession);
 /**
  * Creates a guest through createGuestCore and signs a client in as them.
  * Tests assume present guests, so they are checked in unless `checkedIn: false`.
+ * Access users (`role: "access"`) are never checked in unless `checkedIn: true`
+ * (set directly via admin, bypassing setCheckedInCore).
  */
 export async function createGuest(
   name: string,
-  opts: { host?: boolean; pin?: string; checkedIn?: boolean } = {},
+  opts: { host?: boolean; pin?: string; checkedIn?: boolean; role?: "guest" | "access" } = {},
 ): Promise<{ id: string; client: SupabaseClient; pin: string }> {
   const res = await createGuestCore(admin, {
     name,
     pin: opts.pin,
     isHost: opts.host ?? false,
+    role: opts.role,
   });
   if (!res.ok) throw new Error(`createGuest failed: ${res.error}`);
-  if (opts.checkedIn !== false && !opts.host) {
+  const checkIn = opts.role === "access" ? opts.checkedIn === true : opts.checkedIn !== false;
+  if (checkIn && !opts.host) {
     const { error } = await admin
       .from("profiles")
       .update({ checked_in_at: new Date().toISOString() })

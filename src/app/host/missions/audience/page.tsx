@@ -16,7 +16,7 @@ async function AudienceContent() {
       .order("kind")
       .order("id"),
     supabase.from("mission_audience").select("mission_id, user_id"),
-    supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).order("display_name"),
+    supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).eq("role", "guest").order("display_name"),
     supabase.from("waves").select("id, name"),
   ]);
   const waveName = new Map((waves ?? []).map((w) => [w.id as number, w.name as string]));

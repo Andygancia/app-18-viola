@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
@@ -36,7 +37,7 @@ async function HomeContent() {
   const [profileRes, settingsRes, sectionsRes, songsRes, passkeysRes, notifRes] = await Promise.all([
     supabase
       .from("profiles")
-      .select("display_name, rules_accepted_at, is_host, nickname, avatar_path")
+      .select("display_name, rules_accepted_at, is_host, nickname, avatar_path, role")
       .eq("id", auth.user.id)
       .maybeSingle(),
     supabase
@@ -64,6 +65,8 @@ async function HomeContent() {
   const isHost = !!(profile as { is_host?: boolean } | null)?.is_host;
   const settings = settingsRes.data;
   if (!profile || !settings) return <ProfileError />;
+  // Access users only ever see the entry QR.
+  if (!isHost && profile.role === "access") redirect("/accesso");
 
   const avatarUrl = profile.avatar_path
     ? ((await supabase.storage.from("avatars").createSignedUrl(profile.avatar_path, 3600)).data?.signedUrl ?? null)

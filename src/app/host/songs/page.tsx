@@ -18,7 +18,7 @@ async function SongsContent({ searchParams }: { searchParams: Promise<{ [k: stri
   if (onlyUnplayed) query = query.eq("played", false);
   const [{ data: songData }, { data: guestData }] = await Promise.all([
     query,
-    supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false),
+    supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).eq("role", "guest"),
   ]);
   const songs = songData ?? [];
   // "Tutte" lists every guest (also who proposed nothing); "Non suonate" only guests with songs left.

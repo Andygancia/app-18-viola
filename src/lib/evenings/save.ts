@@ -31,7 +31,7 @@ export async function saveEveningCore(
 
   const [board, profiles] = await Promise.all([
     client.rpc("leaderboard"),
-    client.from("profiles").select("id, checked_in_at").eq("is_host", false),
+    client.from("profiles").select("id, checked_in_at").eq("is_host", false).eq("role", "guest"),
   ]);
   if (board.error) throw new Error(board.error.message);
   if (profiles.error) throw new Error(profiles.error.message);

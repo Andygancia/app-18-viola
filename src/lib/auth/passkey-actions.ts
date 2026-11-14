@@ -22,7 +22,7 @@ import {
   purgeExpiredChallenges,
   type PasskeyError,
 } from "./passkey";
-import { postLoginPath } from "./destination";
+import { postLoginPath, type PostLoginPath } from "./destination";
 import { SessionError } from "./rate-limit";
 import { createSessionForUser } from "./session";
 
@@ -137,7 +137,7 @@ export async function finishPasskeyLogin(
 ): Promise<{ ok: true } | { ok: false; error: PasskeyError }> {
   const challengeId = await takeChallengeId();
   if (!challengeId) return { ok: false, error: "expired" };
-  let destination: "/host" | "/home" = "/home";
+  let destination: PostLoginPath = "/home";
   try {
     const admin = createAdminClient();
     const res = await finishPasskeyLoginCore(admin, challengeId, response, verifyAuthenticationResponse);

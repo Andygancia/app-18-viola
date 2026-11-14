@@ -27,7 +27,7 @@ async function MissionsContent({
       )
       .eq("kind", kind)
       .order("id"),
-    supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).order("display_name"),
+    supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).eq("role", "guest").order("display_name"),
     supabase.from("missions").select("target_user_id").eq("kind", "specific"),
     supabase.from("waves").select("id, name, status").order("id"),
   ]);

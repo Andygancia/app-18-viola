@@ -4,7 +4,7 @@ import { useState } from "react";
 import { clearGuestAvatar, clearGuestNickname, createGuest, deleteGuest, suggestPin, updateGuest } from "@/app/host/actions";
 import { GUEST_MESSAGES } from "@/lib/auth/messages";
 import { useSafeTransition } from "@/lib/client/safe-action";
-import type { GuestError } from "@/lib/guests/manage";
+import type { GuestError, GuestRole } from "@/lib/guests/manage";
 
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
 const btn = "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 disabled:opacity-50";
@@ -20,6 +20,7 @@ function ErrorLine({ error }: { error: string | null }) {
 export function AddGuestForm({ initialPin }: { initialPin: string }) {
   const [name, setName] = useState("");
   const [pin, setPin] = useState(initialPin);
+  const [role, setRole] = useState<GuestRole>("guest");
   const [message, setMessage] = useState<string | null>(null);
   const { pending, error, run } = useSafeTransition();
 
@@ -27,9 +28,10 @@ export function AddGuestForm({ initialPin }: { initialPin: string }) {
     e.preventDefault();
     setMessage(null);
     run(async () => {
-      const res = await createGuest({ name, pin });
+      const res = await createGuest({ name, pin, role });
       if (res.ok) {
         setName("");
+        setRole("guest");
         setPin(await suggestPin());
       } else {
         setMessage(GUEST_MESSAGES[res.error]);
@@ -43,6 +45,13 @@ export function AddGuestForm({ initialPin }: { initialPin: string }) {
       <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
         Nome
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} className={field} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+        Tipo
+        <select value={role} onChange={(e) => setRole(e.target.value as GuestRole)} className={field}>
+          <option value="guest">Invitato</option>
+          <option value="access">Accesso</option>
+        </select>
       </label>
       <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
         PIN

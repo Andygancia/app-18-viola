@@ -35,6 +35,7 @@ export async function proxy(request: NextRequest) {
     pathname === "/home" ||
     pathname.startsWith("/home/") ||
     pathname === "/leaderboard" ||
+    pathname === "/accesso" ||
     pathname === "/host" ||
     pathname.startsWith("/host/");
 

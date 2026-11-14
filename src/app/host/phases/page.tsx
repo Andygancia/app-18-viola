@@ -70,9 +70,9 @@ async function PhasesContent() {
   const [settings, guests, present, rules, songs, groups, assignments, pending, wavesReleased, wavesTotal] =
     await Promise.all([
       supabase.from("event_settings").select("phase, leaderboard_visible").eq("id", 1).maybeSingle(),
-      count(supabase.from("profiles").select("id", head).eq("is_host", false)),
-      count(supabase.from("profiles").select("id", head).eq("is_host", false).not("checked_in_at", "is", null)),
-      count(supabase.from("profiles").select("id", head).eq("is_host", false).not("rules_accepted_at", "is", null)),
+      count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest")),
+      count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest").not("checked_in_at", "is", null)),
+      count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest").not("rules_accepted_at", "is", null)),
       count(supabase.from("song_requests").select("id", head)),
       count(supabase.from("groups").select("id", head)),
       count(supabase.from("assignments").select("id", head)),

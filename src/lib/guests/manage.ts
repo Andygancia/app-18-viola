@@ -6,6 +6,9 @@ import { generatePin, normalizeName } from "../auth/name";
 
 export type GuestError = "invalid_name" | "invalid_pin" | "name_taken" | "pin_taken";
 
+/** "access" users only show the entry QR: no missions, groups, check-in or leaderboard. */
+export type GuestRole = "guest" | "access";
+
 /** Crypto-backed rng in [0, 1) for PIN generation. */
 export function secureRng(): number {
   return randomInt(0, 1_000_000) / 1_000_000;
@@ -40,7 +43,7 @@ async function cleanupUser(admin: SupabaseClient, id: string): Promise<void> {
 
 export async function createGuestCore(
   admin: SupabaseClient,
-  input: { name: string; pin?: string; isHost?: boolean },
+  input: { name: string; pin?: string; isHost?: boolean; role?: GuestRole },
 ): Promise<{ ok: true; id: string; pin: string } | { ok: false; error: GuestError }> {
   const loginName = normalizeName(input.name);
   const displayName = cleanDisplayName(input.name);
@@ -48,6 +51,8 @@ export async function createGuestCore(
   if (input.pin !== undefined && !validatePin(input.pin)) {
     return { ok: false, error: "invalid_pin" };
   }
+  // Hosts are always "guest" role; anything but "access" falls back to "guest".
+  const role: GuestRole = input.role === "access" && !input.isHost ? "access" : "guest";
 
   const taken = await takenPins(admin);
   const pin = input.pin ?? generatePin(taken, secureRng);
@@ -74,6 +79,7 @@ export async function createGuestCore(
     login_name: loginName,
     display_name: displayName,
     is_host: input.isHost ?? false,
+    role,
     checked_in_at: input.isHost ? new Date().toISOString() : null,
   });
   if (profileErr) {
@@ -196,12 +202,22 @@ export async function updateGuestCore(
   return { ok: true };
 }
 
-/** Host marks a guest present/absent; during the missions phase a present guest gets missions now. */
+/**
+ * Host marks a guest present/absent; during the missions phase a present guest gets missions now.
+ * Access users are never checked in: throws Error("access_user").
+ */
 export async function setCheckedInCore(
   admin: SupabaseClient,
   userId: string,
   checkedIn: boolean,
 ): Promise<void> {
+  const { data: current, error: roleErr } = await admin
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .maybeSingle();
+  if (roleErr) throw new Error(roleErr.message);
+  if (current?.role === "access") throw new Error("access_user");
   const { data: profile, error } = await admin
     .from("profiles")
     .update({ checked_in_at: checkedIn ? new Date().toISOString() : null })
