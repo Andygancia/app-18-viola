@@ -1,4 +1,5 @@
-import type { LeaderboardRow } from "@/lib/leaderboard";
+import { Avatar } from "@/components/Avatar";
+import { publicName, type LeaderboardRow } from "@/lib/leaderboard";
 
 const MEDALS = ["1°", "2°", "3°"];
 
@@ -29,7 +30,10 @@ export function LeaderboardView({
             }`}
           >
             <div className={large ? "text-5xl font-bold" : "text-2xl font-bold"}>{MEDALS[i]}</div>
-            <div className={large ? "text-4xl" : "text-lg"}>{r.display_name}</div>
+            <div className="mt-1 flex items-center justify-center gap-2">
+              <Avatar url={r.avatar_url ?? null} name={publicName(r)} size={large ? "lg" : "sm"} />
+              <span className={large ? "text-4xl" : "text-lg"}>{publicName(r)}</span>
+            </div>
             <div className={large ? "text-6xl font-bold" : "text-xl font-semibold"}>
               {r.points} pt
             </div>
@@ -47,9 +51,13 @@ export function LeaderboardView({
                 mine(r) ? "border-amber-500 bg-amber-100 text-zinc-900" : dark ? "border-zinc-600 bg-zinc-800 text-white" : "border-zinc-200 bg-white text-zinc-900"
               }`}
             >
-              <span>
-                {i + 4}. {r.display_name}
-                {mine(r) && " (tu)"}
+              <span className="flex items-center gap-2">
+                <span>{i + 4}.</span>
+                <Avatar url={r.avatar_url ?? null} name={publicName(r)} size={large ? "lg" : "sm"} />
+                <span>
+                  {publicName(r)}
+                  {mine(r) && " (tu)"}
+                </span>
               </span>
               <span className="font-semibold">{r.points} pt</span>
             </li>

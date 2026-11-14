@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { signAvatarUrls } from "../../src/lib/profile/avatars";
 import { saveProfileCore } from "../../src/lib/profile/save";
 import { admin, createGuest, resetDb } from "./helpers";
 
@@ -115,5 +116,28 @@ describe("saveProfileCore", () => {
     });
     expect(await profile(a.id)).toEqual({ nickname: "Anna", avatar_path: first });
     expect((await listFolder(a.id)).sort()).toEqual([first, second].sort());
+  });
+});
+
+describe("signAvatarUrls", () => {
+  beforeEach(resetDb);
+  afterEach(async () => {
+    if (uploaded.length) await admin.storage.from("avatars").remove(uploaded.splice(0));
+  });
+
+  it("returns a signed URL for each non-null path", async () => {
+    const a = await createGuest("anna");
+    const b = await createGuest("bruno");
+    const pa = await upload(a.client, a.id);
+    const pb = await upload(b.client, b.id);
+    const urls = await signAvatarUrls(b.client, [pa, null, pb, pa]);
+    expect([...urls.keys()].sort()).toEqual([pa, pb].sort());
+    for (const url of urls.values()) expect((await fetch(url)).status).toBe(200);
+  });
+
+  it("returns an empty map when there are no paths", async () => {
+    const a = await createGuest("anna");
+    expect((await signAvatarUrls(a.client, [null, null])).size).toBe(0);
+    expect((await signAvatarUrls(a.client, [])).size).toBe(0);
   });
 });

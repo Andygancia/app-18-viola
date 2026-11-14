@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicName } from "@/lib/leaderboard";
 import { deriveMissionStatus, type MissionStatus } from "./status";
 
 export type MissionCard = {
@@ -40,7 +41,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
           .select("assignment_id, status, created_at")
           .in("assignment_id", ids)
       : Promise.resolve({ data: [] as Sub[] }),
-    client.from("group_members").select("user_id, profiles(display_name)"),
+    client.from("group_members").select("user_id, profiles(display_name, nickname)"),
   ]);
   const subs = (subsRes.data ?? []) as Sub[];
 
@@ -73,9 +74,9 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
   for (const gm of membersRes.data ?? []) {
     if (gm.user_id === userId) continue;
     const p = (Array.isArray(gm.profiles) ? gm.profiles[0] : gm.profiles) as
-      | { display_name: string }
+      | { display_name: string; nickname: string | null }
       | null;
-    if (p) data.teammates.push(p.display_name);
+    if (p) data.teammates.push(publicName(p));
   }
   return data;
 }

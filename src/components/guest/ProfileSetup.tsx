@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { saveProfile } from "@/app/home/actions";
+import { Avatar } from "@/components/Avatar";
 import { NETWORK_ERROR } from "@/lib/client/safe-action";
 import { compressAvatar } from "@/lib/images/compress";
 import { normalizeNickname, validateNickname } from "@/lib/profile/nickname";
@@ -144,21 +145,7 @@ export function ProfileSetup({
       )}
 
       <div className="flex items-center gap-4">
-        {previewUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={previewUrl}
-            alt="La tua foto profilo"
-            className="h-20 w-20 shrink-0 rounded-full object-cover"
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-zinc-200 text-3xl font-semibold text-zinc-700"
-          >
-            {initial}
-          </span>
-        )}
+        <Avatar url={previewUrl} name={initial} size="lg" />
         <div className="flex flex-col gap-2">
           <input
             ref={fileRef}

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { LeaderboardView } from "@/components/LeaderboardView";
 import type { LeaderboardRow } from "@/lib/leaderboard";
+import { signAvatarUrls } from "@/lib/profile/avatars";
 import { createClient } from "@/lib/supabase/server";
 
 async function LeaderboardContent() {
@@ -11,6 +12,9 @@ async function LeaderboardContent() {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const { data, error } = await supabase.rpc("leaderboard");
+  const rows = (data ?? []) as LeaderboardRow[];
+  const urls = await signAvatarUrls(supabase, rows.map((r) => r.avatar_path));
+  const withUrls = rows.map((r) => ({ ...r, avatar_url: r.avatar_path ? (urls.get(r.avatar_path) ?? null) : null }));
 
   return (
     <>
@@ -27,7 +31,7 @@ async function LeaderboardContent() {
           </p>
         )
       ) : (
-        <LeaderboardView rows={(data ?? []) as LeaderboardRow[]} currentUserId={auth.user?.id} />
+        <LeaderboardView rows={withUrls} currentUserId={auth.user?.id} />
       )}
       <Link href="/home" className="underline">
         Torna alle missioni

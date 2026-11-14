@@ -5,6 +5,7 @@ import { LeaderboardView } from "@/components/LeaderboardView";
 import { ToggleButton } from "@/components/host/ToggleButton";
 import { requireHost } from "@/lib/auth/require-host";
 import type { LeaderboardRow } from "@/lib/leaderboard";
+import { signAvatarUrls } from "@/lib/profile/avatars";
 import { updateSettings } from "../actions";
 
 async function setVisible(next: boolean): Promise<void> {
@@ -23,7 +24,9 @@ async function HostLeaderboardContent({
     supabase.rpc("leaderboard"),
     supabase.from("event_settings").select("leaderboard_visible").eq("id", 1).maybeSingle(),
   ]);
-  const rows = (data ?? []) as LeaderboardRow[];
+  const raw = (data ?? []) as LeaderboardRow[];
+  const urls = await signAvatarUrls(supabase, raw.map((r) => r.avatar_path));
+  const rows = raw.map((r) => ({ ...r, avatar_url: r.avatar_path ? (urls.get(r.avatar_path) ?? null) : null }));
 
   if (proiettore === "1") {
     return (
