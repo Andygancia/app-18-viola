@@ -4,7 +4,7 @@ import { pinToPassword, usernameToEmail } from "./credentials";
 import { normalizeName } from "./name";
 import { isRateLimitError } from "./rate-limit";
 
-export type LoginError = "invalid_credentials" | "locked" | "rate_limited";
+export type LoginError = "invalid_credentials" | "locked" | "rate_limited" | "disabled";
 
 export type SignInFn = (
   email: string,
@@ -12,6 +12,11 @@ export type SignInFn = (
 ) => Promise<{ error: unknown | null }>;
 
 const MAX_FAILURES = 5;
+
+async function clearAttempts(admin: SupabaseClient, loginName: string): Promise<void> {
+  const { error } = await admin.from("login_attempts").delete().eq("login_name", loginName);
+  if (error) console.error("login_attempts cleanup failed", error);
+}
 
 export async function loginWithNameCore(
   admin: SupabaseClient,
@@ -39,7 +44,7 @@ export async function loginWithNameCore(
 
   const { data: profile, error: profileErr } = await admin
     .from("profiles")
-    .select("id, username, checked_in_at, is_host, role")
+    .select("id, username, checked_in_at, is_host, role, disabled_at")
     .eq("login_name", loginName)
     .maybeSingle();
   if (profileErr) {
@@ -50,6 +55,13 @@ export async function loginWithNameCore(
   // Unknown names are still counted above, but never reach Supabase.
   if (!profile) return { ok: false, error: "invalid_credentials" };
 
+  // The Auth ban makes the PIN unverifiable, so a disabled name is reported before the PIN
+  // check. Drop the attempt like a successful login does: the lockout counter stays clean.
+  if (profile.disabled_at) {
+    await clearAttempts(admin, loginName);
+    return { ok: false, error: "disabled" };
+  }
+
   const email = usernameToEmail(profile.username);
   const { error } = await signIn(email, pinToPassword(input.pin, profile.username));
   if (error) {
@@ -58,8 +70,7 @@ export async function loginWithNameCore(
     }
     return { ok: false, error: "invalid_credentials" };
   }
-  const { error: delErr } = await admin.from("login_attempts").delete().eq("login_name", loginName);
-  if (delErr) console.error("login_attempts cleanup failed", delErr);
+  await clearAttempts(admin, loginName);
 
   // Access users are never checked in and never get missions.
   const isGuestRole = profile.role === "guest";

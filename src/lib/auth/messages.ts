@@ -2,6 +2,7 @@ export const AUTH_MESSAGES = {
   invalid_credentials: "Nome o PIN errati",
   locked: "Troppi tentativi, riprova tra qualche minuto",
   rate_limited: "Troppi tentativi, riprova tra un minuto",
+  disabled: "Accesso disabilitato. Chiedi all'organizzatore.",
   network: "Connessione assente o errore, riprova",
   unknown: "Qualcosa è andato storto, riprova",
 } as const;

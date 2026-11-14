@@ -13,6 +13,7 @@ import {
   type GuestError,
   type GuestRole,
 } from "@/lib/guests/manage";
+import { setUserDisabledCore, type DisableError } from "@/lib/guests/disable";
 import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
 import { deleteProofCore } from "@/lib/missions/delete-proof";
 import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
@@ -299,6 +300,17 @@ export async function deleteGuest(id: string): Promise<void> {
   await requireHostForAction();
   await deleteGuestCore(createAdminClient(), id);
   revalidatePath("/host", "layout");
+}
+
+export async function setUserDisabled(
+  id: string,
+  disabled: boolean,
+): Promise<{ ok: true } | { ok: false; error: DisableError }> {
+  await requireHostForAction();
+  if (typeof id !== "string" || !UUID_RE.test(id)) fail("invalid");
+  const res = await setUserDisabledCore(createAdminClient(), id, disabled === true);
+  revalidatePath("/host", "layout");
+  return res;
 }
 
 export async function suggestPin(): Promise<string> {

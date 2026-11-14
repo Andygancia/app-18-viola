@@ -54,7 +54,9 @@ export function PasskeyLoginButton({ configured }: { configured: boolean }) {
               ? "Questa passkey non è più valida, entra con nome e PIN"
               : res.error === "rate_limited"
                 ? AUTH_MESSAGES.rate_limited
-                : GENERIC_ERROR,
+                : res.error === "disabled"
+                  ? AUTH_MESSAGES.disabled
+                  : GENERIC_ERROR,
           );
         }
       } catch (e) {

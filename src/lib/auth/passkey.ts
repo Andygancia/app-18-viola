@@ -9,7 +9,12 @@ import { isoBase64URL } from "@simplewebauthn/server/helpers";
 
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
-export type PasskeyError = "expired" | "unknown_passkey" | "verification_failed" | "rate_limited";
+export type PasskeyError =
+  | "expired"
+  | "unknown_passkey"
+  | "verification_failed"
+  | "rate_limited"
+  | "disabled";
 export type VerifyLogin = typeof verifyAuthenticationResponse;
 export type VerifyRegistration = typeof verifyRegistrationResponse;
 
@@ -94,6 +99,14 @@ export async function finishPasskeyLoginCore(
     return { ok: false, error: "verification_failed" };
   }
   if (!result.verified) return { ok: false, error: "verification_failed" };
+
+  const { data: owner, error: ownerErr } = await admin
+    .from("profiles")
+    .select("disabled_at")
+    .eq("id", passkey.user_id)
+    .maybeSingle();
+  if (ownerErr || !owner) return { ok: false, error: "verification_failed" };
+  if (owner.disabled_at) return { ok: false, error: "disabled" };
 
   await admin
     .from("passkeys")

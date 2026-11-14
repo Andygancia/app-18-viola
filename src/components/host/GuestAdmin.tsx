@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { clearGuestAvatar, clearGuestNickname, createGuest, deleteGuest, suggestPin, updateGuest } from "@/app/host/actions";
+import {
+  clearGuestAvatar,
+  clearGuestNickname,
+  createGuest,
+  deleteGuest,
+  setUserDisabled,
+  suggestPin,
+  updateGuest,
+} from "@/app/host/actions";
 import { GUEST_MESSAGES } from "@/lib/auth/messages";
 import { useSafeTransition } from "@/lib/client/safe-action";
 import type { GuestError, GuestRole } from "@/lib/guests/manage";
@@ -94,7 +102,13 @@ export type GuestRowData = {
   isHost: boolean;
   hasNickname: boolean;
   hasAvatar: boolean;
+  disabled: boolean;
 };
+
+/** "Disabilitato" label for disabled non-host accounts. */
+export function DisabledBadge() {
+  return <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800">Disabilitato</span>;
+}
 
 export function GuestActions({ guest }: { guest: GuestRowData }) {
   const [editing, setEditing] = useState(false);
@@ -168,6 +182,26 @@ export function GuestActions({ guest }: { guest: GuestRowData }) {
             }}
           >
             Elimina
+          </button>
+        )}
+        {!guest.isHost && (
+          <button
+            type="button"
+            className={btn}
+            disabled={pending}
+            onClick={() => {
+              const question = guest.disabled
+                ? `Riabilitare ${guest.displayName}? Potrà di nuovo entrare con lo stesso nome e PIN.`
+                : `Disabilitare ${guest.displayName}? Verrà disconnesso e non potrà più entrare finché non lo riabiliti. I suoi dati restano salvati.`;
+              if (confirm(question)) {
+                run(async () => {
+                  const res = await setUserDisabled(guest.id, !guest.disabled);
+                  if (!res.ok) throw new Error(res.error);
+                });
+              }
+            }}
+          >
+            {guest.disabled ? "Riabilita" : "Disabilita"}
           </button>
         )}
       </div>

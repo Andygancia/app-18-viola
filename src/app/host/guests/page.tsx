@@ -5,7 +5,7 @@ import { secureRng } from "@/lib/guests/manage";
 import { ToggleButton } from "@/components/host/ToggleButton";
 import { setCheckedIn } from "../actions";
 import { guestLabel } from "@/lib/profile/label";
-import { AddGuestForm, GuestActions } from "@/components/host/GuestAdmin";
+import { AddGuestForm, DisabledBadge, GuestActions } from "@/components/host/GuestAdmin";
 
 const fmt = new Intl.DateTimeFormat("it-IT", {
   dateStyle: "short",
@@ -18,7 +18,7 @@ async function GuestsPageContent() {
   const [{ data }, { data: pinRows }, { data: board }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, display_name, nickname, avatar_path, login_name, checked_in_at, rules_accepted_at, is_host, role")
+      .select("id, display_name, nickname, avatar_path, login_name, checked_in_at, rules_accepted_at, is_host, role, disabled_at")
       .order("login_name"),
     supabase.from("guest_pins").select("user_id, pin"),
     supabase.rpc("leaderboard"),
@@ -63,6 +63,7 @@ async function GuestsPageContent() {
                   {g.is_host && (
                     <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs">host</span>
                   )}
+                  {!g.is_host && g.disabled_at && <DisabledBadge />}
                 </td>
                 <td className="p-2 font-mono">{pins.get(g.id) ?? "—"}</td>
                 <td className="p-2">
@@ -87,6 +88,7 @@ async function GuestsPageContent() {
                       hasAvatar: !!g.avatar_path,
                       pin: pins.get(g.id) ?? "",
                       isHost: g.is_host,
+                      disabled: !g.is_host && !!g.disabled_at,
                     }}
                   />
                 </td>
@@ -110,7 +112,10 @@ async function GuestsPageContent() {
               <tbody>
                 {accessUsers.map((g) => (
                   <tr key={g.id} className="border-t border-zinc-200 align-top">
-                    <td className="p-2">{g.display_name}</td>
+                    <td className="p-2">
+                      {g.display_name}
+                      {g.disabled_at && <DisabledBadge />}
+                    </td>
                     <td className="p-2 font-mono">{pins.get(g.id) ?? "—"}</td>
                     <td className="p-2">
                       <GuestActions
@@ -121,6 +126,7 @@ async function GuestsPageContent() {
                           hasAvatar: false,
                           pin: pins.get(g.id) ?? "",
                           isHost: false,
+                          disabled: !!g.disabled_at,
                         }}
                       />
                     </td>

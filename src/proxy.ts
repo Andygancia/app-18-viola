@@ -28,9 +28,31 @@ export async function proxy(request: NextRequest) {
   // Refreshes the session; do not run code between client creation and getUser().
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
+
+  // Disabled accounts: the Auth ban makes getUser() fail with "user_banned"; disabled_at
+  // also covers a session whose user still resolves. Skipped on /login to avoid a loop.
+  if (pathname !== "/login") {
+    let disabled = (userError as { code?: string } | null)?.code === "user_banned";
+    if (user && !disabled) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("disabled_at")
+        .eq("id", user.id)
+        .maybeSingle();
+      disabled = !!profile?.disabled_at;
+    }
+    if (disabled) {
+      await supabase.auth.signOut();
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = "?disabled=1";
+      return redirectTo(request, url, response);
+    }
+  }
   const protectedPath =
     pathname === "/home" ||
     pathname.startsWith("/home/") ||
@@ -43,12 +65,27 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
-    const redirect = NextResponse.redirect(url);
-    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
-    return redirect;
+    return redirectTo(request, url, response);
   }
 
   return response;
+}
+
+/**
+ * Redirects, carrying over the cookies the Supabase client set on `response`.
+ * A server action fetch would follow a 307 and re-POST the action to the target page,
+ * so for those it answers with Next's action redirect header instead, which makes the
+ * client do a full navigation to `url`.
+ */
+function redirectTo(request: NextRequest, url: URL, response: NextResponse): NextResponse {
+  const redirect = request.headers.has("next-action")
+    ? new NextResponse(null, {
+        status: 200,
+        headers: { "x-action-redirect": `${url.pathname}${url.search};replace` },
+      })
+    : NextResponse.redirect(url);
+  response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+  return redirect;
 }
 
 export const config = {
