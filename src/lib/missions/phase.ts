@@ -136,10 +136,11 @@ async function ensureSpecificAssignments(
 ): Promise<number> {
   let q = admin
     .from("missions")
-    .select("id, target_user_id")
+    .select("id, target_user_id, profiles!missions_target_user_id_fkey!inner(role)")
     .eq("kind", "specific")
     .eq("active", true)
-    .not("target_user_id", "is", null);
+    .not("target_user_id", "is", null)
+    .eq("profiles.role", "guest");
   if (onlyUserId) q = q.eq("target_user_id", onlyUserId);
   const missions = check<{ id: number; target_user_id: string }[]>(await q);
   return insertUserAssignments(

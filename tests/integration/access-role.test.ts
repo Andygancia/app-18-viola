@@ -1,4 +1,6 @@
+import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
+import { loginWithNameCore } from "@/lib/auth/login";
 import { postLoginPath } from "@/lib/auth/destination";
 import { saveEveningCore } from "@/lib/evenings/save";
 import { createGuestCore, setCheckedInCore } from "@/lib/guests/manage";
@@ -72,6 +74,29 @@ describe("access user type", () => {
     await assignLateJoiner(admin, x.id);
     expect(await rowsFor("assignments", x.id)).toBe(0);
     expect(await rowsFor("group_members", x.id)).toBe(0);
+  });
+
+  it("loginWithNameCore keeps an access user unchecked", async () => {
+    await createGuest("Porta", { role: "access", pin: "0042" });
+    await createGuest("Anna", { pin: "0043", checkedIn: false });
+    const client = createClient(process.env.SUPABASE_TEST_URL!, process.env.SUPABASE_TEST_ANON_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const signIn = (email: string, password: string) => client.auth.signInWithPassword({ email, password });
+    expect((await loginWithNameCore(admin, signIn, { name: "Porta", pin: "0042" })).ok).toBe(true);
+    expect((await loginWithNameCore(admin, signIn, { name: "Anna", pin: "0043" })).ok).toBe(true);
+    const { data } = await admin.from("profiles").select("login_name, checked_in_at").order("login_name");
+    const byName = new Map((data ?? []).map((r) => [r.login_name, r.checked_in_at]));
+    expect(byName.get("porta")).toBeNull();
+    expect(byName.get("anna")).not.toBeNull();
+  });
+
+  it("startMissionsPhase gives no specific mission to an access user", async () => {
+    await createGuest("Anna");
+    const x = await createGuest("Porta", { role: "access", checkedIn: true });
+    await insertOne("missions", { kind: "specific", title: "s", points: 10, target_user_id: x.id });
+    await startMissionsPhase(admin);
+    expect(await rowsFor("assignments", x.id)).toBe(0);
   });
 
   it("postLoginPath returns /accesso for access users", async () => {

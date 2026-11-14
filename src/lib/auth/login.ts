@@ -39,7 +39,7 @@ export async function loginWithNameCore(
 
   const { data: profile, error: profileErr } = await admin
     .from("profiles")
-    .select("id, username, checked_in_at, is_host")
+    .select("id, username, checked_in_at, is_host, role")
     .eq("login_name", loginName)
     .maybeSingle();
   if (profileErr) {
@@ -61,7 +61,9 @@ export async function loginWithNameCore(
   const { error: delErr } = await admin.from("login_attempts").delete().eq("login_name", loginName);
   if (delErr) console.error("login_attempts cleanup failed", delErr);
 
-  if (!profile.checked_in_at) {
+  // Access users are never checked in and never get missions.
+  const isGuestRole = profile.role === "guest";
+  if (isGuestRole && !profile.checked_in_at) {
     const { error: ciErr } = await admin
       .from("profiles")
       .update({ checked_in_at: new Date().toISOString() })
@@ -69,7 +71,7 @@ export async function loginWithNameCore(
       .is("checked_in_at", null);
     if (ciErr) console.error("check-in failed", ciErr);
   }
-  if (!profile.is_host) {
+  if (isGuestRole && !profile.is_host) {
     // Idempotent: returns early when the guest already has assignments.
     try {
       const { data: settings } = await admin
