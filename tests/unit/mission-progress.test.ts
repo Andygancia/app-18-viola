@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import type { MissionCard, MissionData } from "@/lib/missions/load";
+import { countMissionProgress } from "@/lib/missions/progress";
+
+function card(status: MissionCard["status"], id: number, kind: MissionCard["kind"] = "individual"): MissionCard {
+  return {
+    assignmentId: id,
+    title: `m${id}`,
+    description: null,
+    points: 10,
+    requiresPhoto: false,
+    active: true,
+    kind,
+    status,
+    releasedAt: null,
+    expiresAt: null,
+  };
+}
+
+describe("countMissionProgress", () => {
+  it("is zero with no missions", () => {
+    const data: MissionData = { individual: [], specific: [], group: [], teammates: [] };
+    expect(countMissionProgress(data)).toEqual({ completed: 0, inReview: 0 });
+  });
+
+  it("counts approved as completed and pending as in review across all sections", () => {
+    const data: MissionData = {
+      individual: [card("approved", 1), card("pending", 2), card("todo", 3)],
+      specific: [card("approved", 4, "specific"), card("rejected", 5, "specific")],
+      group: [card("approved", 6, "group"), card("pending", 7, "group")],
+      teammates: ["anna"],
+    };
+    expect(countMissionProgress(data)).toEqual({ completed: 3, inReview: 2 });
+  });
+});

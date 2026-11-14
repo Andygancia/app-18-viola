@@ -1,0 +1,14 @@
+import type { MissionData } from "./load";
+
+export type MissionProgress = { completed: number; inReview: number };
+
+/** How many of the guest's missions are approved (completed) and waiting for review. */
+export function countMissionProgress(data: MissionData): MissionProgress {
+  let completed = 0;
+  let inReview = 0;
+  for (const m of [...data.individual, ...data.specific, ...data.group]) {
+    if (m.status === "approved") completed++;
+    else if (m.status === "pending") inReview++;
+  }
+  return { completed, inReview };
+}

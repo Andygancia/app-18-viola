@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { IconClock } from "@/components/vv/icons";
 import { formatRemaining, remainingMs } from "@/lib/time/remaining";
 
 export function Countdown({ expiresAt, serverNow }: { expiresAt: string; serverNow: string }) {
@@ -29,10 +30,13 @@ export function Countdown({ expiresAt, serverNow }: { expiresAt: string; serverN
   if (ms === null) return <span aria-hidden>&nbsp;</span>;
   return (
     <span
-      className={ms < 120_000 ? "font-semibold text-red-700" : "text-zinc-700"}
+      className={`inline-flex items-center gap-1.5 font-vv-mono tabular-nums tracking-[1px] ${
+        ms < 120_000 ? "font-semibold text-vv-ko" : "text-vv-warn"
+      }`}
       data-testid="countdown"
     >
-      {ms <= 0 ? "Scaduta" : `⏱ ${formatRemaining(ms)}`}
+      {ms > 0 && <IconClock size={15} />}
+      {ms <= 0 ? "Scaduta" : formatRemaining(ms)}
     </span>
   );
 }

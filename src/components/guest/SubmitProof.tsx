@@ -121,10 +121,12 @@ export function SubmitProof({
     }
   }
 
-  const primary = "rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50";
+  const primary = "vv-btn w-full";
+  const secondary =
+    "min-h-12 w-full rounded-xl border border-vv-violet/50 bg-transparent px-4 py-3 font-medium text-vv-lilac hover:border-vv-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vv-lilac disabled:opacity-50";
 
   return (
-    <div className="mt-3 flex flex-col gap-2">
+    <div className="mt-4 flex flex-col gap-2">
       {requiresPhoto ? (
         <>
           <input
@@ -136,16 +138,14 @@ export function SubmitProof({
           />
           {preview && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="Anteprima della foto" className="max-h-64 rounded-xl object-contain" />
+            <img src={preview} alt="Anteprima della foto" className="max-h-64 rounded-xl border border-vv-violet/35 object-contain" />
           )}
           <button
             type="button"
             disabled={busy}
             onClick={() => inputRef.current?.click()}
             className={
-              prepared
-                ? "rounded-xl border border-zinc-300 px-4 py-2 text-zinc-900 disabled:opacity-50"
-                : primary
+              prepared ? secondary : primary
             }
           >
             {prepared ? "Cambia foto" : "Scatta o scegli una foto"}
@@ -177,7 +177,7 @@ export function SubmitProof({
         </button>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-vv-ko">
           {error}
         </p>
       )}
@@ -197,14 +197,14 @@ function ConfirmBox({
   onCancel: () => void;
 }) {
   return (
-    <div role="group" aria-label="Conferma invio" className="flex flex-col gap-2 rounded-xl border border-zinc-300 bg-zinc-50 p-3">
-      <p className="text-sm text-zinc-800">{text}</p>
+    <div role="group" aria-label="Conferma invio" className="flex flex-col gap-3 rounded-xl border border-vv-violet/35 bg-vv-card2 p-3">
+      <p className="text-sm text-vv-text">{text}</p>
       <div className="flex gap-2">
         <button
           type="button"
           disabled={busy}
           onClick={onConfirm}
-          className="flex-1 rounded-xl bg-zinc-900 px-4 py-3 font-medium text-white disabled:opacity-50"
+          className="vv-btn flex-1"
         >
           {busy ? "Invio in corso..." : "Sì, invia"}
         </button>
@@ -212,7 +212,7 @@ function ConfirmBox({
           type="button"
           disabled={busy}
           onClick={onCancel}
-          className="rounded-xl border border-zinc-300 bg-white px-4 py-3 text-zinc-900 disabled:opacity-50"
+          className="min-h-12 rounded-xl border border-vv-violet/50 px-4 py-3 font-medium text-vv-lilac hover:border-vv-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vv-lilac disabled:opacity-50"
         >
           Annulla
         </button>
