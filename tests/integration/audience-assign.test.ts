@@ -79,6 +79,16 @@ async function checkIn(userId: string) {
   if (error) throw error;
 }
 
+async function teamOf(userId: string): Promise<number | null> {
+  const { data, error } = await admin
+    .from("group_members")
+    .select("group_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data?.group_id as number | undefined) ?? null;
+}
+
 const sorted = (ids: number[]) => [...ids].sort((x, y) => x - y);
 
 describe("mission audience in TS assignment", () => {
@@ -153,6 +163,84 @@ describe("mission audience in TS assignment", () => {
 
     expect(await missionsOf(chosen.id)).toEqual(sorted([m1, only, waveExcept, waveOnly]));
     expect(await missionsOf(excluded.id)).toEqual([m1]);
+  });
+
+  it("late joiner excluded from a team's group mission joins another team (assignLateJoiner)", async () => {
+    const a = await createGuest("guestA");
+    const c = await createGuest("guestC");
+    const d = await createGuest("guestD");
+    const b = await createGuest("lateB", { checkedIn: false });
+    const team1 = await group("team1", [a.id]);
+    const team2 = await group("team2", [c.id, d.id]);
+    // X excludes C too, so only team1 holds it.
+    const x = await mission({ kind: "group", audience: "except" });
+    await audience(x, [b.id, c.id]);
+    await startMissionsPhase(admin);
+    expect(await assignedGroups(x)).toEqual([team1]);
+
+    await checkIn(b.id);
+    await assignLateJoiner(admin, b.id);
+    expect(await teamOf(b.id)).toBe(team2);
+  });
+
+  it("late joiner excluded from a team's group mission joins another team (start re-run)", async () => {
+    const a = await createGuest("guestA");
+    const c = await createGuest("guestC");
+    const d = await createGuest("guestD");
+    const b = await createGuest("lateB", { checkedIn: false });
+    const team1 = await group("team1", [a.id]);
+    const team2 = await group("team2", [c.id, d.id]);
+    const x = await mission({ kind: "group", audience: "except" });
+    await audience(x, [b.id, c.id]);
+    await startMissionsPhase(admin);
+    expect(await assignedGroups(x)).toEqual([team1]);
+
+    await checkIn(b.id);
+    await startMissionsPhase(admin);
+    expect(await teamOf(b.id)).toBe(team2);
+    expect(await assignedGroups(x)).toEqual([team1]);
+  });
+
+  it("late joiner falls back to the smallest team when every team conflicts", async () => {
+    const a = await createGuest("guestA");
+    const b = await createGuest("lateB", { checkedIn: false });
+    const team1 = await group("team1", [a.id]);
+    const x = await mission({ kind: "group", audience: "except" });
+    await audience(x, [b.id]);
+    await startMissionsPhase(admin);
+
+    await checkIn(b.id);
+    await assignLateJoiner(admin, b.id);
+    expect(await teamOf(b.id)).toBe(team1);
+  });
+
+  it("late joiner chosen for an only mission of a released random wave gets it", async () => {
+    await perPlayer(1);
+    await createGuest("guestA");
+    await createGuest("guestB");
+    const late = await createGuest("late1", { checkedIn: false });
+    const other = await createGuest("late2", { checkedIn: false });
+    await mission();
+    const w = await wave({ target_mode: "random", target_count: 1 });
+    const waveAll = await mission({ wave_id: w });
+    const waveOnly = await mission({ wave_id: w, audience: "only" });
+    await audience(waveOnly, [late.id]);
+
+    await startMissionsPhase(admin);
+    const { error } = await admin.rpc("release_wave", { p_wave_id: w });
+    if (error) throw error;
+
+    await checkIn(late.id);
+    await assignLateJoiner(admin, late.id);
+    await checkIn(other.id);
+    await assignLateJoiner(admin, other.id);
+
+    const lateMissions = await missionsOf(late.id);
+    expect(lateMissions).toContain(waveOnly);
+    expect(lateMissions).not.toContain(waveAll);
+    const otherMissions = await missionsOf(other.id);
+    expect(otherMissions).not.toContain(waveOnly);
+    expect(otherMissions).not.toContain(waveAll);
   });
 
   it("only mission with empty list assigns nothing", async () => {
@@ -232,6 +320,17 @@ describe("setMissionAudienceCore", () => {
     expect(await rows(m)).toEqual([a.id]);
     const { data } = await admin.from("missions").select("audience").eq("id", m).single();
     expect(data?.audience).toBe("only");
+  });
+
+  it("ignores ids that are not existing guests (deleted or host)", async () => {
+    const host = await createGuest("hostH", { host: true });
+    const a = await createGuest("guestA");
+    const m = await mission();
+    const ghost = crypto.randomUUID();
+    expect(
+      await setMissionAudienceCore(host.client, { missionId: m, audience: "except", userIds: [a.id, ghost, host.id] }),
+    ).toEqual({ ok: true });
+    expect(await rows(m)).toEqual([a.id]);
   });
 
   it("de-duplicates user ids", async () => {

@@ -187,6 +187,45 @@ async function groupSizes(admin: SupabaseClient): Promise<Counts[]> {
   return [...sizes.entries()].map(([groupId, size]) => ({ groupId, size }));
 }
 
+/** Per team: guests excluded ("except") from a group mission the team already holds. */
+async function groupExclusions(
+  admin: SupabaseClient,
+  audiences: Audiences,
+): Promise<Map<number, Set<string>>> {
+  const out = new Map<number, Set<string>>();
+  const exceptIds = [...audiences.entries()]
+    .filter(([, a]) => a.audience === "except")
+    .map(([id]) => id);
+  if (exceptIds.length === 0) return out;
+  const rows = check<{ mission_id: number; group_id: number }[]>(
+    await admin
+      .from("assignments")
+      .select("mission_id, group_id")
+      .in("mission_id", exceptIds)
+      .not("group_id", "is", null),
+  );
+  for (const r of rows) {
+    const set = out.get(r.group_id) ?? new Set<string>();
+    for (const id of audiences.get(r.mission_id)!.userIds) set.add(id);
+    out.set(r.group_id, set);
+  }
+  return out;
+}
+
+/**
+ * Smallest team among those holding no group mission the player is excluded from;
+ * the plain smallest team if every team conflicts.
+ */
+function pickTeamFor(
+  sizes: Counts[],
+  userId: string,
+  exclusions: Map<number, Set<string>>,
+  rng: Rng,
+): number | null {
+  const free = sizes.filter((g) => !exclusions.get(g.groupId)?.has(userId));
+  return pickSmallestGroup(free.length > 0 ? free : sizes, rng);
+}
+
 async function createGroup(admin: SupabaseClient, name: string): Promise<number> {
   const res = await admin.from("groups").insert({ name }).select("id").single();
   if (res.error) throw new Error(res.error.message);
@@ -255,8 +294,9 @@ export async function startMissionsPhase(
         await addMembers(admin, groupId, built[i]);
       }
     } else {
+      const exclusions = await groupExclusions(admin, audiences);
       for (const userId of ungrouped) {
-        const groupId = pickSmallestGroup(sizes, rng)!;
+        const groupId = pickTeamFor(sizes, userId, exclusions, rng)!;
         await addMembers(admin, groupId, [userId]);
         sizes = sizes.map((g) => (g.groupId === groupId ? { ...g, size: g.size + 1 } : g));
       }
@@ -314,8 +354,9 @@ export async function assignLateJoiner(
   if (member.error) throw new Error(member.error.message);
   if (!member.data) {
     const sizes = await groupSizes(admin);
+    const exclusions = await groupExclusions(admin, audiences);
     const groupId =
-      pickSmallestGroup(sizes, rng) ?? (await createGroup(admin, "Squadra 1"));
+      pickTeamFor(sizes, userId, exclusions, rng) ?? (await createGroup(admin, "Squadra 1"));
     await addMembers(admin, groupId, [userId]);
     await ensureGroupAssignments(admin, [groupId]);
   }
@@ -325,18 +366,20 @@ export async function assignLateJoiner(
 }
 
 /**
- * Individual missions of already released "all" waves go to the late joiner too,
- * respecting each mission's audience.
+ * Individual missions of already released waves for the late joiner:
+ * "only" missions (any target mode) if the player is in the list; other missions
+ * only from "all" waves, respecting "except".
  */
 async function ensureReleasedWaveAssignments(admin: SupabaseClient, userId: string) {
-  const waves = check<{ id: number }[]>(
-    await admin.from("waves").select("id").eq("status", "released").eq("target_mode", "all"),
+  const waves = check<{ id: number; target_mode: "all" | "random" }[]>(
+    await admin.from("waves").select("id, target_mode").eq("status", "released"),
   );
   if (waves.length === 0) return;
-  const missions = check<{ id: number }[]>(
+  const allWaves = new Set(waves.filter((w) => w.target_mode === "all").map((w) => w.id));
+  const missions = check<{ id: number; wave_id: number; audience: string }[]>(
     await admin
       .from("missions")
-      .select("id")
+      .select("id, wave_id, audience")
       .eq("kind", "individual")
       .eq("active", true)
       .in(
@@ -348,6 +391,7 @@ async function ensureReleasedWaveAssignments(admin: SupabaseClient, userId: stri
   await insertUserAssignments(
     admin,
     missions
+      .filter((m) => m.audience === "only" || allWaves.has(m.wave_id))
       .filter((m) => audienceAllows(audiences, m.id, [userId]))
       .map((m) => ({ mission_id: m.id, user_id: userId })),
   );
