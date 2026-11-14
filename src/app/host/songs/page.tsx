@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
 import { ToggleButton } from "@/components/host/ToggleButton";
+import { groupSongsByGuest } from "@/lib/songs";
 import { setSongPlayed } from "../actions";
 
 async function SongsContent({ searchParams }: { searchParams: Promise<{ [k: string]: string | string[] | undefined }> }) {
@@ -11,56 +12,69 @@ async function SongsContent({ searchParams }: { searchParams: Promise<{ [k: stri
 
   let query = supabase
     .from("song_requests")
-    .select("id, title, artist, played, created_at, profiles(display_name)")
+    .select("id, user_id, title, artist, played, created_at")
     .order("created_at");
   if (onlyUnplayed) query = query.eq("played", false);
-  const { data } = await query;
-  const songs = data ?? [];
+  const [{ data: songData }, { data: guestData }] = await Promise.all([
+    query,
+    supabase.from("profiles").select("id, display_name").eq("is_host", false),
+  ]);
+  const songs = songData ?? [];
+  // "Tutte" lists every guest (also who proposed nothing); "Non suonate" only guests with songs left.
+  const groups = groupSongsByGuest(guestData ?? [], songs, { includeEmpty: !onlyUnplayed });
+
+  const chip = (active: boolean) =>
+    `rounded-full border px-3 py-1.5 ${active ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-900"}`;
 
   return (
     <>
       <h1 className="text-2xl font-bold">Canzoni ({songs.length})</h1>
       <div className="flex gap-2 text-sm">
-        <Link
-          href="/host/songs"
-          className={`rounded-full border px-3 py-1.5 ${!onlyUnplayed ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-900"}`}
-        >
+        <Link href="/host/songs" className={chip(!onlyUnplayed)}>
           Tutte
         </Link>
-        <Link
-          href="/host/songs?filter=unplayed"
-          className={`rounded-full border px-3 py-1.5 ${onlyUnplayed ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-900"}`}
-        >
+        <Link href="/host/songs?filter=unplayed" className={chip(onlyUnplayed)}>
           Non suonate
         </Link>
       </div>
-      <ul className="flex flex-col gap-2">
-        {songs.map((s) => {
-          const p = s.profiles as { display_name: string } | { display_name: string }[] | null;
-          const who = Array.isArray(p) ? p[0]?.display_name : p?.display_name;
-          return (
-            <li
-              key={s.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900"
-            >
-              <div className="min-w-0">
-                <p className="font-medium">
-                  {s.title}
-                  {s.artist && <span className="font-normal text-zinc-600"> - {s.artist}</span>}
-                </p>
-                <p className="text-sm text-zinc-600">Proposta da {who ?? "?"}</p>
-              </div>
-              <ToggleButton
-                on={s.played}
-                labelOn="Suonata"
-                labelOff="Da suonare"
-                action={setSongPlayed.bind(null, s.id)}
-              />
-            </li>
-          );
-        })}
-        {songs.length === 0 && <li className="text-zinc-600">Nessuna canzone.</li>}
-      </ul>
+      <div className="flex flex-col gap-4">
+        {groups.map(({ guest, songs: list }) => (
+          <section key={guest.id} className="flex flex-col gap-2">
+            <h2 className="flex items-baseline justify-between font-semibold">
+              <span>{guest.display_name}</span>
+              <span className="text-sm font-normal text-zinc-600">
+                {list.length} {list.length === 1 ? "canzone" : "canzoni"}
+              </span>
+            </h2>
+            {list.length === 0 ? (
+              <p className="text-sm text-zinc-600">Nessuna canzone proposta.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {list.map((s) => (
+                  <li
+                    key={s.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900"
+                  >
+                    <p className="min-w-0 font-medium">
+                      {s.title}
+                      {s.artist && <span className="font-normal text-zinc-600"> - {s.artist}</span>}
+                    </p>
+                    <ToggleButton
+                      on={s.played}
+                      labelOn="Suonata"
+                      labelOff="Da suonare"
+                      action={setSongPlayed.bind(null, s.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+        {groups.length === 0 && (
+          <p className="text-zinc-600">{onlyUnplayed ? "Nessuna canzone da suonare." : "Nessun invitato."}</p>
+        )}
+      </div>
     </>
   );
 }

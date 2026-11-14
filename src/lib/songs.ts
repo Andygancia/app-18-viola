@@ -7,3 +7,19 @@ export function validateSong(input: SongInput): { title: string; artist: string 
   if (!title || title.length > 120 || artist.length > 120) return null;
   return { title, artist: artist || null };
 }
+
+type Guest = { id: string; display_name: string };
+
+/** Groups songs under their guest, guests sorted by name (Italian collation), songs in input order. */
+export function groupSongsByGuest<G extends Guest, S extends { user_id: string }>(
+  guests: G[],
+  songs: S[],
+  { includeEmpty }: { includeEmpty: boolean },
+): { guest: G; songs: S[] }[] {
+  const byGuest = new Map<string, S[]>();
+  for (const s of songs) byGuest.set(s.user_id, [...(byGuest.get(s.user_id) ?? []), s]);
+  return [...guests]
+    .sort((a, b) => a.display_name.localeCompare(b.display_name, "it"))
+    .map((guest) => ({ guest, songs: byGuest.get(guest.id) ?? [] }))
+    .filter((g) => includeEmpty || g.songs.length > 0);
+}

@@ -87,7 +87,14 @@ async function HomeContent() {
       {phase === "arrival" ? (
         <>
           <RulesCard sections={sections} accepted={!!profile.rules_accepted_at} />
-          <SongForm count={songs.length} max={settings.max_songs_per_guest} />
+          {songs.length < settings.max_songs_per_guest ? (
+            <SongForm count={songs.length} max={settings.max_songs_per_guest} />
+          ) : (
+            <p className="rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600">
+              Hai proposto tutte le tue canzoni ({songs.length}/{settings.max_songs_per_guest}). Se vuoi
+              cambiarne una, eliminala qui sotto.
+            </p>
+          )}
           <SongList songs={songs} />
         </>
       ) : (
