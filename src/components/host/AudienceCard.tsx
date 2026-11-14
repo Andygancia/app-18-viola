@@ -37,6 +37,14 @@ export function AudienceCard({
   const label = audienceLabel(mission.audience, savedNames);
   const warning = mission.audience === "only" && savedNames.length === 0;
 
+  /** Ticks never carry over between "except" and "only": that would invert their meaning. */
+  function changeAudience(next: Audience) {
+    if (next === "except" || next === "only") {
+      setSelected(new Set(next === mission.audience ? mission.userIds : []));
+    }
+    setAudience(next);
+  }
+
   function toggle(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -81,7 +89,7 @@ export function AudienceCard({
               type="radio"
               name={`audience-${mission.id}`}
               checked={audience === o.value}
-              onChange={() => setAudience(o.value)}
+              onChange={() => changeAudience(o.value)}
             />
             {o.label}
           </label>

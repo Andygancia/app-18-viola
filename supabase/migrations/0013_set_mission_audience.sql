@@ -23,8 +23,11 @@ begin
   end if;
   delete from public.mission_audience where mission_id = p_mission_id;
   if p_audience <> 'all' then
+    -- Only existing non-host guests: ids deleted meanwhile (or a host id) are skipped.
     insert into public.mission_audience (mission_id, user_id)
-      select distinct p_mission_id, u from unnest(p_user_ids) as u;
+      select distinct p_mission_id, p.id
+      from unnest(p_user_ids) as u
+      join public.profiles p on p.id = u and not p.is_host;
   end if;
   return true;
 end;
