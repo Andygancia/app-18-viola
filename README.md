@@ -46,9 +46,14 @@ copiandoli dall'output di `npx supabase status -o env`:
 Supabase non derivabili dai PIN. Generalo con `openssl rand -hex 32` (oppure
 `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
 
-**Attenzione:** se cambi `PIN_PEPPER` tutti i PIN smettono di funzionare. In quel caso l'host deve
-risalvare il PIN di ogni invitato da `/host/guests` (**Modifica**), e per l'host rilanciare
-`create-host` (o risalvare il suo PIN allo stesso modo da un altro account host).
+**Attenzione:** se cambi `PIN_PEPPER` tutti i PIN smettono di funzionare, compreso quello dell'host.
+Rilanciare `create-host` con lo stesso nome **non** basta (lo script si ferma con "esiste già un
+invitato con questo nome"). Per rimediare:
+1. crea un secondo host con un **nome diverso** (`create-host` con il nuovo `PIN_PEPPER`) e accedi con quello;
+   in alternativa entra con Face ID, se lo avevi attivato;
+2. da **Invitati** usa **Modifica** e risalva il PIN di ogni account (host originale compreso):
+   così la password viene ricalcolata con il nuovo `PIN_PEPPER`;
+3. se vuoi, elimina poi l'host di servizio.
 
 Per l'accesso opzionale con Face ID / Touch ID (passkey) aggiungi anche, nello stesso file:
 
@@ -82,22 +87,34 @@ Poi apri `http://localhost:3000/login` e accedi con nome e PIN.
 
 1. Vai su https://supabase.com, crea un account e un **nuovo progetto**: piano **Free**, regione **EU**
    (es. Frankfurt o Paris). Scegli e annota la password del database.
+   Nelle opzioni **Security** della creazione lascia spuntati **Enable Data API** e
+   **Automatically expose new tables** (l'app ne ha bisogno; le regole RLS delle migrazioni
+   proteggono comunque ogni tabella) e lascia vuoto **Enable automatic RLS**.
 2. Dal terminale, nella cartella del progetto:
 
    ```bash
-   npx supabase login
-   npx supabase link --project-ref <ref>     # <ref> è il codice nell'URL del progetto: https://supabase.com/dashboard/project/<ref>
-   npx supabase db push                      # applica le migrazioni 0001–0010
+   npx supabase login                        # premi Invio, accedi nel browser, incolla il codice di verifica
+   npx supabase link --project-ref <ref>     # <ref> = Reference ID (Project Settings → General)
+   npx supabase db push --remote             # applica le migrazioni 0001–0010 sul database ONLINE
    ```
 
+   Con le versioni recenti della CLI `db push` senza `--remote` agisce sul database **locale** e
+   risponde "Local database is up to date": serve `--remote`. Alla domanda "Apply 10 migrations…?"
+   scegli **Yes** con la freccia e premi Invio.
+
    Se `db push` si lamenta di `pg_cron`: nel pannello Supabase apri **Database → Extensions**, cerca
-   `pg_cron`, attivala, poi rilancia `npx supabase db push`. (Serve per far partire da sole le ondate
-   programmate: ogni minuto controlla quelle in scadenza.)
+   `pg_cron`, attivala, poi rilancia `npx supabase db push --remote`. (Serve per far partire da sole le
+   ondate programmate: ogni minuto controlla quelle in scadenza.)
 3. Apri **SQL Editor**, incolla il contenuto di `supabase/seed.sql` ed esegui.
-4. Prendi le chiavi da **Project Settings → API** (o **Connect**):
-   - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
-   - chiave `anon` / publishable → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - chiave `service_role` / secret → `SUPABASE_SERVICE_ROLE_KEY` (segreta: non condividerla né committarla)
+4. Prendi le chiavi da **Project Settings → API Keys**, scheda **Legacy API Keys**:
+   - `Project URL` (Project Settings → Data API, o bottone **Connect**) → `NEXT_PUBLIC_SUPABASE_URL`
+   - chiave **anon** `public` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - chiave **service_role** `secret` (bottone **Reveal**) → `SUPABASE_SERVICE_ROLE_KEY`
+     (segreta: non condividerla né committarla)
+
+   Le due chiavi iniziano entrambe con `eyJ…` ma sono **diverse**: è facile incollare due volte la
+   `anon`. Se poi l'host non riesce a creare invitati o lo script `create-host` fallisce, controlla
+   per prima cosa di aver usato la **service_role**.
 5. **Authentication:** le conferme email **non servono**. Gli account vengono creati dal server
    (nome + PIN, nessuna email reale), quindi non devi configurare provider né SMTP.
    **Authentication → Sign In / Providers → disattiva "Allow new users to sign up"**: gli account li
@@ -137,7 +154,7 @@ Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che ch
 
    Se manca uno dei due, il trigger non fa nulla (nessun errore). Per cambiare un valore:
    `select vault.update_secret(id, '<nuovo>') from vault.secrets where name = 'app_url';` (idem per l'altro).
-5. Applica la migrazione `0006_notifications.sql`: `npx supabase db push`.
+5. Applica la migrazione `0006_notifications.sql`: `npx supabase db push --remote` (se non l'hai già fatto).
 6. In locale puoi provare tutto con `app_url = http://host.docker.internal:3000`; ricorda di
    **rimuovere i segreti Vault locali** prima di lanciare `npm run test:int`, che deve girare senza HTTP.
 
@@ -165,6 +182,15 @@ Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che ch
    Usa lo stesso `PIN_PEPPER` ovunque crei account (Vercel e `create-host`) e non cambiarlo dopo
    aver creato gli invitati: renderebbe inutilizzabili tutti i PIN.
 
+   Il modo più sicuro: prima prepara il file `.env.production.local` (vedi sezione 4, contiene anche
+   `PIN_PEPPER`), poi copia il valore **esatto** negli appunti con
+   `grep PIN_PEPPER .env.production.local | cut -d= -f2 | tr -d '\n' | pbcopy` e incollalo su Vercel
+   con ⌘V. Copiando a mano dal Terminale è facile prendere anche spazi o pezzi del prompt, e allora
+   l'host vede "Nome o PIN errati" pur avendo il PIN giusto.
+
+   Dove sono le variabili: nel menu a sinistra del progetto **Environment Variables** (oppure
+   **Settings → Environments → Production**). Per ogni variabile scegli almeno **Production**.
+
    **Attenzione:** `SUPABASE_SERVICE_ROLE_KEY` non deve MAI avere il prefisso `NEXT_PUBLIC_`:
    finirebbe nel browser di tutti gli invitati e darebbe accesso totale al database.
 
@@ -179,24 +205,52 @@ Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che ch
    Se manca una di queste variabili le passkey non funzionano, ma nome + PIN continua a
    funzionare normalmente. Esegui anche la migrazione `0005_passkeys.sql` sul database Supabase.
 4. Premi **Deploy**. Al termine l'indirizzo `https://<nome>.vercel.app` deve rispondere. Se cambi le
-   variabili in seguito, serve un nuovo deploy (**Deployments → Redeploy**).
+   variabili in seguito, serve un nuovo deploy: **Deployments** → i tre puntini **⋯** a destra della
+   **prima riga** (non quelli in alto nella pagina) → **Redeploy** → aspetta lo stato **Ready**.
+   Fai il redeploy solo **dopo** aver salvato tutte le variabili: un deploy partito prima non le vede.
 
 ---
 
 ## 4. Diventare host
 
-1. Lancia dal tuo computer, passando le variabili di **produzione** sulla riga di comando (lo stesso
-   `PIN_PEPPER` messo su Vercel; non serve toccare `.env.local`):
+1. Prepara nella cartella del progetto il file `.env.production.local` con i valori di
+   **produzione**. Il file è escluso da git (regola `.env*`), quindi le chiavi non finiscono su GitHub.
+   Crealo e aprilo con **nano** (TextEdit spesso non riesce a salvare i file che iniziano con un punto):
 
    ```bash
-   NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<chiave> PIN_PEPPER=<segreto> npm run create-host:prod -- "Tuo Nome" 1234
+   nano .env.production.local
    ```
 
-   (`create-host:prod` non legge `.env.local`; `create-host` sì e richiede che il file esista.)
+   Scrivi o incolla queste tre righe, senza spazi e senza virgolette:
 
-   Il PIN è di 4 cifre. Lo script stampa `Host creato: <nome> (PIN <pin>)`.
-2. Apri `https://<nome>.vercel.app/login` e accedi con nome e PIN: gli host vanno direttamente a `/host`.
-3. **Non creare ancora gli invitati veri**: prima la prova generale (sezioni 5-7). Per la prova crea
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY=<chiave service_role>
+   PIN_PEPPER=<lo stesso valore messo su Vercel>
+   ```
+
+   In nano ci si sposta con le frecce, **Ctrl+E** porta a fine riga; salva con **Ctrl+O** e **Invio**,
+   esci con **Ctrl+X**. Se `PIN_PEPPER` non l'hai ancora generato, puoi scriverlo direttamente nel file
+   con `echo "PIN_PEPPER=$(openssl rand -hex 32)" >> .env.production.local` e poi copiarlo su Vercel
+   come spiegato nella sezione 3.
+2. Crea l'host. Scrivi il comando **a mano** nel Terminale (copiandolo da Note o TextEdit le
+   virgolette diventano "curve" e il Terminale resta in attesa con `dquote>`; in quel caso premi Ctrl+C):
+
+   ```bash
+   node --env-file=.env.production.local scripts/create-host.mjs "Tuo Nome" 1234
+   ```
+
+   Il PIN è di 4 cifre. Lo script stampa `Host creato: <nome> (PIN <pin>)`. Con lo stesso comando
+   puoi creare altri host (per esempio chi ti aiuta a revisionare le foto), ognuno con nome e PIN diversi.
+
+   In alternativa esiste `npm run create-host:prod` con le variabili scritte sulla stessa riga, ma
+   incollare una riga così lunga nel Terminale la spezza facilmente: il metodo col file è più sicuro.
+3. Apri `https://<nome>.vercel.app/login` e accedi con nome e PIN: gli host vanno direttamente a `/host`.
+   Se compare "Nome o PIN errati" con il PIN giusto, quasi sempre `PIN_PEPPER` su Vercel non è
+   identico a quello del file, oppure il redeploy è partito prima di salvarlo: ricopialo con il
+   comando `pbcopy` della sezione 3, rifai il redeploy e riprova. Dopo 5 tentativi sbagliati il nome
+   si blocca per 5 minuti.
+4. **Non creare ancora gli invitati veri**: prima la prova generale (sezioni 5-7). Per la prova crea
    solo invitati di prova da `/host/guests`.
 Da `/home` c'è anche il link **Area host**.
 
