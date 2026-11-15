@@ -161,7 +161,7 @@
 - Produces:
   - `parseBonusPoints(body: string): number | null` parses `"+15 punti"` to `15`, otherwise `null`.
   - `type BonusItem = { id: number; points: number }`
-  - `enqueueBonus(queue: BonusItem[], item: BonusItem): BonusItem[]` ignores an id that is already queued or already shown. The caller passes the shown ids via a `Set` held in a ref: `enqueueBonus(queue, item, seen: Set<number>)`.
+  - `enqueueBonus(queue: BonusItem[], item: BonusItem, seen: Set<number>): BonusItem[]` returns the queue with `item` appended, unless its id is already queued or in `seen` (already shown; the caller holds `seen` in a ref).
   - `BonusOverlay({ points, onDone }: { points: number; onDone: () => void })` is a full-screen fixed overlay (z above the toasts and MissionAlarm's level; check the z-index MissionAlarm uses).
     - It shows `BONUS` (`font-vv-mono`, `tracking-widest`, `text-vv-lilac`) and `+{points} PUNTI` (`font-display`, large, `text-vv-text`).
     - It plays `playSound("success")` once on mount.
