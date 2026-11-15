@@ -3,10 +3,9 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/vv/PageSkeleton";
-import { createClient } from "@/lib/supabase/server";
-import type { Phase } from "@/lib/types";
+import { getAuthUser, getEventSettings, getMyMissions, getMyPoints, getMyProfile, getSupabase } from "@/lib/guest/request-data";
 import { MissionList } from "@/components/guest/MissionList";
-import { loadMissions, type MissionData } from "@/lib/missions/load";
+import type { MissionData } from "@/lib/missions/load";
 import { flattenMissions, missionCounters } from "@/lib/missions/active";
 import { ActiveMissionCard } from "@/components/vv/ActiveMissionCard";
 import { MiniTimer } from "@/components/vv/MiniTimer";
@@ -68,34 +67,23 @@ function MissionsHome({
 
 async function HomeContent() {
   await connection();
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return <ProfileError />;
+  const supabase = await getSupabase();
+  // Reads that need no user id start with the auth check; the layout shares auth and settings.
+  const sectionsP = Promise.resolve(
+    supabase.from("info_sections").select("id, title, body, is_rule").order("position"),
+  );
+  const songsP = Promise.resolve(supabase.from("song_requests").select("id, title, artist").order("created_at"));
+  const [user, settings] = await Promise.all([getAuthUser(), getEventSettings()]);
+  if (!user) return <ProfileError />;
 
-  const [profileRes, settingsRes, sectionsRes, songsRes] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("display_name, rules_accepted_at, is_host, nickname, avatar_path, role")
-      .eq("id", auth.user.id)
-      .maybeSingle(),
-    supabase
-      .from("event_settings")
-      .select("phase, max_songs_per_guest")
-      .eq("id", 1)
-      .maybeSingle(),
-    supabase
-      .from("info_sections")
-      .select("id, title, body, is_rule")
-      .order("position"),
-    supabase
-      .from("song_requests")
-      .select("id, title, artist")
-      .order("created_at"),
-  ]);
-
-  const profile = profileRes.data;
-  const isHost = !!(profile as { is_host?: boolean } | null)?.is_host;
-  const settings = settingsRes.data;
+  const settingsPhase = settings?.phase;
+  // Missions and points depend only on the phase: they load alongside the profile and are
+  // used only once the guards below pass.
+  const missionsP = settings && settingsPhase !== "arrival" ? getMyMissions() : Promise.resolve(null);
+  // my_points works even while the leaderboard is hidden. During missions the header shows them.
+  const pointsP = settingsPhase === "finished" ? getMyPoints() : Promise.resolve(null);
+  const profile = await getMyProfile();
+  const isHost = !!profile?.is_host;
   if (!profile || !settings) return <ProfileError />;
   // Access users only ever see the entry QR.
   if (!isHost && profile.role === "access") redirect("/accesso");
@@ -109,12 +97,10 @@ async function HomeContent() {
     return <ProfileSetup mode="setup" initialNickname={null} avatarUrl={avatarUrl} />;
   }
 
-  const phase = settings.phase as Phase;
+  const phase = settings.phase;
+  const [sectionsRes, songsRes, missions, myPoints] = await Promise.all([sectionsP, songsP, missionsP, pointsP]);
   const sections = sectionsRes.data ?? [];
   const songs = songsRes.data ?? [];
-  const missions = phase === "arrival" ? null : await loadMissions(supabase, auth.user.id);
-  // my_points works even while the leaderboard is hidden. During missions the header shows them.
-  const { data: myPoints } = phase === "finished" ? await supabase.rpc("my_points") : { data: null };
   const serverNow = new Date().toISOString();
 
   const name = profile.nickname ?? profile.display_name;

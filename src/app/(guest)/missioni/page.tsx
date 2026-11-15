@@ -6,9 +6,7 @@ import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { MissionListVV } from "@/components/vv/MissionListVV";
 import { flattenMissions } from "@/lib/missions/active";
 import { parseFilter } from "@/lib/missions/filters";
-import { loadMissions } from "@/lib/missions/load";
-import { createClient } from "@/lib/supabase/server";
-import type { Phase } from "@/lib/types";
+import { getAuthUser, getEventSettings, getMyMissions, getMyProfile } from "@/lib/guest/request-data";
 
 function ProfileError() {
   return (
@@ -28,16 +26,12 @@ async function MissioniContent({
 }) {
   await connection();
   const { f } = await searchParams;
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return <ProfileError />;
+  const [user, settings] = await Promise.all([getAuthUser(), getEventSettings()]);
+  if (!user) return <ProfileError />;
 
-  const [profileRes, settingsRes] = await Promise.all([
-    supabase.from("profiles").select("nickname, role, is_host").eq("id", auth.user.id).maybeSingle(),
-    supabase.from("event_settings").select("phase").eq("id", 1).maybeSingle(),
-  ]);
-  const profile = profileRes.data;
-  const settings = settingsRes.data;
+  // Missions depend only on the phase: they load alongside the profile (shared with the layout).
+  const missionsP = settings && settings.phase !== "arrival" ? getMyMissions() : Promise.resolve(null);
+  const profile = await getMyProfile();
   if (!profile || !settings) return <ProfileError />;
   const isHost = !!profile.is_host;
   // Access users only ever see the entry QR.
@@ -45,7 +39,7 @@ async function MissioniContent({
   // First access: the nickname setup lives on Home.
   if (!isHost && !profile.nickname) redirect("/home");
 
-  const phase = settings.phase as Phase;
+  const phase = settings.phase;
   if (phase === "arrival") {
     return (
       <section className="vv-card px-4 py-[26px] text-center">
@@ -58,7 +52,8 @@ async function MissioniContent({
     );
   }
 
-  const missions = await loadMissions(supabase, auth.user.id);
+  const missions = await missionsP;
+  if (!missions) return <ProfileError />;
   return (
     <MissionListVV
       missions={flattenMissions(missions)}

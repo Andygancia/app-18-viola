@@ -2,9 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { MissionDetail } from "@/components/vv/MissionDetail";
-import { loadMission } from "@/lib/missions/load";
-import { createClient } from "@/lib/supabase/server";
-import type { Phase } from "@/lib/types";
+import { getAuthUser, getEventSettings, getMyMissions, getMyProfile, getSupabase } from "@/lib/guest/request-data";
+import { findMission } from "@/lib/missions/load";
 
 function ProfileError() {
   return (
@@ -30,16 +29,12 @@ async function MissionContent({ params }: { params: Promise<{ id: string }> }) {
   const id = parseId(rawId);
   if (id === null) notFound();
 
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return <ProfileError />;
+  const [user, settings] = await Promise.all([getAuthUser(), getEventSettings()]);
+  if (!user) return <ProfileError />;
 
-  const [profileRes, settingsRes] = await Promise.all([
-    supabase.from("profiles").select("nickname, role, is_host").eq("id", auth.user.id).maybeSingle(),
-    supabase.from("event_settings").select("phase").eq("id", 1).maybeSingle(),
-  ]);
-  const profile = profileRes.data;
-  const settings = settingsRes.data;
+  // Missions depend only on the phase: they load alongside the profile (shared with the layout).
+  const missionsP = settings && settings.phase !== "arrival" ? getMyMissions() : Promise.resolve(null);
+  const profile = await getMyProfile();
   if (!profile || !settings) return <ProfileError />;
   const isHost = !!profile.is_host;
   // Access users only ever see the entry QR.
@@ -47,16 +42,17 @@ async function MissionContent({ params }: { params: Promise<{ id: string }> }) {
   // First access: the nickname setup lives on Home.
   if (!isHost && !profile.nickname) redirect("/home");
 
-  const phase = settings.phase as Phase;
+  const phase = settings.phase;
   if (phase === "arrival") redirect("/missioni");
 
   // Only the guest's own or own-team missions; anything else is "not found", hosts included.
-  const mission = await loadMission(supabase, auth.user.id, id);
+  const missions = await missionsP;
+  const mission = missions ? findMission(missions, id) : null;
   if (!mission) notFound();
 
   const photoPath = mission.card.myPhotoPath;
   const photoUrl = photoPath
-    ? ((await supabase.storage.from("proofs").createSignedUrl(photoPath, 3600)).data?.signedUrl ?? null)
+    ? ((await (await getSupabase()).storage.from("proofs").createSignedUrl(photoPath, 3600)).data?.signedUrl ?? null)
     : null;
 
   return (

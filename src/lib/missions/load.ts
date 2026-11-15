@@ -126,7 +126,14 @@ export async function loadMission(
   userId: string,
   assignmentId: number,
 ): Promise<{ card: MissionCard; teamName: string | null; teammates: string[] } | null> {
-  const data = await loadMissions(client, userId);
+  return findMission(await loadMissions(client, userId), assignmentId);
+}
+
+/** One mission of already loaded MissionData by assignment id, with the team; null when absent. */
+export function findMission(
+  data: MissionData,
+  assignmentId: number,
+): { card: MissionCard; teamName: string | null; teammates: string[] } | null {
   const card = [...data.individual, ...data.specific, ...data.group].find((m) => m.assignmentId === assignmentId);
   if (!card) return null;
   return { card, teamName: data.teamName, teammates: data.teammates };

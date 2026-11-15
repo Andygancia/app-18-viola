@@ -6,58 +6,56 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { LeaderboardView } from "@/components/LeaderboardView";
 import { IconLock } from "@/components/vv/icons";
 import type { LeaderboardRow } from "@/lib/leaderboard";
-import { loadMissions } from "@/lib/missions/load";
+import type { MissionData } from "@/lib/missions/load";
 import { countMissionProgress } from "@/lib/missions/progress";
 import { signAvatarUrls } from "@/lib/profile/avatars";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthUser, getMyMissions, getMyPoints, getMyProfile, getSupabase } from "@/lib/guest/request-data";
+
+const EMPTY_MISSIONS: MissionData = { individual: [], specific: [], group: [], teammates: [], teamName: null };
 
 async function LeaderboardContent() {
   await connection();
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (auth.user) {
-    const { data: me } = await supabase
-      .from("profiles")
-      .select("role, is_host, nickname")
-      .eq("id", auth.user.id)
-      .maybeSingle();
-    if (me && !me.is_host && me.role === "access") redirect("/accesso");
-    // First access: the nickname setup lives on Home (the layout shows no shell yet).
-    if (me && !me.is_host && !me.nickname) redirect("/home");
-  }
-  const { data, error } = await supabase.rpc("leaderboard");
+  const supabase = await getSupabase();
+  // The ranking needs no user id: it loads with the auth check.
+  const [user, { data, error }] = await Promise.all([getAuthUser(), supabase.rpc("leaderboard")]);
   const rows = (data ?? []) as LeaderboardRow[];
-  const urls = await signAvatarUrls(supabase, rows.map((r) => r.avatar_path));
-  const withUrls = rows.map((r) => ({ ...r, avatar_url: r.avatar_path ? (urls.get(r.avatar_path) ?? null) : null }));
-
   // Locked/unlocked comes from the RPC itself (not the layout header, which client tab switches don't refresh).
   const hidden = !!error?.message.includes("leaderboard_hidden");
+  // Locked view data starts now (shared with the layout through React cache); used after the guards.
+  if (hidden && user) {
+    void getMyPoints();
+    void getMyMissions();
+  }
+  const [me, urls] = await Promise.all([
+    user ? getMyProfile() : Promise.resolve(null),
+    signAvatarUrls(supabase, rows.map((r) => r.avatar_path)),
+  ]);
+  if (me && !me.is_host && me.role === "access") redirect("/accesso");
+  // First access: the nickname setup lives on Home (the layout shows no shell yet).
+  if (me && !me.is_host && !me.nickname) redirect("/home");
+  const withUrls = rows.map((r) => ({ ...r, avatar_url: r.avatar_path ? (urls.get(r.avatar_path) ?? null) : null }));
 
   return (
     <>
       <AutoRefresh seconds={30} />
       <h1 className="vv-label">Classifica</h1>
-      {hidden && auth.user ? (
-        <LockedLeaderboard userId={auth.user.id} />
+      {hidden && user ? (
+        <LockedLeaderboard />
       ) : error ? (
         <p role="alert" className="vv-card text-vv-ko">
           Non riusciamo a caricare la classifica.
         </p>
       ) : (
-        <LeaderboardView rows={withUrls} currentUserId={auth.user?.id} tone="vv" />
+        <LeaderboardView rows={withUrls} currentUserId={user?.id} tone="vv" />
       )}
     </>
   );
 }
 
-async function LockedLeaderboard({ userId }: { userId: string }) {
-  const supabase = await createClient();
+async function LockedLeaderboard() {
   // my_points works even while the leaderboard is hidden.
-  const [{ data: myPoints }, missions] = await Promise.all([
-    supabase.rpc("my_points"),
-    loadMissions(supabase, userId),
-  ]);
-  const { completed, inReview } = countMissionProgress(missions);
+  const [myPoints, missions] = await Promise.all([getMyPoints(), getMyMissions()]);
+  const { completed, inReview } = countMissionProgress(missions ?? EMPTY_MISSIONS);
   return (
     <>
       <section className="vv-card px-4 py-[26px] text-center shadow-[0_0_24px_rgb(168_85_247/0.25)]">
