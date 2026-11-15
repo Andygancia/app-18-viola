@@ -56,13 +56,13 @@ export function FinalScreen({
         Grazie per aver giocato.
       </p>
       <dl className="mt-2 grid w-full grid-cols-2 gap-2">
-        <div className="rounded-xl border border-[#2c1f3d] bg-vv-card px-2 py-2.5">
-          <dd className="font-display text-2xl font-bold text-vv-lilac">{points}</dd>
+        <div className="flex flex-col-reverse rounded-xl border border-[#2c1f3d] bg-vv-card px-2 py-2.5">
           <dt className="font-vv-mono text-[10px] tracking-[0.5px] text-vv-text2">PUNTI</dt>
+          <dd className="font-display text-2xl font-bold text-vv-lilac">{points}</dd>
         </div>
-        <div className="rounded-xl border border-[#2c1f3d] bg-vv-card px-2 py-2.5">
-          <dd className="font-display text-2xl font-bold text-vv-ok">{completed}</dd>
+        <div className="flex flex-col-reverse rounded-xl border border-[#2c1f3d] bg-vv-card px-2 py-2.5">
           <dt className="font-vv-mono text-[10px] tracking-[0.5px] text-vv-text2">COMPLETATE</dt>
+          <dd className="font-display text-2xl font-bold text-vv-ok">{completed}</dd>
         </div>
       </dl>
       {leaderboardVisible ? (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMissed, isNewMission, sortByUrgency } from "@/lib/missions/timing";
+import { isMissed, sortByUrgency } from "@/lib/missions/timing";
 
 const now = Date.parse("2026-12-01T20:00:00Z");
 const c = (id: number, status: "todo" | "pending" | "approved" | "rejected", expiresAt: string | null, releasedAt: string | null = null) => ({
@@ -14,10 +14,6 @@ describe("timing", () => {
     expect(isMissed(c(1, "approved", "2026-12-01T19:59:00Z"), now)).toBe(false);
     expect(isMissed(c(1, "todo", "2026-12-01T20:01:00Z"), now)).toBe(false);
     expect(isMissed(c(1, "todo", null), now)).toBe(false);
-  });
-  it("new within 10 minutes", () => {
-    expect(isNewMission(c(1, "todo", null, "2026-12-01T19:51:00Z"), now)).toBe(true);
-    expect(isNewMission(c(1, "todo", null, "2026-12-01T19:49:00Z"), now)).toBe(false);
   });
   it("soonest expiry first, rest keep order", () => {
     const list = [

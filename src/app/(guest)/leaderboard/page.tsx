@@ -49,7 +49,7 @@ async function LeaderboardContent() {
       <AutoRefresh seconds={30} />
       <h1 className="vv-label">{settings?.phase === "finished" ? "CLASSIFICA FINALE" : "CLASSIFICA"}</h1>
       {hidden && user ? (
-        <LockedLeaderboard />
+        <LockedLeaderboard finished={settings?.phase === "finished"} />
       ) : error ? (
         <p role="alert" className="vv-card text-vv-ko">
           Non riusciamo a caricare la classifica.
@@ -66,7 +66,7 @@ async function LeaderboardContent() {
   );
 }
 
-async function LockedLeaderboard() {
+async function LockedLeaderboard({ finished }: { finished: boolean }) {
   // my_points works even while the leaderboard is hidden.
   const [myPoints, missions] = await Promise.all([getMyPoints(), getMyMissions()]);
   const { completed, inReview } = countMissionProgress(missions ?? EMPTY_MISSIONS);
@@ -77,7 +77,7 @@ async function LockedLeaderboard() {
           <IconLock size={34} />
         </span>
         <h2 className="mb-1.5 font-display text-xl font-bold tracking-wide text-vv-text">CLASSIFICA BLOCCATA</h2>
-        <p className="text-sm text-vv-text2">I risultati verranno svelati alla fine della serata.</p>
+        <p className="text-sm text-vv-text2">{finished ? "I risultati verranno svelati a breve." : "I risultati verranno svelati alla fine della serata."}</p>
       </section>
       <section className="vv-card flex flex-col gap-2">
         <p className="flex items-center justify-between">

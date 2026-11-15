@@ -155,15 +155,15 @@ async function HomeContent() {
             <p className="min-w-0 truncate text-sm text-vv-text2">{name}</p>
           </section>
         </>
-      ) : phase === "missions" && missions ? (
-        <MissionsHome missions={missions} sections={sections} serverNow={serverNow} />
-      ) : (
+      ) : phase === "missions" ? (
+        missions ? <MissionsHome missions={missions} sections={sections} serverNow={serverNow} /> : <ProfileError />
+      ) : phase === "finished" ? (
         <FinalScreen
           points={typeof myPoints === "number" ? myPoints : 0}
           completed={missions ? countMissionProgress(missions).completed : 0}
           leaderboardVisible={!!settings.leaderboard_visible}
         />
-      )}
+      ) : null}
     </>
   );
 }
