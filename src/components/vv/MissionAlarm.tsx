@@ -159,7 +159,7 @@ function AlarmBody({
           </div>
 
           <Link
-            href={`/missioni#m-${m.assignmentId}`}
+            href={`/missioni/${m.assignmentId}`}
             onClick={onSee}
             className="vv-btn mt-3.5 w-full bg-vv-fuchsia tracking-[1px] shadow-[0_0_18px_rgb(240_77_187/0.5)] hover:shadow-[0_0_24px_rgb(240_77_187/0.65)]"
           >

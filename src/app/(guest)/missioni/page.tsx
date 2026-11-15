@@ -2,7 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { MissionList } from "@/components/guest/MissionList";
+import { MissionListVV } from "@/components/vv/MissionListVV";
+import { flattenMissions } from "@/lib/missions/active";
+import { parseFilter } from "@/lib/missions/filters";
 import { loadMissions } from "@/lib/missions/load";
 import { createClient } from "@/lib/supabase/server";
 import type { Phase } from "@/lib/types";
@@ -18,8 +20,13 @@ function ProfileError() {
   );
 }
 
-async function MissioniContent() {
+async function MissioniContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ f?: string | string[] }>;
+}) {
   await connection();
+  const { f } = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return <ProfileError />;
@@ -41,7 +48,7 @@ async function MissioniContent() {
   if (phase === "arrival") {
     return (
       <section className="vv-card px-4 py-[26px] text-center">
-        <p className="vv-label">MISSIONI</p>
+          <p className="vv-label">MISSIONI</p>
         <h2 className="mb-1.5 mt-2 font-display text-xl font-bold tracking-wide text-vv-text">
           NESSUN SEGNALE ATTIVO
         </h2>
@@ -51,15 +58,22 @@ async function MissioniContent() {
   }
 
   const missions = await loadMissions(supabase, auth.user.id);
-  return <MissionList data={missions} phase={phase} serverNow={new Date().toISOString()} />;
+  return (
+    <MissionListVV
+      missions={flattenMissions(missions)}
+      filter={parseFilter(Array.isArray(f) ? f[0] : f)}
+      phase={phase}
+      serverNow={new Date().toISOString()}
+      teamName={missions.teamName}
+    />
+  );
 }
 
-export default function MissioniPage() {
+export default function MissioniPage({ searchParams }: PageProps<"/missioni">) {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-3 px-4 py-2">
-      <h1 className="sr-only">Missioni</h1>
       <Suspense fallback={<p className="vv-label py-6">Caricamento...</p>}>
-        <MissioniContent />
+        <MissioniContent searchParams={searchParams} />
       </Suspense>
     </main>
   );

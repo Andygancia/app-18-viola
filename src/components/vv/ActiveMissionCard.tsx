@@ -70,7 +70,7 @@ export function ActiveMissionCard({
         )}
       </div>
       {more > 0 && <p className="mt-1.5 text-[13px] text-vv-text2">{moreActive(more)}</p>}
-      <Link href={`/missioni#m-${m.assignmentId}`} className="vv-btn mt-4 w-full">
+      <Link href={`/missioni/${m.assignmentId}`} className="vv-btn mt-4 w-full">
         APRI MISSIONE
       </Link>
     </section>
