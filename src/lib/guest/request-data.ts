@@ -1,15 +1,30 @@
 import "server-only";
+import { cacheLife } from "next/cache";
 import { cache } from "react";
+import type { LeaderboardRow } from "@/lib/leaderboard";
 import { loadMissions, type MissionData } from "@/lib/missions/load";
+import { signAvatarUrls } from "@/lib/profile/avatars";
 import { createClient } from "@/lib/supabase/server";
 import type { Phase } from "@/lib/types";
 
 /**
- * Per-request guest data shared by the (guest) layout and its pages.
+ * Guest data shared by the (guest) layout and its pages.
  *
- * Every helper is wrapped in React `cache()`, which memoizes for ONE server render only: the
- * layout and the page of the same request share one query, and nothing survives into the next
- * request or reaches another user. Never put "use cache" on these: they read cookies and auth.
+ * Every reader is a `"use cache: private"` function: it reads the session cookies itself, is never
+ * stored in a server cache (in production it is only shared within one request), and its result
+ * may be kept by THIS browser's router for `stale` seconds. That is what lets the tab bar's
+ * `<Link prefetch>` carry each tab's data, so a tab switch renders without a round trip.
+ *
+ * Freshness:
+ * - `stale: 60` caps how old a tab shown from the browser cache can be (spec: about 60 s). It must
+ *   stay >= 30 s or per-link prefetches drop the data (see the `use cache: private` docs).
+ * - `router.refresh()` (realtime listeners, AutoRefresh, visibility) invalidates the WHOLE client
+ *   segment cache, not just the current route, re-renders the current route on the server (where
+ *   these functions run again, since nothing is stored there) and re-prefetches the visible tab
+ *   links. Server Actions that revalidate or change cookies (login, logout) clear it too.
+ *
+ * The outer React `cache()` keeps the layout and the page of one render on a single call.
+ * Results must be serializable: no Supabase client crosses these boundaries.
  */
 
 export type MyProfile = {
@@ -27,53 +42,139 @@ export type EventSettings = {
   max_songs_per_guest: number;
 };
 
-/** The Supabase server client of this request (bound to its cookies). */
+/** The Supabase server client of this request (bound to its cookies). Not cached across requests. */
 export const getSupabase = cache(createClient);
 
-/** The signed-in user (verified with the auth server), or null. */
-export const getAuthUser = cache(async () => {
-  const supabase = await getSupabase();
+async function loadAuthUser() {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   return data.user;
-});
+}
 
-/** The caller's own profile row (the columns the layout and pages need), or null. */
-export const getMyProfile = cache(async (): Promise<MyProfile | null> => {
+/** The signed-in user (verified with the auth server), or null. */
+export const getAuthUser = cache(loadAuthUser);
+
+async function loadMyProfile(): Promise<MyProfile | null> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
   const user = await getAuthUser();
   if (!user) return null;
-  const supabase = await getSupabase();
+  const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
     .select("display_name, nickname, avatar_path, role, is_host, rules_accepted_at")
     .eq("id", user.id)
     .maybeSingle();
   return (data as MyProfile | null) ?? null;
-});
+}
 
-/** The event settings row (phase, leaderboard visibility, song limit), or null. Needs no user. */
-export const getEventSettings = cache(async (): Promise<EventSettings | null> => {
-  const supabase = await getSupabase();
+/** The caller's own profile row (the columns the layout and pages need), or null. */
+export const getMyProfile = cache(loadMyProfile);
+
+async function loadEventSettings(): Promise<EventSettings | null> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  const supabase = await createClient();
   const { data } = await supabase
     .from("event_settings")
     .select("phase, leaderboard_visible, max_songs_per_guest")
     .eq("id", 1)
     .maybeSingle();
   return (data as EventSettings | null) ?? null;
-});
+}
+
+/** The event settings row (phase, leaderboard visibility, song limit), or null. Needs no user. */
+export const getEventSettings = cache(loadEventSettings);
+
+async function loadMyMissions(): Promise<MissionData | null> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  const user = await getAuthUser();
+  if (!user) return null;
+  return loadMissions(await createClient(), user.id);
+}
 
 /**
  * The caller's missions (loadMissions); null when nobody is signed in.
  * Only meaningful in the missions and finished phases: callers check the phase first.
  */
-export const getMyMissions = cache(async (): Promise<MissionData | null> => {
-  const user = await getAuthUser();
-  if (!user) return null;
-  return loadMissions(await getSupabase(), user.id);
-});
+export const getMyMissions = cache(loadMyMissions);
 
-/** The caller's points (my_points works while the leaderboard is hidden); 0 when unavailable. */
-export const getMyPoints = cache(async (): Promise<number> => {
-  const supabase = await getSupabase();
+async function loadMyPoints(): Promise<number> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  const supabase = await createClient();
   const { data } = await supabase.rpc("my_points");
   return typeof data === "number" ? data : 0;
-});
+}
+
+/** The caller's points (my_points works while the leaderboard is hidden); 0 when unavailable. */
+export const getMyPoints = cache(loadMyPoints);
+
+export type InfoSectionRow = { id: number; title: string | null; body: string | null; is_rule: boolean };
+
+async function loadInfoSections(): Promise<InfoSectionRow[]> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  const supabase = await createClient();
+  const { data } = await supabase.from("info_sections").select("id, title, body, is_rule").order("position");
+  return (data as InfoSectionRow[] | null) ?? [];
+}
+
+/** Rules and info sections, in order (Home). */
+export const getInfoSections = cache(loadInfoSections);
+
+export type SongRow = { id: number; title: string; artist: string | null };
+
+async function loadMySongs(): Promise<SongRow[]> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  const supabase = await createClient();
+  // RLS (song_requests_own_select) returns only the caller's own requests.
+  const { data } = await supabase.from("song_requests").select("id, title, artist").order("created_at");
+  return (data as SongRow[] | null) ?? [];
+}
+
+/** The caller's song requests, oldest first (Home). */
+export const getMySongs = cache(loadMySongs);
+
+export type LeaderboardData = {
+  /** Ranking rows with signed avatar URLs. */
+  rows: LeaderboardRow[];
+  /** The host hides the ranking (the RPC refuses with `leaderboard_hidden`). */
+  hidden: boolean;
+  /** Any other RPC failure. */
+  failed: boolean;
+};
+
+async function loadLeaderboard(): Promise<LeaderboardData> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("leaderboard");
+  const rows = (data ?? []) as LeaderboardRow[];
+  const urls = await signAvatarUrls(supabase, rows.map((r) => r.avatar_path));
+  return {
+    rows: rows.map((r) => ({ ...r, avatar_url: r.avatar_path ? (urls.get(r.avatar_path) ?? null) : null })),
+    hidden: !!error?.message.includes("leaderboard_hidden"),
+    failed: !!error,
+  };
+}
+
+/** The ranking as the caller may see it (Classifica). */
+export const getLeaderboard = cache(loadLeaderboard);
+
+async function loadServerNow(): Promise<string> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  return new Date().toISOString();
+}
+
+/**
+ * Server time of this render, cached with the page data it goes with. A tab shown from the
+ * browser cache carries an older value; `useServerNow` keeps the freshest clock offset it has seen,
+ * so countdowns stay right.
+ */
+export const getServerNow = cache(loadServerNow);

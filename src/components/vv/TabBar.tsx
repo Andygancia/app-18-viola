@@ -9,7 +9,10 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Fixed bottom navigation of the guest shell: Home / Missioni / Classifica. */
+/**
+ * Fixed bottom navigation of the guest shell: Home / Missioni / Classifica.
+ * Every `router.refresh()` clears the prefetched tabs and these links fetch them again.
+ */
 export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boolean }) {
   const pathname = usePathname();
   const tabs: { href: string; label: string; icon: ReactNode }[] = [
@@ -34,6 +37,9 @@ export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boole
             <li key={t.href} className="flex flex-1">
               <Link
                 href={t.href}
+                // Per-link prefetch: carries the tab's private-cached data (request-data.ts), so a
+                // switch renders from the browser cache (stale <= 60 s) instead of a round trip.
+                prefetch={true}
                 aria-current={active ? "page" : undefined}
                 className={`flex flex-1 flex-col items-center justify-center gap-[3px] text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vv-lilac ${
                   active ? "text-vv-violet" : "text-vv-text2 hover:text-vv-lilac"

@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { MissionListVV } from "@/components/vv/MissionListVV";
 import { flattenMissions } from "@/lib/missions/active";
 import { parseFilter } from "@/lib/missions/filters";
-import { getAuthUser, getEventSettings, getMyMissions, getMyProfile } from "@/lib/guest/request-data";
+import { getAuthUser, getEventSettings, getMyMissions, getMyProfile, getServerNow } from "@/lib/guest/request-data";
 
 function ProfileError() {
   return (
@@ -24,7 +23,7 @@ async function MissioniContent({
 }: {
   searchParams: Promise<{ f?: string | string[] }>;
 }) {
-  await connection();
+  // URL data plus private caches only (request-data.ts): the tab bar's prefetch carries this page.
   const { f } = await searchParams;
   const [user, settings] = await Promise.all([getAuthUser(), getEventSettings()]);
   if (!user) return <ProfileError />;
@@ -52,14 +51,14 @@ async function MissioniContent({
     );
   }
 
-  const missions = await missionsP;
+  const [missions, serverNow] = await Promise.all([missionsP, getServerNow()]);
   if (!missions) return <ProfileError />;
   return (
     <MissionListVV
       missions={flattenMissions(missions)}
       filter={parseFilter(Array.isArray(f) ? f[0] : f)}
       phase={phase}
-      serverNow={new Date().toISOString()}
+      serverNow={serverNow}
       teamName={missions.teamName}
     />
   );

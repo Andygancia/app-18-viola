@@ -1,48 +1,39 @@
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { IconLock } from "@/components/vv/icons";
 import { LeaderboardReveal } from "@/components/vv/LeaderboardReveal";
 import { Podium } from "@/components/vv/Podium";
-import type { LeaderboardRow } from "@/lib/leaderboard";
 import type { MissionData } from "@/lib/missions/load";
 import { countMissionProgress } from "@/lib/missions/progress";
-import { signAvatarUrls } from "@/lib/profile/avatars";
 import {
   getAuthUser,
   getEventSettings,
+  getLeaderboard,
   getMyMissions,
   getMyPoints,
   getMyProfile,
-  getSupabase,
 } from "@/lib/guest/request-data";
 
 const EMPTY_MISSIONS: MissionData = { individual: [], specific: [], group: [], teammates: [], teamName: null };
 
 async function LeaderboardContent() {
-  await connection();
-  const supabase = await getSupabase();
-  // The ranking needs no user id: it loads with the auth check.
-  const [user, { data, error }] = await Promise.all([getAuthUser(), supabase.rpc("leaderboard")]);
-  const rows = (data ?? []) as LeaderboardRow[];
+  // Private caches only (request-data.ts): the tab bar's prefetch carries this page.
+  // The ranking (avatars signed) needs no user id: it loads with the auth check.
+  const [user, board] = await Promise.all([getAuthUser(), getLeaderboard()]);
   // Locked/unlocked comes from the RPC itself (not the layout header, which client tab switches don't refresh).
-  const hidden = !!error?.message.includes("leaderboard_hidden");
+  const { hidden, failed } = board;
   // Locked view data starts now (shared with the layout through React cache); used after the guards.
   if (hidden && user) {
     void getMyPoints();
     void getMyMissions();
   }
-  const [me, urls, settings] = await Promise.all([
-    user ? getMyProfile() : Promise.resolve(null),
-    signAvatarUrls(supabase, rows.map((r) => r.avatar_path)),
-    getEventSettings(),
-  ]);
+  const [me, settings] = await Promise.all([user ? getMyProfile() : Promise.resolve(null), getEventSettings()]);
   if (me && !me.is_host && me.role === "access") redirect("/accesso");
   // First access: the nickname setup lives on Home (the layout shows no shell yet).
   if (me && !me.is_host && !me.nickname) redirect("/home");
-  const withUrls = rows.map((r) => ({ ...r, avatar_url: r.avatar_path ? (urls.get(r.avatar_path) ?? null) : null }));
+  const withUrls = board.rows;
 
   return (
     <>
@@ -50,7 +41,7 @@ async function LeaderboardContent() {
       <h1 className="vv-label">{settings?.phase === "finished" ? "CLASSIFICA FINALE" : "CLASSIFICA"}</h1>
       {hidden && user ? (
         <LockedLeaderboard finished={settings?.phase === "finished"} />
-      ) : error ? (
+      ) : failed ? (
         <p role="alert" className="vv-card text-vv-ko">
           Non riusciamo a caricare la classifica.
         </p>

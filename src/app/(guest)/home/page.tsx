@@ -1,9 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/vv/PageSkeleton";
-import { getAuthUser, getEventSettings, getMyMissions, getMyPoints, getMyProfile, getSupabase } from "@/lib/guest/request-data";
+import {
+  getAuthUser,
+  getEventSettings,
+  getInfoSections,
+  getMyMissions,
+  getMyPoints,
+  getMyProfile,
+  getMySongs,
+  getServerNow,
+  getSupabase,
+} from "@/lib/guest/request-data";
 import { FinalScreen } from "@/components/vv/FinalScreen";
 import { countMissionProgress } from "@/lib/missions/progress";
 import type { MissionData } from "@/lib/missions/load";
@@ -67,13 +76,10 @@ function MissionsHome({
 }
 
 async function HomeContent() {
-  await connection();
-  const supabase = await getSupabase();
+  // Every read is a private cache (request-data.ts), so the tab bar's prefetch carries this page.
   // Reads that need no user id start with the auth check; the layout shares auth and settings.
-  const sectionsP = Promise.resolve(
-    supabase.from("info_sections").select("id, title, body, is_rule").order("position"),
-  );
-  const songsP = Promise.resolve(supabase.from("song_requests").select("id, title, artist").order("created_at"));
+  const sectionsP = getInfoSections();
+  const songsP = getMySongs();
   const [user, settings] = await Promise.all([getAuthUser(), getEventSettings()]);
   if (!user) return <ProfileError />;
 
@@ -92,6 +98,8 @@ async function HomeContent() {
   // First access: a guest picks a nickname before anything else, rules included.
   // The shell (header, tabs) is not shown yet: the layout renders this page alone.
   if (!isHost && !profile.nickname) {
+    // First access only: signed fresh on each render (never prefetched, the tab bar is hidden).
+    const supabase = await getSupabase();
     const avatarUrl = profile.avatar_path
       ? ((await supabase.storage.from("avatars").createSignedUrl(profile.avatar_path, 3600)).data?.signedUrl ?? null)
       : null;
@@ -99,10 +107,13 @@ async function HomeContent() {
   }
 
   const phase = settings.phase;
-  const [sectionsRes, songsRes, missions, myPoints] = await Promise.all([sectionsP, songsP, missionsP, pointsP]);
-  const sections = sectionsRes.data ?? [];
-  const songs = songsRes.data ?? [];
-  const serverNow = new Date().toISOString();
+  const [sections, songs, missions, myPoints, serverNow] = await Promise.all([
+    sectionsP,
+    songsP,
+    missionsP,
+    pointsP,
+    getServerNow(),
+  ]);
 
   const name = profile.nickname ?? profile.display_name;
   const max = settings.max_songs_per_guest;
