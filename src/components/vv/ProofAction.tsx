@@ -8,6 +8,7 @@ import { PROOF_SUCCESS_MS, ProofSuccess } from "@/components/vv/ProofSuccess";
 import { useServerNow } from "@/lib/client/use-server-now";
 import { compressImage } from "@/lib/images/compress";
 import { formatClock } from "@/lib/missions/active";
+import { proofFlowOpen } from "@/lib/missions/proof-flow";
 import { sendProof } from "@/lib/missions/send-proof";
 import type { SubmissionError, SubmissionStatus } from "@/lib/missions/submit";
 import { uploadProofXhr } from "@/lib/missions/upload-xhr";
@@ -36,7 +37,7 @@ export type ProofActionProps = {
   serverNow: string;
   points: number;
   /**
-   * True while the flow owns the screen (preview, sending, success, or a final error on show).
+   * True while the flow owns the screen (preview, sending, success, or a final error inside the preview).
    * The detail page keeps its active layout meanwhile, so a refresh after sending, or the timer
    * running out, does not unmount the flow halfway.
    */
@@ -74,7 +75,12 @@ export function ProofAction({
   /** Synchronous double-tap guard: state updates land a render later than a second tap. */
   const busyRef = useRef(false);
 
-  const flowOpen = !!prepared || sending || !!success || !!finalError;
+  const flowOpen = proofFlowOpen({
+    previewOpen: !!prepared,
+    sending,
+    success: !!success,
+    finalError: !!finalError,
+  });
   useEffect(() => {
     onFlowChange?.(flowOpen);
   }, [flowOpen, onFlowChange]);

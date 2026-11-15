@@ -189,6 +189,29 @@ describe("submissions", () => {
     ).toEqual({ ok: true, status: "pending" });
   });
 
+  it("core treats a retry with the same submission id as success (lost response)", async () => {
+    const { ga, gb, assignmentId } = await groupAssignment();
+    await admin.from("event_settings").update({ auto_approve: true }).eq("id", 1);
+    const id = crypto.randomUUID();
+    const input = { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` };
+    expect(await createSubmissionCore(ga.client, ga.id, input)).toEqual({ ok: true, status: "approved" });
+    expect(await createSubmissionCore(ga.client, ga.id, input)).toEqual({ ok: true, status: "approved" });
+    // A different id on the already-submitted assignment is still a duplicate, for anyone.
+    const id2 = crypto.randomUUID();
+    expect(
+      await createSubmissionCore(ga.client, ga.id, { id: id2, assignmentId, photoPath: `${ga.id}/${id2}.jpg` }),
+    ).toEqual({ ok: false, error: "already_submitted" });
+    const id3 = crypto.randomUUID();
+    expect(
+      await createSubmissionCore(gb.client, gb.id, { id: id3, assignmentId, photoPath: `${gb.id}/${id3}.jpg` }),
+    ).toEqual({ ok: false, error: "already_submitted" });
+    const { count } = await admin
+      .from("submissions")
+      .select("*", { count: "exact", head: true })
+      .eq("assignment_id", assignmentId);
+    expect(count).toBe(1);
+  });
+
   it("submission rejected when phase finished", async () => {
     const { ga, assignmentId } = await groupAssignment();
     await admin.from("event_settings").update({ phase: "finished" }).eq("id", 1);

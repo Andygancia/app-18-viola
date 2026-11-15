@@ -57,7 +57,21 @@ export async function createSubmissionCore(
     .select("status")
     .single();
   if (!error) return { ok: true, status: inserted?.status === "approved" ? "approved" : "pending" };
-  if (error.code === "23505") return { ok: false, error: "already_submitted" };
+  if (error.code === "23505") {
+    // The id is fixed by the client before sending: if this very submission is already stored,
+    // an earlier attempt went through and only its response was lost.
+    if (input.id) {
+      const { data: mine } = await client
+        .from("submissions")
+        .select("status")
+        .eq("id", input.id)
+        .eq("submitted_by", userId)
+        .eq("assignment_id", input.assignmentId)
+        .maybeSingle();
+      if (mine?.status === "approved" || mine?.status === "pending") return { ok: true, status: mine.status };
+    }
+    return { ok: false, error: "already_submitted" };
+  }
   if (error.code === "42501" || /row-level security/i.test(error.message)) {
     if (await phaseClosed(client)) return { ok: false, error: "phase_closed" };
     const { data: again } = await client
