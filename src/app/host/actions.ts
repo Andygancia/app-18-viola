@@ -20,6 +20,7 @@ import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
 import { setMissionAudienceCore, type Audience } from "@/lib/missions/audience";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
+import { awardBonusCore, revokeBonusCore, type BonusError } from "@/lib/bonus/manage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Phase } from "@/lib/types";
 
@@ -358,4 +359,26 @@ export async function setMissionAudience(input: {
   const result = await setMissionAudienceCore(supabase, input);
   revalidatePath("/host/missions/audience");
   return result;
+}
+
+const BONUS_MESSAGES: Record<BonusError, string> = {
+  no_guests: "Scegli almeno un invitato.",
+  invalid_points: "I punti devono essere un numero intero da 1 a 1000.",
+  invalid_guest: "Uno degli invitati scelti non può ricevere bonus. Ricarica la pagina.",
+};
+
+export async function awardBonus(
+  userIds: string[],
+  points: number,
+): Promise<{ error: string | null }> {
+  await requireHostForAction();
+  const { error } = await awardBonusCore(createAdminClient(), userIds, points);
+  revalidatePath("/host", "layout");
+  return { error: error ? BONUS_MESSAGES[error] : null };
+}
+
+export async function revokeBonus(id: number): Promise<void> {
+  await requireHostForAction();
+  await revokeBonusCore(createAdminClient(), id);
+  revalidatePath("/host", "layout");
 }
