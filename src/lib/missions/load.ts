@@ -20,6 +20,8 @@ export type MissionData = {
   specific: MissionCard[];
   group: MissionCard[];
   teammates: string[];
+  /** Name of the guest's own team (groups.name); null before teams exist or when unnamed. */
+  teamName: string | null;
 };
 
 type Sub = { assignment_id: number; status: "pending" | "approved" | "rejected"; created_at: string | null };
@@ -41,11 +43,11 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
           .select("assignment_id, status, created_at")
           .in("assignment_id", ids)
       : Promise.resolve({ data: [] as Sub[] }),
-    client.from("group_members").select("user_id, profiles(display_name, nickname)"),
+    client.from("group_members").select("user_id, profiles(display_name, nickname), groups(name)"),
   ]);
   const subs = (subsRes.data ?? []) as Sub[];
 
-  const data: MissionData = { individual: [], specific: [], group: [], teammates: [] };
+  const data: MissionData = { individual: [], specific: [], group: [], teammates: [], teamName: null };
   for (const r of rows) {
     const m = (Array.isArray(r.missions) ? r.missions[0] : r.missions) as
       | {
@@ -72,7 +74,11 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     });
   }
   for (const gm of membersRes.data ?? []) {
-    if (gm.user_id === userId) continue;
+    if (gm.user_id === userId) {
+      const g = (Array.isArray(gm.groups) ? gm.groups[0] : gm.groups) as { name: string | null } | null;
+      data.teamName = g?.name?.trim() || null;
+      continue;
+    }
     const p = (Array.isArray(gm.profiles) ? gm.profiles[0] : gm.profiles) as
       | { display_name: string; nickname: string | null }
       | null;

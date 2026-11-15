@@ -5,6 +5,7 @@ import { STATUS_LABELS } from "@/lib/missions/status";
 import { isMissed, isNewMission, sortByUrgency } from "@/lib/missions/timing";
 import type { Phase } from "@/lib/types";
 import { Countdown } from "./Countdown";
+import { ScrollToHash } from "./ScrollToHash";
 import { SubmitProof } from "./SubmitProof";
 
 type Look = "active" | "review" | "done" | "expired" | "rejected" | "idle";
@@ -58,7 +59,8 @@ function Card({ m, phase, serverNow }: { m: MissionCard; phase: Phase; serverNow
 
   return (
     <li
-      className={`rounded-2xl border bg-vv-card p-4 text-vv-text ${CARD_LOOK[look]}`}
+      id={`m-${m.assignmentId}`}
+      className={`scroll-mt-6 rounded-2xl border bg-vv-card p-4 text-vv-text ${CARD_LOOK[look]}`}
       data-missed={missed || undefined}
     >
       <div className="flex items-start justify-between gap-3">
@@ -148,6 +150,7 @@ export function MissionList({
         phase={phase}
         serverNow={serverNow}
       />
+      <ScrollToHash />
     </div>
   );
 }

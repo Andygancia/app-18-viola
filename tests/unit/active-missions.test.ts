@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import type { MissionCard, MissionData } from "@/lib/missions/load";
+import {
+  activeMissions,
+  flattenMissions,
+  formatClock,
+  kindLabel,
+  missionCounters,
+  timerStage,
+} from "@/lib/missions/active";
+
+const now = Date.parse("2026-12-01T20:00:00Z");
+
+function card(id: number, over: Partial<MissionCard> = {}): MissionCard {
+  return {
+    assignmentId: id,
+    title: `m${id}`,
+    description: null,
+    points: 10,
+    requiresPhoto: false,
+    active: true,
+    kind: "individual",
+    status: "todo",
+    releasedAt: null,
+    expiresAt: null,
+    ...over,
+  };
+}
+
+describe("flattenMissions", () => {
+  it("joins the three sections", () => {
+    const data: MissionData = {
+      individual: [card(1)],
+      specific: [card(2, { kind: "specific" })],
+      group: [card(3, { kind: "group" })],
+      teammates: [],
+      teamName: null,
+    };
+    expect(flattenMissions(data).map((m) => m.assignmentId)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("activeMissions", () => {
+  it("excludes pending, approved, inactive and expired missions", () => {
+    const list = [
+      card(1, { status: "pending" }),
+      card(2, { status: "approved" }),
+      card(3, { active: false }),
+      card(4, { expiresAt: "2026-12-01T19:59:59Z" }),
+      card(5, { expiresAt: "2026-12-01T20:00:00Z" }),
+      card(6),
+      card(7, { status: "rejected" }),
+    ];
+    expect(activeMissions(list, now).map((m) => m.assignmentId)).toEqual([6, 7]);
+  });
+
+  it("puts timed missions first (soonest first), then untimed by newest release", () => {
+    const list = [
+      card(1, { releasedAt: "2026-12-01T19:00:00Z" }),
+      card(2, { expiresAt: "2026-12-01T20:30:00Z" }),
+      card(3, { releasedAt: "2026-12-01T19:30:00Z" }),
+      card(4, { expiresAt: "2026-12-01T20:05:00Z", status: "rejected" }),
+      card(5),
+    ];
+    expect(activeMissions(list, now).map((m) => m.assignmentId)).toEqual([4, 2, 3, 1, 5]);
+  });
+});
+
+describe("missionCounters", () => {
+  it("counts approved as fatte, pending as in revisione, open active as in corso", () => {
+    const list = [
+      card(1, { status: "approved" }),
+      card(2, { status: "approved", kind: "group" }),
+      card(3, { status: "pending" }),
+      card(4),
+      card(5, { status: "rejected" }),
+      card(6, { expiresAt: "2026-12-01T19:00:00Z" }),
+      card(7, { active: false }),
+    ];
+    expect(missionCounters(list, now)).toEqual({ inCorso: 2, fatte: 2, inRevisione: 1 });
+  });
+
+  it("is all zero without missions", () => {
+    expect(missionCounters([], now)).toEqual({ inCorso: 0, fatte: 0, inRevisione: 0 });
+  });
+});
+
+describe("timerStage", () => {
+  it("follows the stage boundaries", () => {
+    expect(timerStage(61_000)).toBe("normal");
+    expect(timerStage(60_000)).toBe("warn");
+    expect(timerStage(30_001)).toBe("warn");
+    expect(timerStage(30_000)).toBe("danger");
+    expect(timerStage(10_001)).toBe("danger");
+    expect(timerStage(10_000)).toBe("final");
+    expect(timerStage(1)).toBe("final");
+    expect(timerStage(0)).toBe("expired");
+    expect(timerStage(-5)).toBe("expired");
+  });
+});
+
+describe("kindLabel", () => {
+  it("names each kind, using the team name for group missions", () => {
+    expect(kindLabel("individual")).toBe("MISSIONE PERSONALE");
+    expect(kindLabel("specific", "Squadra 2")).toBe("MISSIONE SEGRETA");
+    expect(kindLabel("group", "Squadra 2")).toBe("Squadra 2");
+    expect(kindLabel("group", null)).toBe("SQUADRA");
+    expect(kindLabel("group", "   ")).toBe("SQUADRA");
+    expect(kindLabel("group")).toBe("SQUADRA");
+  });
+});
+
+describe("formatClock", () => {
+  it("shows mm:ss, rounding up, and h:mm:ss past an hour", () => {
+    expect(formatClock(252_000)).toBe("04:12");
+    expect(formatClock(8_200)).toBe("00:09");
+    expect(formatClock(0)).toBe("00:00");
+    expect(formatClock(3_725_000)).toBe("1:02:05");
+  });
+});

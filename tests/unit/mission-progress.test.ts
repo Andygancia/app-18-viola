@@ -19,7 +19,7 @@ function card(status: MissionCard["status"], id: number, kind: MissionCard["kind
 
 describe("countMissionProgress", () => {
   it("is zero with no missions", () => {
-    const data: MissionData = { individual: [], specific: [], group: [], teammates: [] };
+    const data: MissionData = { individual: [], specific: [], group: [], teammates: [], teamName: null };
     expect(countMissionProgress(data)).toEqual({ completed: 0, inReview: 0 });
   });
 
@@ -29,6 +29,7 @@ describe("countMissionProgress", () => {
       specific: [card("approved", 4, "specific"), card("rejected", 5, "specific")],
       group: [card("approved", 6, "group"), card("pending", 7, "group")],
       teammates: ["anna"],
+      teamName: "Squadra 1",
     };
     expect(countMissionProgress(data)).toEqual({ completed: 3, inReview: 2 });
   });

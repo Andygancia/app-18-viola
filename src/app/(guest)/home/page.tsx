@@ -5,8 +5,11 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Phase } from "@/lib/types";
 import { MissionList } from "@/components/guest/MissionList";
-import { loadMissions } from "@/lib/missions/load";
-import { RulesCard } from "@/components/guest/RulesCard";
+import { loadMissions, type MissionData } from "@/lib/missions/load";
+import { flattenMissions, missionCounters } from "@/lib/missions/active";
+import { ActiveMissionCard } from "@/components/vv/ActiveMissionCard";
+import { MiniTimer } from "@/components/vv/MiniTimer";
+import { RulesCard, type InfoSection } from "@/components/guest/RulesCard";
 import { SongForm } from "@/components/guest/SongForm";
 import { SongList } from "@/components/guest/SongList";
 import { ProfileSetup } from "@/components/guest/ProfileSetup";
@@ -21,6 +24,44 @@ function ProfileError() {
         Accedi di nuovo
       </Link>
     </p>
+  );
+}
+
+const COUNTERS = [
+  { key: "inCorso", label: "IN CORSO", color: "text-vv-text" },
+  { key: "fatte", label: "FATTE", color: "text-vv-ok" },
+  { key: "inRevisione", label: "IN REVISIONE", color: "text-vv-warn" },
+] as const;
+
+/** Missions phase: mini timer, most urgent mission, counters, rules (closed). */
+function MissionsHome({
+  missions,
+  sections,
+  serverNow,
+}: {
+  missions: MissionData;
+  sections: InfoSection[];
+  serverNow: string;
+}) {
+  const cards = flattenMissions(missions);
+  const counters = missionCounters(cards, Date.parse(serverNow));
+  return (
+    <>
+      <MiniTimer missions={cards} serverNow={serverNow} />
+      <ActiveMissionCard missions={cards} serverNow={serverNow} teamName={missions.teamName} />
+      <ul aria-label="Le tue missioni" className="grid grid-cols-3 gap-2">
+        {COUNTERS.map((c) => (
+          <li
+            key={c.key}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-[#2c1f3d] bg-vv-card px-1 py-2.5 text-center"
+          >
+            <span className={`font-display text-xl font-bold ${c.color}`}>{counters[c.key]}</span>
+            <span className="font-vv-mono text-[10px] tracking-[0.5px] text-vv-text2">{c.label}</span>
+          </li>
+        ))}
+      </ul>
+      <RulesCard sections={sections} accepted collapsible />
+    </>
   );
 }
 
@@ -71,8 +112,9 @@ async function HomeContent() {
   const sections = sectionsRes.data ?? [];
   const songs = songsRes.data ?? [];
   const missions = phase === "arrival" ? null : await loadMissions(supabase, auth.user.id);
-  // my_points works even while the leaderboard is hidden.
-  const { data: myPoints } = phase === "arrival" ? { data: null } : await supabase.rpc("my_points");
+  // my_points works even while the leaderboard is hidden. During missions the header shows them.
+  const { data: myPoints } = phase === "finished" ? await supabase.rpc("my_points") : { data: null };
+  const serverNow = new Date().toISOString();
 
   const name = profile.nickname ?? profile.display_name;
   const max = settings.max_songs_per_guest;
@@ -125,6 +167,8 @@ async function HomeContent() {
             <p className="min-w-0 truncate text-sm text-vv-text2">{name}</p>
           </section>
         </>
+      ) : phase === "missions" && missions ? (
+        <MissionsHome missions={missions} sections={sections} serverNow={serverNow} />
       ) : (
         <>
           <RulesCard sections={sections} accepted collapsible />
@@ -142,7 +186,7 @@ async function HomeContent() {
               Classifica ›
             </Link>
           </section>
-          {missions && <MissionList data={missions} phase={phase} serverNow={new Date().toISOString()} />}
+          {missions && <MissionList data={missions} phase={phase} serverNow={serverNow} />}
         </>
       )}
     </>
