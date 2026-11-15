@@ -48,10 +48,10 @@ async function MissioniContent({
   if (phase === "arrival") {
     return (
       <section className="vv-card px-4 py-[26px] text-center">
-          <p className="vv-label">MISSIONI</p>
-        <h2 className="mb-1.5 mt-2 font-display text-xl font-bold tracking-wide text-vv-text">
+        <p className="vv-label">MISSIONI</p>
+        <h1 className="mb-1.5 mt-2 font-display text-xl font-bold tracking-wide text-vv-text">
           NESSUN SEGNALE ATTIVO
-        </h2>
+        </h1>
         <p className="text-sm text-vv-text2">Le missioni arriveranno nel corso della serata.</p>
       </section>
     );

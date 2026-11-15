@@ -19,20 +19,30 @@ function newestFirst(a: MissionCard, b: MissionCard): number {
   return b.assignmentId - a.assignmentId;
 }
 
-export function filterMissions(cards: MissionCard[], f: MissionFilter, nowMs: number): MissionCard[] {
-  if (f === "attive") return activeMissions(cards, nowMs);
+/**
+ * Missions of one filter. When the evening is `closed` nothing can be sent any more, so
+ * ATTIVE is empty and everything not in review is archived (same rule as `missionView`).
+ */
+export function filterMissions(
+  cards: MissionCard[],
+  f: MissionFilter,
+  nowMs: number,
+  closed: boolean,
+): MissionCard[] {
+  const active = closed ? [] : activeMissions(cards, nowMs);
+  if (f === "attive") return active;
   if (f === "revisione") return cards.filter((m) => m.status === "pending");
-  const activeIds = new Set(activeMissions(cards, nowMs).map((m) => m.assignmentId));
+  const activeIds = new Set(active.map((m) => m.assignmentId));
   return cards
     .filter((m) => m.status !== "pending" && !activeIds.has(m.assignmentId))
     .sort(newestFirst);
 }
 
-export function filterCounts(cards: MissionCard[], nowMs: number): Record<MissionFilter, number> {
+export function filterCounts(cards: MissionCard[], nowMs: number, closed: boolean): Record<MissionFilter, number> {
   return {
-    attive: filterMissions(cards, "attive", nowMs).length,
-    revisione: filterMissions(cards, "revisione", nowMs).length,
-    archivio: filterMissions(cards, "archivio", nowMs).length,
+    attive: filterMissions(cards, "attive", nowMs, closed).length,
+    revisione: filterMissions(cards, "revisione", nowMs, closed).length,
+    archivio: filterMissions(cards, "archivio", nowMs, closed).length,
   };
 }
 

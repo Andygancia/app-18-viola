@@ -15,13 +15,26 @@ export function missionView(m: MissionCard, nowMs: number, closed: boolean): Mis
   return "archive";
 }
 
-/** "Esito" of an archived mission. */
+/** "Esito" of an archived mission: the single source for both the detail and the list. */
 export function missionOutcome(m: MissionCard, nowMs: number): MissionOutcome {
   if (m.status === "approved") return "completata";
   if (!m.active && m.status === "todo") return "non-disponibile";
   if (m.status === "rejected") return "rifiutata";
   if (isMissed(m, nowMs)) return "scaduta";
   return "non-disponibile";
+}
+
+/** Detail wording of each outcome; the list shows the same words in capitals. */
+export const OUTCOME_TEXT: Record<MissionOutcome, string> = {
+  completata: "Completata",
+  scaduta: "Scaduta",
+  rifiutata: "Rifiutata",
+  "non-disponibile": "Non più disponibile",
+};
+
+/** Status label of an ARCHIVIO card: "COMPLETATA", "RIFIUTATA", "SCADUTA", "NON PIÙ DISPONIBILE". */
+export function archiveLabel(m: MissionCard, nowMs: number): string {
+  return OUTCOME_TEXT[missionOutcome(m, nowMs)].toUpperCase();
 }
 
 const hourMinute = new Intl.DateTimeFormat("it-IT", {

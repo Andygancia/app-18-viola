@@ -49,7 +49,7 @@ describe("filterMissions", () => {
     card(7, { status: "rejected", expiresAt: past }),
   ];
   const ids = (f: "attive" | "revisione" | "archivio") =>
-    filterMissions(cards, f, now).map((m) => m.assignmentId);
+    filterMissions(cards, f, now, false).map((m) => m.assignmentId);
 
   it("attive: todo or rejected, active, not expired (rejected-but-active included)", () => {
     expect(ids("attive").sort()).toEqual([1, 2]);
@@ -67,12 +67,19 @@ describe("filterMissions", () => {
       card(9, { status: "approved" }),
       card(8, { status: "approved" }),
     ];
-    const out = filterMissions(list, "archivio", now).map((m) => m.assignmentId);
+    const out = filterMissions(list, "archivio", now, false).map((m) => m.assignmentId);
     expect(out).toEqual([2, 1, 9, 8]);
+  });
+  it("closed evening: attive is empty and everything not pending is archived", () => {
+    const closedIds = (f: "attive" | "revisione" | "archivio") =>
+      filterMissions(cards, f, now, true).map((m) => m.assignmentId);
+    expect(closedIds("attive")).toEqual([]);
+    expect(closedIds("revisione")).toEqual([3]);
+    expect(closedIds("archivio").sort()).toEqual([1, 2, 4, 5, 6, 7]);
   });
   it("does not mutate the input", () => {
     const copy = [...cards];
-    filterMissions(cards, "archivio", now);
+    filterMissions(cards, "archivio", now, false);
     expect(cards).toEqual(copy);
   });
 });
@@ -85,10 +92,19 @@ describe("filterCounts", () => {
       card(3, { status: "approved" }),
       card(4, { expiresAt: past }),
     ];
-    expect(filterCounts(cards, now)).toEqual({ attive: 1, revisione: 1, archivio: 2 });
+    expect(filterCounts(cards, now, false)).toEqual({ attive: 1, revisione: 1, archivio: 2 });
+  });
+  it("closed evening: no active count, the doable ones move to archivio", () => {
+    const cards = [
+      card(1),
+      card(2, { status: "pending" }),
+      card(3, { status: "approved" }),
+      card(4, { expiresAt: past }),
+    ];
+    expect(filterCounts(cards, now, true)).toEqual({ attive: 0, revisione: 1, archivio: 3 });
   });
   it("is all zeros when empty", () => {
-    expect(filterCounts([], now)).toEqual({ attive: 0, revisione: 0, archivio: 0 });
+    expect(filterCounts([], now, false)).toEqual({ attive: 0, revisione: 0, archivio: 0 });
   });
 });
 

@@ -11,8 +11,8 @@ import {
   missionNumber,
   type MissionFilter,
 } from "@/lib/missions/filters";
+import { archiveLabel, missionOutcome, type MissionOutcome } from "@/lib/missions/detail";
 import type { MissionCard } from "@/lib/missions/load";
-import { isMissed } from "@/lib/missions/timing";
 import type { Phase } from "@/lib/types";
 
 const CHIPS: { f: MissionFilter; label: string }[] = [
@@ -29,10 +29,16 @@ const CLOCK_COLOR: Record<TimerStage, string> = {
   expired: "text-vv-ko",
 };
 
+const ARCHIVE_COLOR: Record<MissionOutcome, string> = {
+  completata: "text-vv-ok",
+  rifiutata: "text-vv-ko/80",
+  scaduta: "text-vv-ko/80",
+  "non-disponibile": "text-vv-text2",
+};
+
 function CardRow({ m, filter, nowMs, teamName }: { m: MissionCard; filter: MissionFilter; nowMs: number; teamName: string | null }) {
   const rejected = m.status === "rejected" && filter === "attive";
   const remaining = m.expiresAt ? Date.parse(m.expiresAt) - nowMs : null;
-  const missed = isMissed(m, nowMs);
 
   let border = "border-transparent";
   if (filter === "attive") {
@@ -59,19 +65,13 @@ function CardRow({ m, filter, nowMs, teamName }: { m: MissionCard; filter: Missi
       </span>
     );
   } else if (filter === "archivio") {
-    if (m.status === "approved") {
-      status = (
-        <span className="flex items-center gap-1.5 text-vv-ok">
-          <IconCheck size={14} />COMPLETATA
-        </span>
-      );
-    } else if (!m.active && m.status === "todo") {
-      status = <span className="text-vv-text2">DISATTIVATA</span>;
-    } else if (missed || m.status === "rejected") {
-      status = <span className="text-vv-ko/80">SCADUTA</span>;
-    } else {
-      status = <span className="text-vv-text2">DISATTIVATA</span>;
-    }
+    const outcome = missionOutcome(m, nowMs);
+    status = (
+      <span className={`flex items-center gap-1.5 ${ARCHIVE_COLOR[outcome]}`}>
+        {outcome === "completata" && <IconCheck size={14} />}
+        {archiveLabel(m, nowMs)}
+      </span>
+    );
   }
 
   const showClock = filter === "attive" && !rejected && remaining !== null;
@@ -126,8 +126,10 @@ export function MissionListVV({
   teamName: string | null;
 }) {
   const nowMs = useServerNow(serverNow);
-  const counts = filterCounts(missions, nowMs);
-  const list = filterMissions(missions, filter, nowMs);
+  // Same rule as the detail page: once the evening is over nothing is active any more.
+  const closed = phase === "finished";
+  const counts = filterCounts(missions, nowMs, closed);
+  const list = filterMissions(missions, filter, nowMs, closed);
 
   return (
     <div className="flex flex-col">

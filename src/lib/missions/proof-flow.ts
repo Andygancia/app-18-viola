@@ -7,7 +7,6 @@ export function proofFlowOpen(s: {
   previewOpen: boolean;
   sending: boolean;
   success: boolean;
-  finalError: boolean;
 }): boolean {
   return s.previewOpen || s.sending || s.success;
 }

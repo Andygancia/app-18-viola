@@ -10,6 +10,7 @@ import {
   formatReleaseTime,
   missionOutcome,
   missionView,
+  OUTCOME_TEXT,
   type MissionOutcome,
 } from "@/lib/missions/detail";
 import { missionNumber } from "@/lib/missions/filters";
@@ -27,12 +28,12 @@ const OUTCOME: Record<MissionOutcome, ReactNode> = {
   completata: (
     <span className="inline-flex items-center gap-1 text-vv-ok">
       <IconCheck size={14} />
-      Completata
+      {OUTCOME_TEXT.completata}
     </span>
   ),
-  scaduta: <span className="text-vv-ko/80">Scaduta</span>,
-  rifiutata: <span className="text-vv-ko/80">Rifiutata</span>,
-  "non-disponibile": <span className="text-vv-text2">Non più disponibile</span>,
+  scaduta: <span className="text-vv-ko/80">{OUTCOME_TEXT.scaduta}</span>,
+  rifiutata: <span className="text-vv-ko/80">{OUTCOME_TEXT.rifiutata}</span>,
+  "non-disponibile": <span className="text-vv-text2">{OUTCOME_TEXT["non-disponibile"]}</span>,
 };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {

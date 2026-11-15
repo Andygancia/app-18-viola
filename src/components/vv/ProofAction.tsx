@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createSubmission } from "@/app/(guest)/home/actions";
 import { IconClock } from "@/components/vv/icons";
@@ -72,6 +73,8 @@ export function ProofAction({
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [success, setSuccess] = useState<SubmissionStatus | null>(null);
+  /** No session in the browser: retrying cannot help, the guest has to log in again. */
+  const [signedOut, setSignedOut] = useState(false);
   /** Synchronous double-tap guard: state updates land a render later than a second tap. */
   const busyRef = useRef(false);
 
@@ -79,7 +82,6 @@ export function ProofAction({
     previewOpen: !!prepared,
     sending,
     success: !!success,
-    finalError: !!finalError,
   });
   useEffect(() => {
     onFlowChange?.(flowOpen);
@@ -136,7 +138,7 @@ export function ProofAction({
       const { data } = await supabase.auth.getSession();
       const session = data.session;
       if (!session) {
-        setFailed(true);
+        setSignedOut(true);
         return;
       }
       const out = await sendProof({
@@ -191,6 +193,7 @@ export function ProofAction({
     setPrepared(null);
     setFailed(false);
     setFinalError(null);
+    setSignedOut(false);
   }
 
   if (success) return <ProofSuccess status={success} points={points} />;
@@ -213,6 +216,7 @@ export function ProofAction({
           progress={progress}
           failed={failed}
           finalError={finalError}
+          signedOut={signedOut}
           reading={reading}
           onSend={sendPhoto}
           onRetake={pickPhoto}
@@ -266,6 +270,7 @@ function PreviewScreen({
   progress,
   failed,
   finalError,
+  signedOut,
   reading,
   onSend,
   onRetake,
@@ -279,6 +284,7 @@ function PreviewScreen({
   progress: number;
   failed: boolean;
   finalError: FinalError | null;
+  signedOut: boolean;
   reading: boolean;
   onSend: () => void;
   onRetake: () => void;
@@ -319,7 +325,14 @@ function PreviewScreen({
         alt="Anteprima della foto"
         className="min-h-0 w-full flex-1 rounded-[14px] border border-vv-violet/35 bg-vv-card object-contain"
       />
-      {finalError ? (
+      {signedOut ? (
+        <p role="alert" className="text-center text-sm text-vv-ko">
+          Non riusciamo a trovare il tuo profilo.{" "}
+          <Link href="/login" className="text-vv-lilac underline">
+            Accedi di nuovo
+          </Link>
+        </p>
+      ) : finalError ? (
         <p role="alert" className="text-center text-sm text-vv-ko">
           {MESSAGES[finalError]}
         </p>

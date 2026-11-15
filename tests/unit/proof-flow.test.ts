@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { proofFlowOpen } from "@/lib/missions/proof-flow";
 
-const idle = { previewOpen: false, sending: false, success: false, finalError: false };
+const idle = { previewOpen: false, sending: false, success: false };
 
 describe("proofFlowOpen", () => {
   it("is closed when idle", () => {
@@ -14,11 +14,12 @@ describe("proofFlowOpen", () => {
     expect(proofFlowOpen({ ...idle, success: true })).toBe(true);
   });
 
-  it("keeps a final error on screen inside the photo preview", () => {
-    expect(proofFlowOpen({ ...idle, previewOpen: true, finalError: true })).toBe(true);
+  it("a final error without a preview (no-photo missions) leaves only idle state, so the flow is closed", () => {
+    // After a final error: no preview, not sending, no success.
+    expect(proofFlowOpen({ previewOpen: false, sending: false, success: false })).toBe(false);
   });
 
-  it("releases the screen on a final error without a preview (no-photo missions)", () => {
-    expect(proofFlowOpen({ ...idle, finalError: true })).toBe(false);
+  it("a final error inside the photo preview keeps the flow open while the preview stays", () => {
+    expect(proofFlowOpen({ ...idle, previewOpen: true })).toBe(true);
   });
 });

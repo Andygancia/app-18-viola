@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatReleaseTime, missionOutcome, missionView } from "@/lib/missions/detail";
+import { archiveLabel, formatReleaseTime, missionOutcome, missionView, OUTCOME_TEXT } from "@/lib/missions/detail";
 import type { MissionCard } from "@/lib/missions/load";
 
 const now = Date.parse("2026-12-01T20:00:00Z");
@@ -51,6 +51,30 @@ describe("missionOutcome", () => {
     expect(missionOutcome(card({ expiresAt: past }), now)).toBe("scaduta");
     // Still open but the evening closed: no longer available.
     expect(missionOutcome(card(), now)).toBe("non-disponibile");
+  });
+});
+
+describe("archiveLabel (list) matches the detail outcome", () => {
+  const cases: [string, Partial<MissionCard>, string][] = [
+    ["approved", { status: "approved" }, "COMPLETATA"],
+    ["rejected + expired", { status: "rejected", expiresAt: past }, "RIFIUTATA"],
+    ["rejected + inactive", { status: "rejected", active: false }, "RIFIUTATA"],
+    ["todo expired", { expiresAt: past }, "SCADUTA"],
+    ["todo inactive", { active: false }, "NON PIÙ DISPONIBILE"],
+    ["todo when closed", {}, "NON PIÙ DISPONIBILE"],
+  ];
+  it.each(cases)("%s", (_name, over, label) => {
+    const m = card(over);
+    expect(archiveLabel(m, now)).toBe(label);
+    expect(archiveLabel(m, now)).toBe(OUTCOME_TEXT[missionOutcome(m, now)].toUpperCase());
+  });
+  it("keeps the detail wording", () => {
+    expect(OUTCOME_TEXT).toEqual({
+      completata: "Completata",
+      scaduta: "Scaduta",
+      rifiutata: "Rifiutata",
+      "non-disponibile": "Non più disponibile",
+    });
   });
 });
 
