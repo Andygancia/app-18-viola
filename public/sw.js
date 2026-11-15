@@ -1,6 +1,115 @@
 // Service worker: shows web push notifications and focuses/opens the app on tap.
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+// Static asset cache + offline page. The classification below mirrors src/lib/sw/rules.ts
+// (keep the two in sync). The SW never caches HTML with data, RSC, /api or other origins.
+const CACHE_NAME = "vv18-static-v1";
+const ASSET_PATHS = [
+  "/offline",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png",
+  "/apple-touch-icon.png",
+  "/manifest.webmanifest",
+];
+
+function classifyRequest(input) {
+  if (input.method !== "GET") return "bypass";
+  let url;
+  try {
+    url = new URL(input.url);
+  } catch {
+    return "bypass";
+  }
+  if (url.origin !== input.origin) return "bypass";
+  if (url.searchParams.has("_rsc")) return "bypass";
+  for (const name of Object.keys(input.headers)) {
+    if (name.toLowerCase() === "rsc") return "bypass";
+  }
+  const path = url.pathname;
+  if (path.startsWith("/api/")) return "bypass";
+  if (path.startsWith("/_next/static/")) return "static";
+  if (ASSET_PATHS.includes(path)) return "asset";
+  if (input.mode === "navigate") return "navigate";
+  return "bypass";
+}
+
+function staleCacheNames(names, current) {
+  return names.filter((n) => n.startsWith("vv18-") && n !== current);
+}
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSET_PATHS))
+      .catch(() => {}),
+  );
+});
+
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(staleCacheNames(names, CACHE_NAME).map((n) => caches.delete(n))))
+      .catch(() => {})
+      .then(() => self.clients.claim()),
+  ),
+);
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const headers = {};
+  request.headers.forEach((value, key) => {
+    headers[key] = value;
+  });
+  const kind = classifyRequest({
+    url: request.url,
+    method: request.method,
+    mode: request.mode,
+    origin: self.location.origin,
+    headers,
+  });
+  if (kind === "bypass") return;
+
+  if (kind === "static") {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(request).then(
+          (hit) =>
+            hit ||
+            fetch(request).then((response) => {
+              if (response.ok) cache.put(request, response.clone());
+              return response;
+            }),
+        ),
+      ),
+    );
+  } else if (kind === "asset") {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(request).then((hit) => {
+          const refresh = fetch(request).then((response) => {
+            if (response.ok) cache.put(request, response.clone());
+            return response;
+          });
+          if (hit) {
+            refresh.catch(() => {});
+            return hit;
+          }
+          return refresh;
+        }),
+      ),
+    );
+  } else {
+    event.respondWith(
+      fetch(request).catch(() =>
+        caches.open(CACHE_NAME).then((cache) =>
+          cache.match("/offline").then((hit) => hit || Response.error()),
+        ),
+      ),
+    );
+  }
+});
 
 self.addEventListener("push", (event) => {
   let data = {};
