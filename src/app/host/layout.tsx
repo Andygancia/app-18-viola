@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { PendingCount } from "@/components/host/PendingCount";
+import { logoutAction } from "@/app/login/actions";
 import { requireHost } from "@/lib/auth/require-host";
 
 const LINKS = [
@@ -42,6 +43,14 @@ export default function HostLayout({ children }: LayoutProps<"/host">) {
             )}
           </Link>
         ))}
+        <form action={logoutAction} className="ml-auto">
+          <button
+            type="submit"
+            className="rounded-full border border-red-300 bg-white px-3 py-1.5 text-sm text-red-700"
+          >
+            Esci
+          </button>
+        </form>
       </nav>
       <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
         <HostGuard>{children}</HostGuard>
