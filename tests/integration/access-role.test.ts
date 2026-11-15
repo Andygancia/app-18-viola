@@ -121,4 +121,21 @@ describe("access user type", () => {
       .eq("evening_id", res.id);
     expect(data).toEqual([{ display_name: "Anna" }]);
   });
+
+  it("an access user can read the guest list with presence fields", async () => {
+    const x = await createGuest("Porta", { role: "access" });
+    await createGuest("Anna");
+    await createGuest("Bruno", { checkedIn: false });
+    const { data, error } = await x.client
+      .from("profiles")
+      .select("display_name, nickname, checked_in_at, role, is_host, disabled_at")
+      .eq("role", "guest")
+      .eq("is_host", false)
+      .is("disabled_at", null);
+    expect(error).toBeNull();
+    const byName = Object.fromEntries((data ?? []).map((r) => [r.display_name, r.checked_in_at]));
+    expect(Object.keys(byName).sort()).toEqual(["Anna", "Bruno"]);
+    expect(byName.Anna).not.toBeNull();
+    expect(byName.Bruno).toBeNull();
+  });
 });

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { AccessTabBar } from "@/components/access/AccessTabBar";
 import { WakeLock } from "@/components/access/WakeLock";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
@@ -30,8 +31,8 @@ async function AccessContent() {
       <WakeLock />
       {/* The screen stays on, so refresh through the proxy: a disabled account is signed out. */}
       <AutoRefresh seconds={30} />
-      <h1 className="vv-logo text-5xl">VV18</h1>
-      <div className="w-full max-w-xs rounded-3xl bg-white p-5 shadow-[0_0_60px_rgba(168,85,247,0.25)]">
+      <h1 className="vv-logo text-4xl">VV18</h1>
+      <div className="w-full max-w-[min(18rem,42dvh)] rounded-3xl bg-white p-4 shadow-[0_0_60px_rgba(168,85,247,0.25)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={dataUrl} alt="QR code per entrare" width={512} height={512} className="h-auto w-full" />
       </div>
@@ -47,11 +48,12 @@ async function AccessContent() {
 
 export default function AccessPage() {
   return (
-    <main className="flex min-h-dvh flex-1 flex-col items-center justify-center gap-8 vv-theme px-4 py-10 text-center">
+    <main className="flex min-h-dvh flex-1 flex-col items-center justify-center gap-6 vv-theme px-4 pb-20 pt-6 text-center">
       <VvBodyTheme />
       <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
         <AccessContent />
       </Suspense>
+      <AccessTabBar />
     </main>
   );
 }
