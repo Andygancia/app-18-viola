@@ -23,7 +23,8 @@ export function BonusAdmin({ guests, history }: { guests: Guest[]; history: Hist
   const [isError, setIsError] = useState(false);
   const { pending, error, run } = useSafeTransition();
 
-  const allSelected = guests.length > 0 && selected.size === guests.length;
+  const allSelected = guests.length > 0 && guests.every((g) => selected.has(g.id));
+  const selectedIds = [...selected].filter((id) => guests.some((g) => g.id === id));
 
   function toggle(id: string) {
     const next = new Set(selected);
@@ -36,7 +37,7 @@ export function BonusAdmin({ guests, history }: { guests: Guest[]; history: Hist
     e.preventDefault();
     setMessage(null);
     run(async () => {
-      const res = await awardBonus([...selected], Number(points));
+      const res = await awardBonus(selectedIds, Number(points));
       if (res.error) {
         setIsError(true);
         setMessage(res.error);
@@ -85,7 +86,7 @@ export function BonusAdmin({ guests, history }: { guests: Guest[]; history: Hist
         </label>
         <button
           type="submit"
-          disabled={pending || selected.size === 0}
+          disabled={pending || selectedIds.length === 0}
           className="rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
         >
           Assegna
@@ -119,6 +120,7 @@ export function BonusAdmin({ guests, history }: { guests: Guest[]; history: Hist
                   disabled={pending}
                   onClick={() => {
                     if (!window.confirm("Annullare questo bonus?")) return;
+                    setMessage(null);
                     run(() => revokeBonus(h.id));
                   }}
                 >
@@ -127,6 +129,11 @@ export function BonusAdmin({ guests, history }: { guests: Guest[]; history: Hist
               </li>
             ))}
           </ul>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
+          </p>
         )}
       </section>
     </>

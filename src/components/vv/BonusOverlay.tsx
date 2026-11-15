@@ -47,12 +47,14 @@ function particleStyle(p: (typeof PARTICLES)[number]): CSSProperties {
 export function BonusOverlay({ points, onDone }: { points: number; onDone: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const played = useRef(false);
+  const mountedAt = useRef(0);
   const doneRef = useRef(onDone);
   useEffect(() => {
     doneRef.current = onDone;
   });
 
   useEffect(() => {
+    mountedAt.current = performance.now();
     const d = ref.current;
     if (d && !d.open) {
       try {
@@ -72,7 +74,9 @@ export function BonusOverlay({ points, onDone }: { points: number; onDone: () =>
   return (
     <dialog
       ref={ref}
-      onClick={onDone}
+      onClick={() => {
+        if (performance.now() - mountedAt.current > 400) onDone();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onDone();

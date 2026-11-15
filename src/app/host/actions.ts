@@ -372,6 +372,9 @@ export async function awardBonus(
   points: number,
 ): Promise<{ error: string | null }> {
   await requireHostForAction();
+  if (!Array.isArray(userIds) || !userIds.every((u) => typeof u === "string" && UUID_RE.test(u))) {
+    return { error: BONUS_MESSAGES.invalid_guest };
+  }
   const { error } = await awardBonusCore(createAdminClient(), userIds, points);
   revalidatePath("/host", "layout");
   return { error: error ? BONUS_MESSAGES[error] : null };
@@ -379,6 +382,7 @@ export async function awardBonus(
 
 export async function revokeBonus(id: number): Promise<void> {
   await requireHostForAction();
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) fail("invalid");
   await revokeBonusCore(createAdminClient(), id);
   revalidatePath("/host", "layout");
 }
