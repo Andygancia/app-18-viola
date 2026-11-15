@@ -11,8 +11,8 @@ L'autista della navetta deve sapere chi è già arrivato e chi manca, senza acce
 
 ## Proposte dell'assistente (non contestate dall'host)
 
-- **Contatori:** "N PRESENTI · M DA ARRIVARE".
-- **Elenchi:** prima "DA ARRIVARE", poi "PRESENTI", ciascuno in ordine alfabetico.
+- **Contatori:** "N PRESENTI · M NON ANCORA ARRIVATI".
+- **Elenchi:** prima "NON ANCORA ARRIVATI" (pallino arancione), poi "PRESENTI" (pallino verde), ciascuno in ordine alfabetico.
 - **Nome:** si mostra il nome vero (`display_name`), con il soprannome tra parentesi se esiste.
 - **Chi conta:** solo gli invitati (`role = 'guest'`, non host). Gli altri account Accesso e gli invitati disabilitati non compaiono.
 - **Presente:** `checked_in_at` non nullo, cioè chi è entrato nell'app o è stato segnato dall'host.

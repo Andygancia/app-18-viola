@@ -8,7 +8,19 @@ import { splitPresence } from "@/lib/access/presence";
 import { postLoginPath } from "@/lib/auth/destination";
 import { createClient } from "@/lib/supabase/server";
 
-function Section({ title, names, empty }: { title: string; names: string[]; empty: string }) {
+function Section({
+  title,
+  names,
+  empty,
+  dot,
+}: {
+  title: string;
+  names: string[];
+  empty: string;
+  /** Status dot colour: green for present, orange for not yet arrived. */
+  dot: "ok" | "warn";
+}) {
+  const dotClass = dot === "ok" ? "bg-vv-ok" : "bg-vv-warn";
   return (
     <section className="flex flex-col gap-2">
       <h2 className="font-vv-mono text-xs tracking-widest text-vv-text2">{title}</h2>
@@ -16,8 +28,12 @@ function Section({ title, names, empty }: { title: string; names: string[]; empt
         <p className="text-sm text-vv-text2">{empty}</p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {names.map((n) => (
-            <li key={n} className="rounded-xl bg-vv-card px-4 py-3 font-vv-sans text-base text-vv-text">
+          {names.map((n, i) => (
+            <li
+              key={`${i}-${n}`}
+              className="flex items-center gap-3 rounded-xl bg-vv-card px-4 py-3 font-vv-sans text-base text-vv-text"
+            >
+              <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${dotClass}`} />
               {n}
             </li>
           ))}
@@ -56,11 +72,11 @@ async function PresentiContent() {
       <header className="flex flex-col gap-1">
         <h1 className="vv-logo text-4xl">VV18</h1>
         <p className="font-vv-mono text-sm tracking-widest text-vv-text">
-          {present.length} PRESENTI · {missing.length} DA ARRIVARE
+          {present.length} PRESENTI · {missing.length} NON ANCORA ARRIVATI
         </p>
       </header>
-      <Section title="DA ARRIVARE" names={missing} empty="Nessuno da aspettare." />
-      <Section title="PRESENTI" names={present} empty="Ancora nessuno." />
+      <Section title="NON ANCORA ARRIVATI" names={missing} empty="Nessuno da aspettare." dot="warn" />
+      <Section title="PRESENTI" names={present} empty="Ancora nessuno." dot="ok" />
     </>
   );
 }
