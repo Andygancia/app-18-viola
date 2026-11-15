@@ -13,6 +13,12 @@ export type MissionCard = {
   status: MissionStatus;
   releasedAt: string | null;
   expiresAt: string | null;
+  /** Planned duration of the mission (missions.duration_minutes); null when untimed or deadline-only. */
+  durationMinutes: number | null;
+  /** Photo of the caller's own latest submission (a teammate's photo is not readable). */
+  myPhotoPath: string | null;
+  /** The mission points once approved, else 0. */
+  pointsAwarded: number;
 };
 
 export type MissionData = {
@@ -24,7 +30,15 @@ export type MissionData = {
   teamName: string | null;
 };
 
-type Sub = { assignment_id: number; status: "pending" | "approved" | "rejected"; created_at: string | null };
+type Sub = {
+  assignment_id: number;
+  status: "pending" | "approved" | "rejected";
+  created_at: string | null;
+  submitted_by: string;
+  photo_path: string | null;
+};
+
+const createdMs = (s: Sub) => new Date(s.created_at ?? 0).getTime();
 
 /**
  * The guest's own missions: their individual/specific assignments and their team's.
@@ -36,7 +50,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     client
       .from("assignments")
       .select(
-        "id, user_id, group_id, released_at, expires_at, missions(kind, title, description, points, requires_photo, active)",
+        "id, user_id, group_id, released_at, expires_at, missions(kind, title, description, points, requires_photo, active, duration_minutes)",
       )
       .order("id"),
     client.from("group_members").select("user_id, group_id, profiles(display_name, nickname), groups(name)"),
@@ -49,7 +63,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
   const ids = rows.map((r) => r.id as number);
 
   const subsRes = ids.length
-    ? await client.from("submissions").select("assignment_id, status, created_at").in("assignment_id", ids)
+    ? await client.from("submissions").select("assignment_id, status, created_at, submitted_by, photo_path").in("assignment_id", ids)
     : { data: [] as Sub[] };
   const subs = (subsRes.data ?? []) as Sub[];
 
@@ -63,9 +77,15 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
           points: number;
           requires_photo: boolean;
           active: boolean;
+          duration_minutes: number | null;
         }
       | null;
     if (!m) continue;
+    const rowSubs = subs.filter((s) => s.assignment_id === r.id);
+    const status = deriveMissionStatus(rowSubs);
+    const myLatest = rowSubs
+      .filter((s) => s.submitted_by === userId)
+      .reduce<Sub | null>((a, b) => (a === null || createdMs(b) > createdMs(a) ? b : a), null);
     data[m.kind].push({
       assignmentId: r.id as number,
       title: m.title ?? "",
@@ -74,9 +94,12 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
       requiresPhoto: m.requires_photo,
       active: m.active,
       kind: m.kind,
-      status: deriveMissionStatus(subs.filter((s) => s.assignment_id === r.id)),
+      status,
       releasedAt: (r.released_at as string | null) ?? null,
       expiresAt: (r.expires_at as string | null) ?? null,
+      durationMinutes: m.duration_minutes ?? null,
+      myPhotoPath: myLatest?.photo_path ?? null,
+      pointsAwarded: status === "approved" ? m.points : 0,
     });
   }
   for (const gm of members) {
@@ -92,4 +115,19 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     if (p) data.teammates.push(publicName(p));
   }
   return data;
+}
+
+/**
+ * One of the guest's missions by assignment id, with their team; null when it is not theirs
+ * or their team's (the same filtering as loadMissions, so a host gets null for others' missions).
+ */
+export async function loadMission(
+  client: SupabaseClient,
+  userId: string,
+  assignmentId: number,
+): Promise<{ card: MissionCard; teamName: string | null; teammates: string[] } | null> {
+  const data = await loadMissions(client, userId);
+  const card = [...data.individual, ...data.specific, ...data.group].find((m) => m.assignmentId === assignmentId);
+  if (!card) return null;
+  return { card, teamName: data.teamName, teammates: data.teammates };
 }

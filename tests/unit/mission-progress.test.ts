@@ -14,6 +14,9 @@ function card(status: MissionCard["status"], id: number, kind: MissionCard["kind
     status,
     releasedAt: null,
     expiresAt: null,
+    durationMinutes: null,
+    myPhotoPath: null,
+    pointsAwarded: 0,
   };
 }
 

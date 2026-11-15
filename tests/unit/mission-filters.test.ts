@@ -18,6 +18,9 @@ function card(id: number, over: Partial<MissionCard> = {}): MissionCard {
     status: "todo",
     releasedAt: null,
     expiresAt: null,
+    durationMinutes: null,
+    myPhotoPath: null,
+    pointsAwarded: 0,
     ...over,
   };
 }
