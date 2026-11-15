@@ -112,3 +112,32 @@ export const IconPodium = makeIcon(
     <path d="M9 21V9h6v12M3 21v-7h6M15 21v-5h6v5M2 21h20" />
   </>,
 );
+
+/** Crosshair: individual missions. */
+export const IconTarget = makeIcon(
+  "IconTarget",
+  <>
+    <circle cx="12" cy="12" r="8" />
+    <circle cx="12" cy="12" r="2" />
+    <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+  </>,
+);
+
+/** Open padlock: secret (specific) missions. */
+export const IconUnlock = makeIcon(
+  "IconUnlock",
+  <>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 7.5-2" />
+  </>,
+);
+
+/** Two people: group missions. */
+export const IconGroup = makeIcon(
+  "IconGroup",
+  <>
+    <circle cx="9" cy="8" r="3" />
+    <circle cx="17" cy="9" r="2.5" />
+    <path d="M3 20a6 6 0 0 1 12 0M15 20a4.5 4.5 0 0 1 6-4" />
+  </>,
+);

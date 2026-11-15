@@ -4,10 +4,13 @@ import { Suspense, type ReactNode } from "react";
 import { NotificationListener } from "@/components/guest/NotificationListener";
 import { PhaseListener } from "@/components/guest/PhaseListener";
 import { GuestHeader } from "@/components/vv/GuestHeader";
+import { MissionAlarm } from "@/components/vv/MissionAlarm";
 import { TabBar } from "@/components/vv/TabBar";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { isPasskeyConfigured } from "@/lib/auth/passkey";
 import { isLeaderboardLocked } from "@/lib/live-settings";
+import { flattenMissions } from "@/lib/missions/active";
+import { loadMissions } from "@/lib/missions/load";
 import { createClient } from "@/lib/supabase/server";
 import type { Phase } from "@/lib/types";
 
@@ -47,7 +50,7 @@ async function Shell({ children }: { children: ReactNode }) {
 
   const phase = settings.phase as Phase;
   const leaderboardLocked = isLeaderboardLocked(settings);
-  const [avatarUrl, points] = await Promise.all([
+  const [avatarUrl, points, missions] = await Promise.all([
     profile.avatar_path
       ? supabase.storage
           .from("avatars")
@@ -58,6 +61,10 @@ async function Shell({ children }: { children: ReactNode }) {
     phase === "arrival"
       ? Promise.resolve(null)
       : supabase.rpc("my_points").then((r) => (typeof r.data === "number" ? r.data : 0)),
+    // The mission alarm: only during missions, only for guests who finished the first access.
+    phase === "missions" && profile.nickname && profile.role !== "access"
+      ? loadMissions(supabase, auth.user.id)
+      : Promise.resolve(null),
   ]);
 
   return (
@@ -77,6 +84,13 @@ async function Shell({ children }: { children: ReactNode }) {
       {/* Clears the fixed tab bar (64 px) plus the phone's home-indicator area. */}
       <div className="flex flex-1 flex-col pb-[calc(80px+env(safe-area-inset-bottom))]">{children}</div>
       <TabBar leaderboardLocked={leaderboardLocked} />
+      {missions && (
+        <MissionAlarm
+          missions={flattenMissions(missions)}
+          serverNow={new Date().toISOString()}
+          teamName={missions.teamName}
+        />
+      )}
     </>
   );
 }
