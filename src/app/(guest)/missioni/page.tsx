@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { MissionListVV } from "@/components/vv/MissionListVV";
 import { flattenMissions } from "@/lib/missions/active";
 import { parseFilter } from "@/lib/missions/filters";
@@ -72,7 +73,7 @@ async function MissioniContent({
 export default function MissioniPage({ searchParams }: PageProps<"/missioni">) {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-3 px-4 py-2">
-      <Suspense fallback={<p className="vv-label py-6">Caricamento...</p>}>
+      <Suspense fallback={<PageSkeleton variant="missioni" />}>
         <MissioniContent searchParams={searchParams} />
       </Suspense>
     </main>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { createClient } from "@/lib/supabase/server";
 import type { Phase } from "@/lib/types";
 import { MissionList } from "@/components/guest/MissionList";
@@ -196,7 +197,7 @@ async function HomeContent() {
 export default function HomePage() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-3 px-4 py-2">
-      <Suspense fallback={<p className="vv-label py-6">Caricamento...</p>}>
+      <Suspense fallback={<PageSkeleton variant="home" />}>
         <HomeContent />
       </Suspense>
     </main>

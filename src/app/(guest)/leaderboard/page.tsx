@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { LeaderboardView } from "@/components/LeaderboardView";
 import { IconLock } from "@/components/vv/icons";
@@ -89,7 +90,7 @@ async function LockedLeaderboard({ userId }: { userId: string }) {
 export default function LeaderboardPage() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-3 px-4 py-2">
-      <Suspense fallback={<p className="vv-label py-6">Caricamento...</p>}>
+      <Suspense fallback={<PageSkeleton variant="leaderboard" />}>
         <LeaderboardContent />
       </Suspense>
     </main>
