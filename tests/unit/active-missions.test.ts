@@ -6,6 +6,8 @@ import {
   formatClock,
   kindLabel,
   missionCounters,
+  moreActive,
+  moreArriving,
   timerStage,
 } from "@/lib/missions/active";
 
@@ -116,5 +118,17 @@ describe("formatClock", () => {
     expect(formatClock(8_200)).toBe("00:09");
     expect(formatClock(0)).toBe("00:00");
     expect(formatClock(3_725_000)).toBe("1:02:05");
+  });
+});
+
+describe("more labels", () => {
+  it("uses the singular for one", () => {
+    expect(moreActive(1)).toBe("+1 altra attiva");
+    expect(moreArriving(1)).toBe("+1 altra missione in arrivo");
+  });
+
+  it("uses the plural from two", () => {
+    expect(moreActive(2)).toBe("+2 altre attive");
+    expect(moreArriving(4)).toBe("+4 altre missioni in arrivo");
   });
 });

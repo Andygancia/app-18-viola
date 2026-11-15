@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useServerNow } from "@/lib/client/use-server-now";
-import { activeMissions, formatClock, kindLabel, timerStage } from "@/lib/missions/active";
+import { activeMissions, formatClock, kindLabel, moreArriving, timerStage } from "@/lib/missions/active";
 import type { MissionCard } from "@/lib/missions/load";
 import { markSeen, readSeen, unseenActive } from "@/lib/vv/seen-alarms";
 import { IconGroup, IconTarget, IconUnlock } from "./icons";
@@ -167,7 +167,7 @@ function AlarmBody({
           </Link>
           {more > 0 && (
             <p className="mt-2.5 text-[13px] text-vv-text2">
-              +{more} altre missioni in arrivo
+              {moreArriving(more)}
             </p>
           )}
         </div>

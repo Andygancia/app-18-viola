@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { IconClock } from "@/components/vv/icons";
 import { useServerNow } from "@/lib/client/use-server-now";
-import { activeMissions, formatClock, kindLabel, timerStage, type TimerStage } from "@/lib/missions/active";
+import { activeMissions, formatClock, kindLabel, moreActive, timerStage, type TimerStage } from "@/lib/missions/active";
 import type { MissionCard } from "@/lib/missions/load";
 
 /** The card border follows the mini timer: violet, then warn in the last minute, ko in the last 30 s. */
@@ -69,7 +69,7 @@ export function ActiveMissionCard({
           </span>
         )}
       </div>
-      {more > 0 && <p className="mt-1.5 text-[13px] text-vv-text2">+{more} altre attive</p>}
+      {more > 0 && <p className="mt-1.5 text-[13px] text-vv-text2">{moreActive(more)}</p>}
       <Link href={`/missioni#m-${m.assignmentId}`} className="vv-btn mt-4 w-full">
         APRI MISSIONE
       </Link>

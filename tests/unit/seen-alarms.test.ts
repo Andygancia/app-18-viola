@@ -1,6 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MissionCard } from "@/lib/missions/load";
-import { markSeen, readSeen, unseenActive } from "@/lib/vv/seen-alarms";
+
+// The module keeps an in-memory copy for the session: each test gets a fresh one.
+let readSeen: typeof import("@/lib/vv/seen-alarms").readSeen;
+let markSeen: typeof import("@/lib/vv/seen-alarms").markSeen;
+let unseenActive: typeof import("@/lib/vv/seen-alarms").unseenActive;
+
+beforeEach(async () => {
+  vi.resetModules();
+  ({ readSeen, markSeen, unseenActive } = await import("@/lib/vv/seen-alarms"));
+});
 
 const KEY = "vv18-seen-alarms";
 const now = Date.parse("2026-12-01T20:00:00Z");
@@ -85,6 +94,21 @@ describe("readSeen / markSeen", () => {
     vi.stubGlobal("localStorage", throwing);
     expect(readSeen().size).toBe(0);
     expect(() => markSeen([1])).not.toThrow();
+  });
+
+  it("remembers seen ids for the session when storage throws", () => {
+    vi.stubGlobal("localStorage", throwing);
+    markSeen([4, 7]);
+    expect([...readSeen()].sort((a, b) => a - b)).toEqual([4, 7]);
+    expect(unseenActive([card(4), card(7), card(9)], readSeen(), now).map((m) => m.assignmentId)).toEqual([9]);
+  });
+
+  it("merges stored ids with the session copy", () => {
+    const s = memoryStorage({ [KEY]: JSON.stringify([1]) });
+    vi.stubGlobal("localStorage", s);
+    markSeen([2]);
+    s.data.set(KEY, JSON.stringify([1])); // e.g. another tab rewrote the key
+    expect([...readSeen()].sort((a, b) => a - b)).toEqual([1, 2]);
   });
 
   it("never throws when localStorage does not exist (server)", () => {

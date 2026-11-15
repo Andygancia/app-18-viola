@@ -59,3 +59,13 @@ export function formatClock(ms: number): string {
   const ss = String(total % 60).padStart(2, "0");
   return h >= 1 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
+
+/** "+N altre attive" under the Home card; singular for one. */
+export function moreActive(n: number): string {
+  return n === 1 ? "+1 altra attiva" : `+${n} altre attive`;
+}
+
+/** "+N altre missioni in arrivo" under the alarm; singular for one. */
+export function moreArriving(n: number): string {
+  return n === 1 ? "+1 altra missione in arrivo" : `+${n} altre missioni in arrivo`;
+}
