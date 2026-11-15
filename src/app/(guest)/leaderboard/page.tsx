@@ -3,13 +3,21 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { AutoRefresh } from "@/components/AutoRefresh";
-import { LeaderboardView } from "@/components/LeaderboardView";
 import { IconLock } from "@/components/vv/icons";
+import { LeaderboardReveal } from "@/components/vv/LeaderboardReveal";
+import { Podium } from "@/components/vv/Podium";
 import type { LeaderboardRow } from "@/lib/leaderboard";
 import type { MissionData } from "@/lib/missions/load";
 import { countMissionProgress } from "@/lib/missions/progress";
 import { signAvatarUrls } from "@/lib/profile/avatars";
-import { getAuthUser, getMyMissions, getMyPoints, getMyProfile, getSupabase } from "@/lib/guest/request-data";
+import {
+  getAuthUser,
+  getEventSettings,
+  getMyMissions,
+  getMyPoints,
+  getMyProfile,
+  getSupabase,
+} from "@/lib/guest/request-data";
 
 const EMPTY_MISSIONS: MissionData = { individual: [], specific: [], group: [], teammates: [], teamName: null };
 
@@ -26,9 +34,10 @@ async function LeaderboardContent() {
     void getMyPoints();
     void getMyMissions();
   }
-  const [me, urls] = await Promise.all([
+  const [me, urls, settings] = await Promise.all([
     user ? getMyProfile() : Promise.resolve(null),
     signAvatarUrls(supabase, rows.map((r) => r.avatar_path)),
+    getEventSettings(),
   ]);
   if (me && !me.is_host && me.role === "access") redirect("/accesso");
   // First access: the nickname setup lives on Home (the layout shows no shell yet).
@@ -38,15 +47,20 @@ async function LeaderboardContent() {
   return (
     <>
       <AutoRefresh seconds={30} />
-      <h1 className="vv-label">Classifica</h1>
+      <h1 className="vv-label">{settings?.phase === "finished" ? "CLASSIFICA FINALE" : "CLASSIFICA"}</h1>
       {hidden && user ? (
         <LockedLeaderboard />
       ) : error ? (
         <p role="alert" className="vv-card text-vv-ko">
           Non riusciamo a caricare la classifica.
         </p>
+      ) : withUrls.length === 0 ? (
+        // No intro without a podium: it shows once players are in the ranking.
+        <p className="text-vv-text2">Nessun invitato in classifica.</p>
       ) : (
-        <LeaderboardView rows={withUrls} currentUserId={user?.id} tone="vv" />
+        <LeaderboardReveal>
+          <Podium rows={withUrls} currentUserId={user?.id} animate />
+        </LeaderboardReveal>
       )}
     </>
   );

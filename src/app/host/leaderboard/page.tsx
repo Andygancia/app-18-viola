@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { LeaderboardView } from "@/components/LeaderboardView";
 import { ToggleButton } from "@/components/host/ToggleButton";
+import { Podium } from "@/components/vv/Podium";
 import { requireHost } from "@/lib/auth/require-host";
 import type { LeaderboardRow } from "@/lib/leaderboard";
 import { signAvatarUrls } from "@/lib/profile/avatars";
@@ -22,7 +23,7 @@ async function HostLeaderboardContent({
   const { proiettore } = await searchParams;
   const [{ data }, { data: settings }] = await Promise.all([
     supabase.rpc("leaderboard"),
-    supabase.from("event_settings").select("leaderboard_visible").eq("id", 1).maybeSingle(),
+    supabase.from("event_settings").select("leaderboard_visible, phase").eq("id", 1).maybeSingle(),
   ]);
   const raw = (data ?? []) as LeaderboardRow[];
   const urls = await signAvatarUrls(supabase, raw.map((r) => r.avatar_path));
@@ -30,15 +31,26 @@ async function HostLeaderboardContent({
 
   if (proiettore === "1") {
     return (
-      <div className="fixed inset-0 z-50 overflow-auto bg-zinc-900 p-8 text-white">
+      // Self-contained VV18 dark screen: fixed over the host shell, so no other host page changes.
+      <div className="vv-theme fixed inset-0 z-50 overflow-auto p-8">
         <AutoRefresh seconds={15} />
-        <div className="mb-6 flex items-center justify-between">
-          <h1 className="text-6xl font-bold">Classifica</h1>
-          <Link href="/host/leaderboard" className="rounded border border-zinc-500 px-3 py-1 text-sm">
-            Esci
-          </Link>
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-10 flex items-center justify-between">
+            <div>
+              <p className="font-vv-mono text-xl tracking-[3px] text-vv-lilac">VV18</p>
+              <h1 className="font-display text-6xl font-bold tracking-wide text-vv-text">
+                {settings?.phase === "finished" ? "CLASSIFICA FINALE" : "CLASSIFICA"}
+              </h1>
+            </div>
+            <Link
+              href="/host/leaderboard"
+              className="rounded-lg border border-vv-violet/50 px-3 py-1 text-sm text-vv-lilac"
+            >
+              Esci
+            </Link>
+          </div>
+          <Podium rows={rows} size="large" animate />
         </div>
-        <LeaderboardView rows={rows} large />
       </div>
     );
   }

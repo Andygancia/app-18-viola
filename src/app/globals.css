@@ -272,3 +272,15 @@ body.vv-body {
     transform: translate(var(--dx), var(--dy)) scale(1);
   }
 }
+
+/* Podium step entrance (3rd, 2nd, then 1st, staggered by the caller). */
+@keyframes vv-podium-rise {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
