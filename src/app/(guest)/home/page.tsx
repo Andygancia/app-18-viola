@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { getAuthUser, getEventSettings, getMyMissions, getMyPoints, getMyProfile, getSupabase } from "@/lib/guest/request-data";
-import { MissionList } from "@/components/guest/MissionList";
+import { FinalScreen } from "@/components/vv/FinalScreen";
+import { countMissionProgress } from "@/lib/missions/progress";
 import type { MissionData } from "@/lib/missions/load";
 import { flattenMissions, missionCounters } from "@/lib/missions/active";
 import { ActiveMissionCard } from "@/components/vv/ActiveMissionCard";
@@ -157,24 +158,11 @@ async function HomeContent() {
       ) : phase === "missions" && missions ? (
         <MissionsHome missions={missions} sections={sections} serverNow={serverNow} />
       ) : (
-        <>
-          <RulesCard sections={sections} accepted collapsible />
-          <section className="vv-card flex items-center justify-between gap-3">
-            <p className="flex flex-col">
-              <span className="vv-label">I TUOI PUNTI</span>
-              <span className="font-display text-2xl font-bold text-vv-lilac">
-                {typeof myPoints === "number" ? myPoints : 0} PT
-              </span>
-            </p>
-            <Link
-              href="/leaderboard"
-              className="flex min-h-11 items-center rounded-xl px-2 text-sm text-vv-lilac hover:text-vv-text"
-            >
-              Classifica ›
-            </Link>
-          </section>
-          {missions && <MissionList data={missions} phase={phase} serverNow={serverNow} />}
-        </>
+        <FinalScreen
+          points={typeof myPoints === "number" ? myPoints : 0}
+          completed={missions ? countMissionProgress(missions).completed : 0}
+          leaderboardVisible={!!settings.leaderboard_visible}
+        />
       )}
     </>
   );
