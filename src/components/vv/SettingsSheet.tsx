@@ -8,7 +8,8 @@ import { usePasskeyToggle, type PasskeyToggle } from "@/components/guest/Passkey
 import { ProfileSetup } from "@/components/guest/ProfileSetup";
 import { usePushToggle, type PushToggle } from "@/components/guest/PushOptIn";
 import { getAudioPref, setAudioPref, type AudioPref } from "@/lib/vv/audio";
-import { IconBell, IconChevron, IconFace, IconPhoto, IconSound } from "./icons";
+import { isReducedMotion, setMotionPref } from "@/lib/vv/motion";
+import { IconBell, IconChevron, IconFace, IconMotion, IconPhoto, IconSound } from "./icons";
 
 type Props = {
   open: boolean;
@@ -80,12 +81,20 @@ function SheetBody({
   // Mounted only while open, on the client: reading localStorage here is safe.
   const [view, setView] = useState<"menu" | "profile">("menu");
   const [audio, setAudio] = useState<AudioPref>(getAudioPref);
+  // What <html data-motion> says now: the saved choice, or the phone's setting.
+  const [reduced, setReduced] = useState(isReducedMotion);
   const [showGuide, setShowGuide] = useState(false);
 
   function toggleAudio() {
     const next = audio === "on" ? "off" : "on";
     setAudioPref(next);
     setAudio(next);
+  }
+
+  function toggleMotion() {
+    const next = !reduced;
+    setMotionPref(next ? "reduced" : "full");
+    setReduced(next);
   }
 
   function togglePush() {
@@ -174,6 +183,15 @@ function SheetBody({
 
           <li className="border-b border-[#2c1f3d]">
             <ToggleRow icon={<IconSound size={18} />} label="Audio" on={audio === "on"} onToggle={toggleAudio} />
+          </li>
+
+          <li className="border-b border-[#2c1f3d]">
+            <ToggleRow
+              icon={<IconMotion size={18} />}
+              label="Animazioni ridotte"
+              on={reduced}
+              onToggle={toggleMotion}
+            />
           </li>
 
           {isHost && (

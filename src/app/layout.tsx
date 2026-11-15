@@ -3,6 +3,7 @@ import { Geist_Mono, Inter, JetBrains_Mono, Space_Grotesk } from "next/font/goog
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SoundUnlock } from "@/components/vv/SoundUnlock";
+import { MOTION_SCRIPT } from "@/lib/vv/motion";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -56,7 +57,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="it"
       className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} ${geistMono.variable} h-full antialiased`}
+      // MOTION_SCRIPT adds data-motion before React hydrates.
+      suppressHydrationWarning
     >
+      <head>
+        {/* "Animazioni ridotte": applied before the first paint (see globals.css). */}
+        <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">{children}
         <ServiceWorkerRegister />
         <SoundUnlock />

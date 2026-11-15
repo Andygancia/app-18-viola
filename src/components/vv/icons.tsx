@@ -84,6 +84,15 @@ export const IconSound = makeIcon(
   </>,
 );
 
+// "Animazioni ridotte" row (not in the mockup): a dot with motion lines, same grid and stroke.
+export const IconMotion = makeIcon(
+  "IconMotion",
+  <>
+    <circle cx="15" cy="12" r="5" />
+    <path d="M3 9h5M2 12h5M3 15h5" />
+  </>,
+);
+
 export const IconPhoto = makeIcon(
   "IconPhoto",
   <>

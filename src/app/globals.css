@@ -1,5 +1,35 @@
 @import "tailwindcss";
 
+/*
+ * "Animazioni ridotte": the built-in motion variants also honour data-motion on <html>,
+ * which the root layout's inline script sets before paint (src/lib/vv/motion.ts).
+ *   data-motion="full"     animate, whatever the phone says (the guest's choice);
+ *   data-motion="reduced"  never animate;
+ *   no attribute (no JS)   follow prefers-reduced-motion, as Tailwind does by default.
+ * :where() keeps the specificity of a plain utility class.
+ */
+@custom-variant motion-safe {
+  &:where(html[data-motion="full"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &:where(html:not([data-motion="reduced"]) *) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant motion-reduce {
+  &:where(html[data-motion="reduced"] *) {
+    @slot;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:where(html:not([data-motion="full"]) *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
