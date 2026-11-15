@@ -11,17 +11,25 @@ export async function sendProof(args: {
   submissionId: string;
   assignmentId: number;
   alreadyUploaded: boolean;
-  upload: (path: string) => Promise<{ error: unknown } | { error?: null }>;
+  upload: (
+    path: string,
+    onProgress: (pct: number) => void,
+  ) => Promise<{ error: unknown } | { error?: null }>;
   submit: (input: {
     id: string;
     assignmentId: number;
     photoPath: string;
   }) => Promise<SubmissionResult>;
+  /** Upload progress, 0-100. A retry that skips the upload reports 100 straight away. */
+  onProgress?: (pct: number) => void;
 }): Promise<SendProofOutcome> {
   const path = `${args.userId}/${args.submissionId}.jpg`;
-  if (!args.alreadyUploaded) {
+  const onProgress = args.onProgress ?? (() => {});
+  if (args.alreadyUploaded) {
+    onProgress(100);
+  } else {
     try {
-      const { error } = await args.upload(path);
+      const { error } = await args.upload(path, onProgress);
       if (error) return { kind: "upload_failed", uploaded: false };
     } catch {
       return { kind: "upload_failed", uploaded: false };

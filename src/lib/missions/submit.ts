@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type SubmissionError = "already_submitted" | "phase_closed" | "expired" | "inactive" | "unknown";
-export type SubmissionResult = { ok: true } | { ok: false; error: SubmissionError };
+export type SubmissionStatus = "approved" | "pending";
+/** On success, `status` is what the database stored (the auto_approve trigger decides it). */
+export type SubmissionResult =
+  | { ok: true; status: SubmissionStatus }
+  | { ok: false; error: SubmissionError };
 
 export async function createSubmissionCore(
   client: SupabaseClient,
@@ -47,8 +51,12 @@ export async function createSubmissionCore(
   };
   if (input.id) row.id = input.id;
 
-  const { error } = await client.from("submissions").insert(row);
-  if (!error) return { ok: true };
+  const { data: inserted, error } = await client
+    .from("submissions")
+    .insert(row)
+    .select("status")
+    .single();
+  if (!error) return { ok: true, status: inserted?.status === "approved" ? "approved" : "pending" };
   if (error.code === "23505") return { ok: false, error: "already_submitted" };
   if (error.code === "42501" || /row-level security/i.test(error.message)) {
     if (await phaseClosed(client)) return { ok: false, error: "phase_closed" };

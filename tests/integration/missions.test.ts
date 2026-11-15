@@ -172,6 +172,23 @@ describe("submissions", () => {
     expect(data?.reviewed_at).not.toBeNull();
   });
 
+  it("core returns the stored status: approved with auto approve", async () => {
+    const { ga, assignmentId } = await groupAssignment();
+    await admin.from("event_settings").update({ auto_approve: true }).eq("id", 1);
+    const id = crypto.randomUUID();
+    expect(
+      await createSubmissionCore(ga.client, ga.id, { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` }),
+    ).toEqual({ ok: true, status: "approved" });
+  });
+
+  it("core returns the stored status: pending without auto approve", async () => {
+    const { ga, assignmentId } = await groupAssignment();
+    const id = crypto.randomUUID();
+    expect(
+      await createSubmissionCore(ga.client, ga.id, { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` }),
+    ).toEqual({ ok: true, status: "pending" });
+  });
+
   it("submission rejected when phase finished", async () => {
     const { ga, assignmentId } = await groupAssignment();
     await admin.from("event_settings").update({ phase: "finished" }).eq("id", 1);
@@ -220,7 +237,7 @@ describe("submissions", () => {
     });
     expect(
       await createSubmissionCore(ga.client, ga.id, { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` }),
-    ).toEqual({ ok: true });
+    ).toEqual({ ok: true, status: "pending" });
     const id2 = crypto.randomUUID();
     expect(
       await createSubmissionCore(gb.client, gb.id, {

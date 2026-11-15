@@ -280,7 +280,7 @@ describe("notifications", () => {
       assignmentId: a,
       photoPath: null,
     });
-    expect(res).toEqual({ ok: true });
+    expect(res).toEqual({ ok: true, status: "approved" });
     const { data } = await admin.from("submissions").select("status");
     expect(data?.[0].status).toBe("approved");
     expect(await notifs("submission_reviewed")).toHaveLength(0);

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { IconCheck, IconClock } from "@/components/vv/icons";
 import { ProofAction } from "@/components/vv/ProofAction";
 import { useServerNow } from "@/lib/client/use-server-now";
@@ -73,7 +73,10 @@ export function MissionDetail({
   closed: boolean;
 }) {
   const nowMs = useServerNow(serverNow);
-  const view = missionView(card, nowMs, closed);
+  // While the proof flow owns the screen (preview, sending, success) the active layout stays,
+  // so the refresh after a send or the timer running out cannot unmount it halfway.
+  const [proofOpen, setProofOpen] = useState(false);
+  const view = proofOpen ? "active" : missionView(card, nowMs, closed);
   const group = card.kind === "group";
   const header = `${kindLabel(card.kind, teamName)} ${missionNumber(card.assignmentId)}`;
   const kindColor = group ? "text-vv-fuchsia" : "text-vv-violet";
@@ -165,6 +168,7 @@ export function MissionDetail({
             expiresAt={card.expiresAt}
             serverNow={serverNow}
             points={card.points}
+            onFlowChange={setProofOpen}
           />
         </div>
       )}

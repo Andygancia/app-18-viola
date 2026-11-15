@@ -257,3 +257,18 @@ body.vv-body {
     transform: none;
   }
 }
+
+/* Proof sent: a violet particle drifting out from the centre (--dx/--dy set per particle). */
+@keyframes vv-particle {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1);
+  }
+}
