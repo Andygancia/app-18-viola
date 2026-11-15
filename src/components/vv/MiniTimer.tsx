@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useServerNow } from "@/lib/client/use-server-now";
 import { activeMissions, formatClock, timerStage, type TimerStage } from "@/lib/missions/active";
 import type { MissionCard } from "@/lib/missions/load";
+import { playSound } from "@/lib/vv/sound";
 
 /** How long "TEMPO SCADUTO" stays before the timer moves on to the next mission. */
 const EXPIRED_SHOW_MS = 2000;
@@ -21,6 +22,9 @@ const STAGE_LOOK: Record<TimerStage, string> = {
     "border-vv-ko text-vv-ko shadow-[0_0_16px_rgb(255_102_122/0.5)] motion-safe:animate-[vv-glow-ko_1.2s_ease-in-out_infinite]",
   expired: "border-vv-ko text-vv-ko",
 };
+
+/** Expired missions already announced with a sound on this page load, across remounts. */
+const soundedExpired = new Set<number>();
 
 /** The latest open, switched-on timed mission that ran out within the lookback window. */
 function justExpired(missions: MissionCard[], nowMs: number): MissionCard | null {
@@ -52,11 +56,17 @@ export function MiniTimer({ missions, serverNow }: { missions: MissionCard[]; se
   const expired = candidate && hold?.id === candidate.assignmentId && nowMs < hold.until ? candidate : null;
   const current = expired ? null : (activeMissions(missions, nowMs).find((m) => m.expiresAt) ?? null);
 
-  // Once per expired mission, reload the server data so the counters and the card follow.
+  // Once per expired mission, reload the server data so the counters and the card follow,
+  // and play the "time's up" sound (once per mission even if Home is left and reopened).
   const refreshed = useRef(new Set<number>());
   const expiredId = expired?.assignmentId ?? null;
   useEffect(() => {
-    if (expiredId === null || refreshed.current.has(expiredId)) return;
+    if (expiredId === null) return;
+    if (!soundedExpired.has(expiredId)) {
+      soundedExpired.add(expiredId);
+      playSound("expired");
+    }
+    if (refreshed.current.has(expiredId)) return;
     refreshed.current.add(expiredId);
     router.refresh();
   }, [expiredId, router]);

@@ -1,7 +1,8 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import type { SubmissionStatus } from "@/lib/missions/submit";
+import { playSound } from "@/lib/vv/sound";
 
 /** How long the success screen stays before the flow moves on to Home. */
 export const PROOF_SUCCESS_MS = 2000;
@@ -42,6 +43,13 @@ function particleStyle(p: (typeof PARTICLES)[number]): CSSProperties {
  */
 export function ProofSuccess({ status, points }: { status: SubmissionStatus; points: number }) {
   const approved = status === "approved";
+  // Once per success screen (the ref also survives Strict Mode's effect re-run).
+  const played = useRef(false);
+  useEffect(() => {
+    if (played.current) return;
+    played.current = true;
+    playSound("success");
+  }, []);
   return (
     <div
       className="fixed inset-0 z-40 flex flex-col items-center justify-center overflow-hidden bg-vv-bg bg-[radial-gradient(circle,rgb(168_85_247/0.35),transparent_65%)] px-6 text-center text-vv-text"

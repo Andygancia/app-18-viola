@@ -14,6 +14,7 @@ import { sendProof } from "@/lib/missions/send-proof";
 import type { SubmissionError, SubmissionStatus } from "@/lib/missions/submit";
 import { uploadProofXhr } from "@/lib/missions/upload-xhr";
 import { createClient } from "@/lib/supabase/browser";
+import { playSound } from "@/lib/vv/sound";
 
 const MESSAGES = {
   already_submitted: "Questa missione è già stata inviata",
@@ -103,6 +104,7 @@ export function ProofAction({
 
   function showFinal(error: FinalError) {
     setFinalError(error);
+    if (error === "expired") playSound("expired");
     // The mission changed state on the server (expired, sent by a teammate...): reload the
     // page data so the detail shows it once the message is dismissed.
     router.refresh();

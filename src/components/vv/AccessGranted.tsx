@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { playSound } from "@/lib/vv/sound";
 import { IconCheck } from "./icons";
 
 const DURATION_MS = 1000;
@@ -12,6 +13,14 @@ export function AccessGranted({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     done.current = onDone;
   }, [onDone]);
+
+  // Once per confirmation (the ref also survives Strict Mode's effect re-run).
+  const played = useRef(false);
+  useEffect(() => {
+    if (played.current) return;
+    played.current = true;
+    playSound("access");
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => done.current(), DURATION_MS);

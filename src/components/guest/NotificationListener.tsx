@@ -1,52 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
+import { playSound } from "@/lib/vv/sound";
 
 type Toast = { id: number; title: string; body: string };
-
-function createAudioContext(): AudioContext | null {
-  try {
-    const Ctx =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    return Ctx ? new Ctx() : null;
-  } catch {
-    return null;
-  }
-}
-
-function ding(ctx: AudioContext) {
-  try {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.2, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.2);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.2);
-  } catch {
-    // Sound is optional.
-  }
-}
 
 export function NotificationListener() {
   const router = useRouter();
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const audio = useRef<AudioContext | null>(null);
 
   useEffect(() => {
-    // One shared context, created and resumed inside the first user gesture (iOS needs this).
-    const mark = () => {
-      if (!audio.current) audio.current = createAudioContext();
-      void audio.current?.resume().catch(() => {});
-    };
-    window.addEventListener("pointerdown", mark, { once: true });
-    window.addEventListener("keydown", mark, { once: true });
-
     const supabase = createClient();
     const timers: ReturnType<typeof setTimeout>[] = [];
     const channel = supabase
@@ -58,7 +23,8 @@ export function NotificationListener() {
           const n = payload.new as { id: number; title: string; body: string };
           setToasts((t) => [...t, { id: n.id, title: n.title, body: n.body }]);
           timers.push(setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), 5000));
-          if (audio.current) ding(audio.current);
+          // Shared sound engine: silent with Audio off or before the first tap.
+          playSound("notify");
           navigator.vibrate?.(200);
           router.refresh();
         },
@@ -66,11 +32,7 @@ export function NotificationListener() {
       .subscribe();
 
     return () => {
-      window.removeEventListener("pointerdown", mark);
-      window.removeEventListener("keydown", mark);
       timers.forEach(clearTimeout);
-      void audio.current?.close().catch(() => {});
-      audio.current = null;
       supabase.removeChannel(channel);
     };
   }, [router]);

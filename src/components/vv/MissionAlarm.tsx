@@ -6,6 +6,7 @@ import { useServerNow } from "@/lib/client/use-server-now";
 import { activeMissions, formatClock, kindLabel, moreArriving, timerStage } from "@/lib/missions/active";
 import type { MissionCard } from "@/lib/missions/load";
 import { markSeen, readSeen, unseenActive } from "@/lib/vv/seen-alarms";
+import { playSound, vibrateAlarm } from "@/lib/vv/sound";
 import { IconGroup, IconTarget, IconUnlock } from "./icons";
 
 const KIND_ICON = { individual: IconTarget, specific: IconUnlock, group: IconGroup } as const;
@@ -67,6 +68,21 @@ export function MissionAlarm({
       root.style.overflow = previous;
     };
   }, [open]);
+
+  // Sound (by the shown mission's kind) and vibration once per opening: refreshes that keep
+  // the alarm open re-run this effect without replaying them.
+  const shownKind = shown[0]?.kind;
+  const announced = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      announced.current = false;
+      return;
+    }
+    if (announced.current) return;
+    announced.current = true;
+    playSound(shownKind === "group" ? "collective" : "alarm");
+    vibrateAlarm();
+  }, [open, shownKind]);
 
   // "VEDI MISSIONE" and the dialog's close event (Escape) both end here; running twice is harmless.
   function dismiss() {
