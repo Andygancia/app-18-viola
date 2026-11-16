@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { AccessTabBar } from "@/components/access/AccessTabBar";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
-import { splitPresence } from "@/lib/access/presence";
+import { BoardingList } from "@/components/access/BoardingList";
+import { loadShuttleCore, splitShuttle } from "@/lib/access/shuttle";
 import { postLoginPath } from "@/lib/auth/destination";
 import { createClient } from "@/lib/supabase/server";
 
@@ -57,26 +58,43 @@ async function PresentiContent() {
     redirect(await postLoginPath(supabase));
   }
 
-  const { data: rows } = await supabase
-    .from("profiles")
-    .select("display_name, nickname, checked_in_at")
-    .eq("role", "guest")
-    .eq("is_host", false)
-    .is("disabled_at", null);
-  const { present, missing } = splitPresence(rows ?? []);
+  const { trip, rows } = await loadShuttleCore(supabase);
+  const split = splitShuttle(trip, rows);
+  const logo = <h1 className="vv-logo text-4xl">VV18</h1>;
 
   return (
     <>
       {/* Refresh through the proxy: a disabled account is signed out. */}
       <AutoRefresh seconds={30} />
-      <header className="flex flex-col gap-1">
-        <h1 className="vv-logo text-4xl">VV18</h1>
-        <p className="font-vv-mono text-sm tracking-widest text-vv-text">
-          {present.length} PRESENTI · {missing.length} NON ANCORA ARRIVATI
-        </p>
-      </header>
-      <Section title="NON ANCORA ARRIVATI" names={missing} empty="Nessuno da aspettare." dot="warn" />
-      <Section title="PRESENTI" names={present} empty="Ancora nessuno." dot="ok" />
+      {!split ? (
+        <>
+          <header className="flex flex-col gap-1">{logo}</header>
+          <p className="text-sm text-vv-text2">Nessun viaggio in corso.</p>
+        </>
+      ) : trip === "back" ? (
+        <BoardingList heading={logo} pending={split.pending} done={split.done} />
+      ) : (
+        <>
+          <header className="flex flex-col gap-1">
+            {logo}
+            <p className="font-vv-mono text-sm tracking-widest text-vv-text">
+              ANDATA · {split.done.length} PRESENTI · {split.pending.length} NON ANCORA ARRIVATI
+            </p>
+          </header>
+          <Section
+            title="NON ANCORA ARRIVATI"
+            names={split.pending.map((e) => e.label)}
+            empty="Nessuno da aspettare."
+            dot="warn"
+          />
+          <Section
+            title="PRESENTI"
+            names={split.done.map((e) => e.label)}
+            empty="Ancora nessuno."
+            dot="ok"
+          />
+        </>
+      )}
     </>
   );
 }
