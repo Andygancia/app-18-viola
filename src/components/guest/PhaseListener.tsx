@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { nextLiveSettings, type LiveSettings } from "@/lib/live-settings";
 import { createClient } from "@/lib/supabase/browser";
+import { createDebouncedRefresh, shouldRefreshOnVisible } from "@/lib/vv/refresh-gate";
 import type { Phase } from "@/lib/types";
 
 /**
@@ -22,6 +23,7 @@ export function PhaseListener({
   useEffect(() => {
     let current: LiveSettings = { phase: initialPhase, leaderboardVisible: initialLeaderboardVisible };
     const supabase = createClient();
+    const debounced = createDebouncedRefresh(() => router.refresh());
     const channel = supabase
       .channel("event-phase")
       .on(
@@ -34,20 +36,28 @@ export function PhaseListener({
           );
           if (next) {
             current = next;
-            router.refresh();
+            debounced.trigger();
           }
         },
       )
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "assignments" }, () =>
-        router.refresh(),
+        debounced.trigger(),
       )
       .subscribe();
+    // Realtime events keep the page fresh; coming back from a short hide needs no refresh.
+    let hiddenAt: number | null = document.visibilityState === "hidden" ? Date.now() : null;
     const onVisible = () => {
-      if (document.visibilityState === "visible") router.refresh();
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (shouldRefreshOnVisible(hiddenAt, Date.now())) debounced.trigger();
+      hiddenAt = null;
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
+      debounced.cancel();
       supabase.removeChannel(channel);
     };
   }, [initialPhase, initialLeaderboardVisible, router]);

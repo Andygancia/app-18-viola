@@ -1,3 +1,4 @@
+import { signedAvatarUrls } from "@/lib/profile/signed-avatar";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
@@ -59,10 +60,7 @@ async function Shell({ children }: { children: ReactNode }) {
   const leaderboardLocked = isLeaderboardLocked(settings);
   const [avatarUrl, points, missionData, passkeysRes, notifRes] = await Promise.all([
     profile.avatar_path
-      ? supabase.storage
-          .from("avatars")
-          .createSignedUrl(profile.avatar_path, 3600)
-          .then((r) => r.data?.signedUrl ?? null)
+      ? signedAvatarUrls(supabase, [profile.avatar_path]).then((m) => m.get(profile.avatar_path!) ?? null)
       : Promise.resolve(null),
     pointsP,
     missionsP,

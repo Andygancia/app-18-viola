@@ -1,3 +1,4 @@
+import { signedAvatarUrls } from "@/lib/profile/signed-avatar";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -98,10 +99,10 @@ async function HomeContent() {
   // First access: a guest picks a nickname before anything else, rules included.
   // The shell (header, tabs) is not shown yet: the layout renders this page alone.
   if (!isHost && !profile.nickname) {
-    // First access only: signed fresh on each render (never prefetched, the tab bar is hidden).
+    // First access only: memoized signed URL (never prefetched, the tab bar is hidden).
     const supabase = await getSupabase();
     const avatarUrl = profile.avatar_path
-      ? ((await supabase.storage.from("avatars").createSignedUrl(profile.avatar_path, 3600)).data?.signedUrl ?? null)
+      ? ((await signedAvatarUrls(supabase, [profile.avatar_path])).get(profile.avatar_path) ?? null)
       : null;
     return <ProfileSetup mode="setup" initialNickname={null} avatarUrl={avatarUrl} />;
   }

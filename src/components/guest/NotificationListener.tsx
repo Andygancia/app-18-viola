@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
+import { createDebouncedRefresh } from "@/lib/vv/refresh-gate";
 import { playSound } from "@/lib/vv/sound";
 import { BonusOverlay } from "@/components/vv/BonusOverlay";
 import { enqueueBonus, parseBonusPoints, type BonusItem } from "@/lib/vv/bonus-queue";
@@ -26,6 +27,7 @@ export function NotificationListener() {
   useEffect(() => {
     const supabase = createClient();
     const timers: ReturnType<typeof setTimeout>[] = [];
+    const debounced = createDebouncedRefresh(() => router.refresh());
     const channel = supabase
       .channel("notifications")
       .on(
@@ -43,7 +45,7 @@ export function NotificationListener() {
             if (points !== null) {
               setBonusQueue((q) => enqueueBonus(q, { id: n.id, points }, seenBonus.current));
               navigator.vibrate?.(200);
-              router.refresh();
+              debounced.trigger();
               return;
             }
           }
@@ -52,13 +54,14 @@ export function NotificationListener() {
           // Shared sound engine: silent with Audio off or before the first tap.
           playSound("notify");
           navigator.vibrate?.(200);
-          router.refresh();
+          debounced.trigger();
         },
       )
       .subscribe();
 
     return () => {
       timers.forEach(clearTimeout);
+      debounced.cancel();
       supabase.removeChannel(channel);
     };
   }, [router]);

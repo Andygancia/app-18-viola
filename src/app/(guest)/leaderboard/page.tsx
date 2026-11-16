@@ -37,7 +37,7 @@ async function LeaderboardContent() {
 
   return (
     <>
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={30} pauseWhenHidden />
       <h1 className="vv-label">{settings?.phase === "finished" ? "CLASSIFICA FINALE" : "CLASSIFICA"}</h1>
       {hidden && user ? (
         <LockedLeaderboard finished={settings?.phase === "finished"} />
