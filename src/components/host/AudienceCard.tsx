@@ -9,7 +9,7 @@ export type AudienceMission = {
   id: number;
   title: string;
   kind: "individual" | "group";
-  wave: string | null;
+  recipients: string | null;
   audience: Audience;
   userIds: string[];
 };
@@ -78,7 +78,7 @@ export function AudienceCard({
       <h2 className="font-semibold">{mission.title}</h2>
       <p className="text-xs text-zinc-600">
         {mission.kind === "individual" ? "Individuale" : "Di gruppo"}
-        {mission.wave ? ` · ${mission.wave}` : ""}
+        {mission.recipients ? ` · ${mission.recipients}` : ""}
       </p>
       {label && <p className={`text-sm ${warning ? "text-red-600" : "text-zinc-700"}`}>{label}</p>}
       <fieldset className="flex flex-wrap gap-3 text-sm">

@@ -7,19 +7,17 @@ import type { Audience } from "@/lib/missions/audience";
 
 async function AudienceContent() {
   const { supabase } = await requireHost();
-  const [{ data: missions }, { data: rows }, { data: guests }, { data: waves }] = await Promise.all([
+  const [{ data: missions }, { data: rows }, { data: guests }] = await Promise.all([
     supabase
       .from("missions")
-      .select("id, kind, title, audience, wave_id")
+      .select("id, kind, title, audience, recipients, random_count")
       .in("kind", ["individual", "group"])
       .eq("active", true)
       .order("kind")
       .order("id"),
     supabase.from("mission_audience").select("mission_id, user_id"),
     supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).eq("role", "guest").order("display_name"),
-    supabase.from("waves").select("id, name"),
   ]);
-  const waveName = new Map((waves ?? []).map((w) => [w.id as number, w.name as string]));
   const selected = new Map<number, string[]>();
   for (const r of rows ?? []) {
     const list = selected.get(r.mission_id as number) ?? [];
@@ -46,7 +44,8 @@ async function AudienceContent() {
               id: m.id as number,
               title: (m.title as string | null) ?? "",
               kind: m.kind as "individual" | "group",
-              wave: m.wave_id ? (waveName.get(m.wave_id as number) ?? null) : null,
+              recipients:
+                m.recipients === "all" ? "Tutti" : m.recipients === "random" ? `${m.random_count ?? 1} a caso` : null,
               audience: m.audience as Audience,
               userIds: ids,
             }}

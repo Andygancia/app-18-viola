@@ -20,6 +20,10 @@ const STATUS: Record<PlanRowView["status"], { text: string; cls: string }> = {
 const ERRORS: Record<string, string> = {
   invalid: "Valori non validi: controlla i campi.",
   not_allowed: "Operazione non consentita.",
+  wrong_phase: "Il piano si può generare solo prima dell'avvio delle missioni.",
+  already_started: "Il gioco è partito: il piano non si può più rigenerare.",
+  leftover_assignments:
+    "Ci sono ancora missioni assegnate da una prova precedente. Azzera la serata dalle Impostazioni, poi genera di nuovo.",
   not_found: "Riga non trovata.",
 };
 
@@ -45,9 +49,12 @@ function WindowForm({ plan }: { plan: PlanView }) {
   function save(e: React.FormEvent) {
     e.preventDefault();
     setMessage(null);
+    if (Boolean(start) !== Boolean(end)) {
+      setMessage("Compila sia Dalle sia Alle.");
+      return;
+    }
     run(async () => {
-      const both = start && end;
-      const res = await setPlanWindow(both ? start : null, both ? end : null);
+      const res = await setPlanWindow(start || null, end || null);
       setMessage(errorText(res) ?? "Fascia salvata.");
     });
   }
@@ -128,6 +135,9 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
           />
           {row.target === "user" && (
             <select aria-label="Destinatario" value={recipient} onChange={(e) => setRecipient(e.target.value)} className={field}>
+              {row.userId && !(row.allowedGuests ?? []).some((g) => g.id === row.userId) && (
+                <option value={row.userId}>{row.recipientLabel}</option>
+              )}
               {(row.allowedGuests ?? []).map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.label}
@@ -137,6 +147,9 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
           )}
           {row.target === "group" && (
             <select aria-label="Destinatario" value={recipient} onChange={(e) => setRecipient(e.target.value)} className={field}>
+              {row.groupId !== null && !plan.teams.some((t) => t.id === row.groupId) && (
+                <option value={row.groupId}>{row.recipientLabel}</option>
+              )}
               {plan.teams.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}

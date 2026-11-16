@@ -79,7 +79,9 @@ describe("plan cores", () => {
     const { data: rows } = await admin.from("mission_plan").select("id").order("id");
     await admin.from("mission_plan").update({ status: "released" }).eq("id", rows![0].id);
     const res = await generatePlanCore(admin, NOW);
-    expect(res.error).toBe("not_allowed");
+    expect(res.error).toBe("already_started");
+    await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    expect((await generatePlanCore(admin, NOW)).error).toBe("wrong_phase");
     const { data: after } = await admin.from("mission_plan").select("id").order("id");
     expect(after).toEqual(rows);
   });
@@ -90,7 +92,7 @@ describe("plan cores", () => {
     const { data: before } = await admin.from("mission_plan").select("id").order("id");
     const { data: teamsBefore } = await admin.from("groups").select("id").order("id");
     await admin.from("assignments").insert({ mission_id: ind[0], user_id: guests[0].id });
-    expect((await generatePlanCore(admin, NOW)).error).toBe("not_allowed");
+    expect((await generatePlanCore(admin, NOW)).error).toBe("leftover_assignments");
     const { data: after } = await admin.from("mission_plan").select("id").order("id");
     const { data: teamsAfter } = await admin.from("groups").select("id").order("id");
     expect(after).toEqual(before);
@@ -101,7 +103,7 @@ describe("plan cores", () => {
   it("generate in the missions phase is not allowed", async () => {
     await setup();
     await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
-    expect((await generatePlanCore(admin, NOW)).error).toBe("not_allowed");
+    expect((await generatePlanCore(admin, NOW)).error).toBe("wrong_phase");
     expect(await count("mission_plan")).toBe(0);
   });
 

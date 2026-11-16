@@ -152,19 +152,23 @@ export async function generatePlanCore(
   admin: SupabaseClient,
   now: Date = new Date(),
   rng: Rng = Math.random,
-): Promise<{ error: "not_allowed" | null; rows?: number; teams?: number }> {
+): Promise<{
+  error: "wrong_phase" | "already_started" | "leftover_assignments" | null;
+  rows?: number;
+  teams?: number;
+}> {
   const settings = await loadSettings(admin);
-  if (settings.phase !== "arrival") return { error: "not_allowed" };
+  if (settings.phase !== "arrival") return { error: "wrong_phase" };
   const released = await admin
     .from("mission_plan")
     .select("id", { count: "exact", head: true })
     .eq("status", "released");
   if (released.error) throw new Error(released.error.message);
-  if ((released.count ?? 0) > 0) return { error: "not_allowed" };
+  if ((released.count ?? 0) > 0) return { error: "already_started" };
   // Leftover assignments (an old-style start): wiping the teams would cascade-delete them.
   const assigned = await admin.from("assignments").select("id", { count: "exact", head: true });
   if (assigned.error) throw new Error(assigned.error.message);
-  if ((assigned.count ?? 0) > 0) return { error: "not_allowed" };
+  if ((assigned.count ?? 0) > 0) return { error: "leftover_assignments" };
 
   const win = windowOrDefault(settings, now);
   const guests = (await eligibleGuests(admin)).map((g) => g.id);

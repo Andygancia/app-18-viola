@@ -205,90 +205,6 @@ export async function getProofUrl(path: string): Promise<string> {
   return data.signedUrl;
 }
 
-export async function upsertWave(input: {
-  id?: number;
-  name: string;
-  targetMode: "all" | "random";
-  targetCount?: number;
-}): Promise<void> {
-  const { supabase } = await requireHostForAction();
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  if (name.length < 1 || name.length > 80) fail("invalid_name");
-  if (input.targetMode !== "all" && input.targetMode !== "random") fail("invalid_target_mode");
-  if (input.id !== undefined && !Number.isInteger(input.id)) fail("invalid");
-  let targetCount: number | null = null;
-  if (input.targetMode === "random") {
-    if (
-      typeof input.targetCount !== "number" ||
-      !Number.isInteger(input.targetCount) ||
-      input.targetCount < 1
-    ) {
-      fail("invalid_target_count");
-    }
-    targetCount = input.targetCount;
-  }
-  const row = { name, target_mode: input.targetMode, target_count: targetCount };
-  if (input.id !== undefined) {
-    const { data, error } = await supabase
-      .from("waves")
-      .update(row)
-      .eq("id", input.id)
-      .neq("status", "released")
-      .select("id");
-    if (error) fail(error.message);
-    if (!data || data.length === 0) fail("wave_not_editable");
-  } else {
-    const { error } = await supabase.from("waves").insert(row);
-    if (error) fail(error.message);
-  }
-  revalidatePath("/host/waves");
-}
-
-export type WaveResult<T = object> = ({ ok: true } & T) | { ok: false; error: WaveError };
-export type WaveError = "scheduled_in_past" | "phase_not_missions";
-
-export async function releaseWaveNow(id: number): Promise<WaveResult<{ assignments: number }>> {
-  await requireHostForAction();
-  if (!Number.isInteger(id)) fail("invalid");
-  const { data, error } = await createAdminClient().rpc("release_wave", { p_wave_id: id });
-  if (error) {
-    // Messages of thrown errors are hidden in production: return a code instead.
-    if (error.message.includes("phase_not_missions")) {
-      return { ok: false, error: "phase_not_missions" };
-    }
-    fail(error.message);
-  }
-  revalidatePath("/host/waves");
-  revalidatePath("/home");
-  return { ok: true, assignments: Number(data ?? 0) };
-}
-
-export async function scheduleWave(id: number, scheduledAt: string | null): Promise<WaveResult> {
-  const { supabase } = await requireHostForAction();
-  if (!Number.isInteger(id)) fail("invalid");
-  let row: { status: "draft" | "scheduled"; scheduled_at: string | null };
-  if (scheduledAt === null) {
-    row = { status: "draft", scheduled_at: null };
-  } else {
-    const at = typeof scheduledAt === "string" ? Date.parse(scheduledAt) : NaN;
-    if (Number.isNaN(at)) fail("invalid_date");
-    const { data: now } = await supabase.rpc("server_now");
-    const nowMs = typeof now === "string" ? Date.parse(now) : Date.now();
-    if (at <= nowMs) return { ok: false, error: "scheduled_in_past" };
-    row = { status: "scheduled", scheduled_at: new Date(at).toISOString() };
-  }
-  const { data, error } = await supabase
-    .from("waves")
-    .update(row)
-    .eq("id", id)
-    .neq("status", "released")
-    .select("id");
-  if (error) fail(error.message);
-  if (!data || data.length === 0) fail("wave_not_editable");
-  revalidatePath("/host/waves");
-  return { ok: true };
-}
-
 type GuestResult = { ok: true } | { ok: false; error: GuestError };
 
 export async function createGuest(input: {
@@ -477,7 +393,18 @@ export async function moveGuestToGroup(userId: string, groupId: number): Promise
   return { error: error ? MOVE_MESSAGES[error] : null };
 }
 
-export type PlanActionResult = { ok: true } | { ok: false; error: "invalid" | "not_allowed" | "not_found" };
+export type PlanActionResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | "invalid"
+        | "not_allowed"
+        | "not_found"
+        | "wrong_phase"
+        | "already_started"
+        | "leftover_assignments";
+    };
 
 /** Both values are datetime-local strings in Europe/Rome, or both null to clear the window. */
 export async function setPlanWindow(

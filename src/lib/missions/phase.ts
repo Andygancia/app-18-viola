@@ -39,7 +39,7 @@ export async function startMissionsPhase(
   if (s.error) throw new Error(s.error.message);
   if (!(s.data as { plan_generated_at: string | null }).plan_generated_at) {
     const gen = await generatePlanCore(admin, now, opts.rng);
-    // not_allowed (phase not arrival, or leftover assignments from an old-style start): a game
+    // any refusal (phase not arrival, a row released, or leftover assignments from an old-style start): a game
     // without a plan would give nobody missions, so the phase does not change.
     if (gen.error) throw new Error(PLAN_NOT_GENERATED);
   }
