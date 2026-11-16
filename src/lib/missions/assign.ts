@@ -53,3 +53,30 @@ export function pickSmallestGroup(
   const smallest = groupSizes.filter((g) => g.size === min);
   return smallest[Math.floor(rng() * smallest.length)].groupId;
 }
+
+export type Audiences = Map<number, { audience: "except" | "only"; userIds: Set<string> }>;
+
+/**
+ * Whether a mission may go to a player (one user id) or a team (its members):
+ * "except" needs no member in the list, "only" needs at least one.
+ */
+export function audienceAllows(audiences: Audiences, missionId: number, userIds: string[]): boolean {
+  const a = audiences.get(missionId);
+  if (!a) return true;
+  const hit = userIds.some((id) => a.userIds.has(id));
+  return a.audience === "except" ? !hit : hit;
+}
+
+/**
+ * Smallest team among those holding no group mission the player is excluded from;
+ * the plain smallest team if every team conflicts.
+ */
+export function pickTeamFor(
+  sizes: { groupId: number; size: number }[],
+  userId: string,
+  exclusions: Map<number, Set<string>>,
+  rng: Rng,
+): number | null {
+  const free = sizes.filter((g) => !exclusions.get(g.groupId)?.has(userId));
+  return pickSmallestGroup(free.length > 0 ? free : sizes, rng);
+}

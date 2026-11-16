@@ -1,0 +1,328 @@
+import {
+  audienceAllows,
+  buildGroups,
+  pickIndividualMissions,
+  pickTeamFor,
+  shuffle,
+  type Audiences,
+  type Rng,
+} from "@/lib/missions/assign";
+
+export type PlanMission = {
+  id: number;
+  kind: "individual" | "specific" | "group";
+  recipients: "normal" | "all" | "random";
+  randomCount: number | null;
+  audience: "all" | "except" | "only";
+  audienceUsers: string[];
+  targetUserId: string | null;
+  suggestedAt: string | null;
+};
+
+export type PlanInput = {
+  /** Eligible guests (role guest, not host, not disabled), arrived or not. */
+  guests: string[];
+  /** Active missions only. */
+  missions: PlanMission[];
+  individualPerPlayer: number;
+  groupSize: number;
+  /** Teams to keep (members not in `guests` are dropped, missing guests added). */
+  existingTeams?: string[][];
+  windowStart: string;
+  windowEnd: string;
+};
+
+export type PlanRow = {
+  missionId: number;
+  target: "user" | "group" | "all" | "random";
+  userId?: string;
+  /** Index into `PlanOutput.teams`. */
+  teamIndex?: number;
+  randomCount?: number;
+  plannedAt: string;
+};
+
+export type PlanOutput = { teams: string[][]; rows: PlanRow[] };
+
+const MINUTE = 60_000;
+const ATTEMPTS = 25;
+
+type RowDraft = Omit<PlanRow, "plannedAt">;
+/** Rows that share one time; `keys` are the recipients (user or team) for the gap rule. */
+type Slot = { rows: RowDraft[]; keys: string[]; fixed: number | null };
+type Window = { start: number; end: number };
+
+/** Whole minutes (as epoch minutes) inside [startIso, endIso]; null if there is none. */
+function wholeMinutes(startIso: string, endIso: string): Window | null {
+  const start = Math.ceil(Date.parse(startIso) / MINUTE);
+  const end = Math.floor(Date.parse(endIso) / MINUTE);
+  return end >= start ? { start, end } : null;
+}
+
+const toIso = (minute: number) => new Date(minute * MINUTE).toISOString();
+
+/** A suggested time, rounded to the minute, when it lies inside the window. */
+function fixedMinute(
+  suggestedAt: string | null,
+  startIso: string,
+  endIso: string,
+  win: Window,
+): number | null {
+  if (!suggestedAt) return null;
+  const t = Date.parse(suggestedAt);
+  if (Number.isNaN(t) || t < Date.parse(startIso) || t > Date.parse(endIso)) return null;
+  return Math.min(win.end, Math.max(win.start, Math.round(t / MINUTE)));
+}
+
+/** A uniformly random whole minute inside stratum i of n over [0, span]. */
+function sampleStratum(i: number, n: number, span: number, rng: Rng): number {
+  const lo = Math.ceil((i * span) / n);
+  const hi = Math.floor(((i + 1) * span) / n);
+  if (lo > hi) return Math.round(((i + 0.5) * span) / n);
+  return lo + Math.floor(rng() * (hi - lo + 1));
+}
+
+/**
+ * One time per slot, in epoch minutes inside [start, end].
+ *
+ * Spread: the window is cut into one stratum per slot; fixed slots occupy the
+ * stratum they fall in and every free slot gets a random minute in its own free
+ * stratum, so consecutive times are never more than two strata apart.
+ *
+ * Gap: the sampled minutes are then dealt out to the free slots, most-constrained
+ * recipients first, each picking at random among the minutes that keep
+ * max(5, floor(span / (rows_for_recipient + 1) / 2)) from that recipient's other
+ * rows (or the least-violating ones). Retries with new orders keep the best deal.
+ */
+function schedule(slots: Pick<Slot, "keys" | "fixed">[], win: Window, rng: Rng): number[] {
+  const n = slots.length;
+  const span = win.end - win.start;
+  if (n === 0) return [];
+  if (span === 0) return slots.map(() => win.start);
+
+  const count = new Map<string, number>();
+  for (const s of slots) for (const k of s.keys) count.set(k, (count.get(k) ?? 0) + 1);
+  const gapOf = new Map<string, number>();
+  for (const [k, c] of count) gapOf.set(k, Math.max(5, Math.floor(span / (c + 1) / 2)));
+
+  const out: number[] = new Array(n);
+  const free: number[] = [];
+  const occupied = new Set<number>();
+  slots.forEach((s, i) => {
+    if (s.fixed === null) {
+      free.push(i);
+      return;
+    }
+    out[i] = s.fixed;
+    occupied.add(Math.min(n - 1, Math.floor(((s.fixed - win.start) * n) / span)));
+  });
+  const strata = shuffle(
+    Array.from({ length: n }, (_, i) => i).filter((i) => !occupied.has(i)),
+    rng,
+  )
+    .slice(0, free.length)
+    .sort((a, b) => a - b);
+  const times = strata.map((i) => win.start + sampleStratum(i, n, span, rng));
+
+  const weight = (i: number) => slots[i].keys.reduce((sum, k) => sum + count.get(k)!, 0);
+  const violation = (keys: string[], t: number, placed: Map<string, number[]>) => {
+    let v = 0;
+    for (const k of keys) {
+      const gap = gapOf.get(k)!;
+      for (const p of placed.get(k) ?? []) v += Math.max(0, gap - Math.abs(t - p));
+    }
+    return v;
+  };
+
+  let best: { assign: Map<number, number>; cost: number } | null = null;
+  for (let attempt = 0; attempt < ATTEMPTS && (best === null || best.cost > 0); attempt++) {
+    const placed = new Map<string, number[]>();
+    const place = (keys: string[], t: number) => {
+      for (const k of keys) placed.set(k, [...(placed.get(k) ?? []), t]);
+    };
+    slots.forEach((s) => {
+      if (s.fixed !== null) place(s.keys, s.fixed);
+    });
+    const avail = [...times];
+    const assign = new Map<number, number>();
+    let cost = 0;
+    for (const i of shuffle(free, rng).sort((a, b) => weight(b) - weight(a))) {
+      let low = Infinity;
+      let candidates: number[] = [];
+      for (let j = 0; j < avail.length; j++) {
+        const v = violation(slots[i].keys, avail[j], placed);
+        if (v < low) {
+          low = v;
+          candidates = [j];
+        } else if (v === low) candidates.push(j);
+      }
+      const j = candidates[Math.floor(rng() * candidates.length)];
+      const t = avail.splice(j, 1)[0];
+      assign.set(i, t);
+      place(slots[i].keys, t);
+      cost += low;
+    }
+    if (best === null || cost < best.cost) best = { assign, cost };
+  }
+  for (const [i, t] of best!.assign) out[i] = t;
+  return out;
+}
+
+function audiencesOf(missions: PlanMission[]): Audiences {
+  return new Map(
+    missions
+      .filter((m) => m.audience !== "all")
+      .map((m) => [
+        m.id,
+        { audience: m.audience as "except" | "only", userIds: new Set(m.audienceUsers) },
+      ]),
+  );
+}
+
+/**
+ * Existing teams (restricted to guests, empty ones dropped) plus each missing guest
+ * in the smallest team not holding a group mission they are excluded from;
+ * otherwise fresh teams from `buildGroups`.
+ */
+function planTeams(input: PlanInput, audiences: Audiences, rng: Rng): string[][] {
+  const guestSet = new Set(input.guests);
+  const placed = new Set<string>();
+  const teams: string[][] = [];
+  for (const team of input.existingTeams ?? []) {
+    const members = team.filter((id) => guestSet.has(id) && !placed.has(id));
+    members.forEach((id) => placed.add(id));
+    if (members.length > 0) teams.push(members);
+  }
+  if (teams.length === 0) {
+    return buildGroups(input.guests, Math.max(1, input.groupSize), rng);
+  }
+
+  const exceptGroupMissions = input.missions.filter(
+    (m) => m.kind === "group" && m.audience === "except",
+  );
+  for (const userId of input.guests) {
+    if (placed.has(userId)) continue;
+    const exclusions = new Map<number, Set<string>>();
+    teams.forEach((members, i) => {
+      const set = new Set<string>();
+      for (const m of exceptGroupMissions) {
+        if (audienceAllows(audiences, m.id, members)) m.audienceUsers.forEach((u) => set.add(u));
+      }
+      exclusions.set(i, set);
+    });
+    const sizes = teams.map((t, i) => ({ groupId: i, size: t.length }));
+    teams[pickTeamFor(sizes, userId, exclusions, rng)!].push(userId);
+    placed.add(userId);
+  }
+  return teams;
+}
+
+export function generatePlan(input: PlanInput, rng: Rng): PlanOutput {
+  const { guests, missions, windowStart, windowEnd } = input;
+  const guestSet = new Set(guests);
+  const audiences = audiencesOf(missions);
+  const allows = (missionId: number, userIds: string[]) =>
+    audienceAllows(audiences, missionId, userIds);
+  const start = Math.ceil(Date.parse(windowStart) / MINUTE);
+  // A window holding no whole minute collapses onto its first minute after start.
+  const win = wholeMinutes(windowStart, windowEnd) ?? { start, end: start };
+  const fixedOf = (m: PlanMission) => fixedMinute(m.suggestedAt, windowStart, windowEnd, win);
+
+  const teams = planTeams(input, audiences, rng);
+  const slots: Slot[] = [];
+  const userSlot = (missionId: number, userId: string, fixed: number | null = null) =>
+    slots.push({ rows: [{ missionId, target: "user", userId }], keys: [`u:${userId}`], fixed });
+
+  // Individual, normal recipients: individualPerPlayer per guest from the pool.
+  const pool = missions
+    .filter((m) => m.kind === "individual" && m.recipients === "normal" && m.audience !== "only")
+    .map((m) => m.id);
+  const picks = pickIndividualMissions(
+    pool,
+    guests,
+    Math.max(0, input.individualPerPlayer),
+    rng,
+    undefined,
+    (missionId, userId) => allows(missionId, [userId]),
+  );
+  for (const g of guests) for (const id of picks.get(g) ?? []) userSlot(id, g);
+
+  for (const m of missions) {
+    if (m.kind === "specific") {
+      // `recipients` may hold a legacy wave mode: specific always goes to its target.
+      if (m.targetUserId) userSlot(m.id, m.targetUserId, fixedOf(m));
+      continue;
+    }
+
+    if (m.kind === "individual") {
+      if (m.recipients === "all") {
+        slots.push({ rows: [{ missionId: m.id, target: "all" }], keys: [], fixed: fixedOf(m) });
+      } else if (m.recipients === "random") {
+        slots.push({
+          rows: [{ missionId: m.id, target: "random", randomCount: Math.max(1, m.randomCount ?? 1) }],
+          keys: [],
+          fixed: fixedOf(m),
+        });
+      } else if (m.audience === "only") {
+        for (const userId of new Set(m.audienceUsers)) {
+          if (guestSet.has(userId)) userSlot(m.id, userId);
+        }
+      }
+      continue;
+    }
+
+    // Group missions: only the teams the audience allows.
+    const allowed = teams.map((_, i) => i).filter((i) => allows(m.id, teams[i]));
+    if (allowed.length === 0) continue;
+    if (m.recipients === "normal") {
+      for (const i of allowed) {
+        slots.push({
+          rows: [{ missionId: m.id, target: "group", teamIndex: i }],
+          keys: [`t:${i}`],
+          fixed: null,
+        });
+      }
+      continue;
+    }
+    const chosen =
+      m.recipients === "all"
+        ? allowed
+        : shuffle(allowed, rng)
+            .slice(0, Math.max(1, m.randomCount ?? 1))
+            .sort((a, b) => a - b);
+    slots.push({
+      rows: chosen.map((i) => ({ missionId: m.id, target: "group" as const, teamIndex: i })),
+      keys: chosen.map((i) => `t:${i}`),
+      fixed: fixedOf(m),
+    });
+  }
+
+  const times = schedule(slots, win, rng);
+  const rows = slots
+    .flatMap((s, i) => s.rows.map((r) => ({ ...r, plannedAt: toIso(times[i]) })))
+    .sort((a, b) => (a.plannedAt < b.plannedAt ? -1 : a.plannedAt > b.plannedAt ? 1 : 0));
+  return { teams, rows };
+}
+
+/**
+ * Times for a guest added after generation: in the part of the window not yet
+ * passed, or in the next 30 minutes when no whole minute of it is left.
+ * One time per mission id, in the same order.
+ */
+export function planTimesForLateGuest(
+  input: { individualMissionIds: number[]; windowStart: string; windowEnd: string; now: string },
+  rng: Rng,
+): string[] {
+  const { individualMissionIds: ids, windowStart, windowEnd, now } = input;
+  if (ids.length === 0) return [];
+  const nowMs = Date.parse(now);
+  const from = new Date(Math.max(nowMs, Date.parse(windowStart))).toISOString();
+  const win =
+    (nowMs < Date.parse(windowEnd) ? wholeMinutes(from, windowEnd) : null) ??
+    wholeMinutes(now, new Date(nowMs + 30 * MINUTE).toISOString())!;
+  return schedule(
+    ids.map(() => ({ keys: ["guest"], fixed: null })),
+    win,
+    rng,
+  ).map(toIso);
+}

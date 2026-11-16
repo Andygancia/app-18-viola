@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  audienceAllows,
   buildGroups,
   pickIndividualMissions,
-  pickSmallestGroup,
+  pickTeamFor,
+  type Audiences,
   type Rng,
 } from "./assign";
 
@@ -37,8 +39,6 @@ async function individualPool(admin: SupabaseClient): Promise<number[]> {
   return rows.map((r) => r.id);
 }
 
-type Audiences = Map<number, { audience: "except" | "only"; userIds: Set<string> }>;
-
 /** Audience lists of the missions whose audience is not "all". */
 async function loadAudiences(admin: SupabaseClient): Promise<Audiences> {
   const missions = check<{ id: number; audience: "except" | "only" }[]>(
@@ -56,17 +56,6 @@ async function loadAudiences(admin: SupabaseClient): Promise<Audiences> {
   );
   for (const r of rows) out.get(r.mission_id)?.userIds.add(r.user_id);
   return out;
-}
-
-/**
- * Whether a mission may go to a player (one user id) or a team (its members):
- * "except" needs no member in the list, "only" needs at least one.
- */
-function audienceAllows(audiences: Audiences, missionId: number, userIds: string[]): boolean {
-  const a = audiences.get(missionId);
-  if (!a) return true;
-  const hit = userIds.some((id) => a.userIds.has(id));
-  return a.audience === "except" ? !hit : hit;
 }
 
 /** Per-mission count of individual assignments, and the users that already have one. */
@@ -212,20 +201,6 @@ async function groupExclusions(
     out.set(r.group_id, set);
   }
   return out;
-}
-
-/**
- * Smallest team among those holding no group mission the player is excluded from;
- * the plain smallest team if every team conflicts.
- */
-function pickTeamFor(
-  sizes: Counts[],
-  userId: string,
-  exclusions: Map<number, Set<string>>,
-  rng: Rng,
-): number | null {
-  const free = sizes.filter((g) => !exclusions.get(g.groupId)?.has(userId));
-  return pickSmallestGroup(free.length > 0 ? free : sizes, rng);
 }
 
 async function createGroup(admin: SupabaseClient, name: string): Promise<number> {
