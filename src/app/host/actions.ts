@@ -21,6 +21,12 @@ import { setMissionAudienceCore, type Audience } from "@/lib/missions/audience";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { awardBonusCore, revokeBonusCore, type BonusError } from "@/lib/bonus/manage";
+import {
+  setBackBoardedCore,
+  setGuestShuttleCore,
+  setShuttleTripCore,
+  type ShuttleTrip,
+} from "@/lib/access/shuttle";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Phase } from "@/lib/types";
 
@@ -384,5 +390,41 @@ export async function revokeBonus(id: number): Promise<void> {
   await requireHostForAction();
   if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) fail("invalid");
   await revokeBonusCore(createAdminClient(), id);
+  revalidatePath("/host", "layout");
+}
+
+const TRIPS: readonly string[] = ["none", "out", "back"];
+
+export async function setShuttleTrip(trip: ShuttleTrip): Promise<void> {
+  await requireHostForAction();
+  if (typeof trip !== "string" || !TRIPS.includes(trip)) fail("invalid");
+  await setShuttleTripCore(createAdminClient(), trip);
+  revalidatePath("/host", "layout");
+}
+
+export async function setGuestShuttle(
+  userId: string,
+  patch: { out?: boolean; back?: boolean },
+): Promise<void> {
+  await requireHostForAction();
+  if (typeof userId !== "string" || !UUID_RE.test(userId)) fail("invalid");
+  if (!patch || typeof patch !== "object") fail("invalid");
+  for (const v of [patch.out, patch.back]) {
+    if (v !== undefined && typeof v !== "boolean") fail("invalid");
+  }
+  const { error } = await setGuestShuttleCore(createAdminClient(), userId, {
+    out: patch.out,
+    back: patch.back,
+  });
+  if (error) fail(error);
+  revalidatePath("/host", "layout");
+}
+
+export async function setBackBoardedByHost(guestId: string, boarded: boolean): Promise<void> {
+  await requireHostForAction();
+  if (typeof guestId !== "string" || !UUID_RE.test(guestId)) fail("invalid");
+  if (typeof boarded !== "boolean") fail("invalid");
+  const { error } = await setBackBoardedCore(createAdminClient(), { kind: "host" }, guestId, boarded);
+  if (error) fail(error);
   revalidatePath("/host", "layout");
 }

@@ -5,6 +5,8 @@ import { secureRng } from "@/lib/guests/manage";
 import { ToggleButton } from "@/components/host/ToggleButton";
 import { setCheckedIn } from "../actions";
 import { guestLabel } from "@/lib/profile/label";
+import { loadShuttleCore } from "@/lib/access/shuttle";
+import { ShuttleAdmin } from "@/components/host/ShuttleAdmin";
 import { AddGuestForm, DisabledBadge, GuestActions } from "@/components/host/GuestAdmin";
 
 const fmt = new Intl.DateTimeFormat("it-IT", {
@@ -23,6 +25,16 @@ async function GuestsPageContent() {
     supabase.from("guest_pins").select("user_id, pin"),
     supabase.rpc("leaderboard"),
   ]);
+  const shuttle = await loadShuttleCore(supabase);
+  const shuttleGuests = shuttle.rows
+    .map((r) => ({
+      id: r.id,
+      label: guestLabel(r.display_name, r.nickname),
+      out: r.shuttle_out,
+      back: r.shuttle_back,
+      boarded: r.back_boarded_at !== null,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, "it"));
   const all = data ?? [];
   // Access users only show the entry QR: no check-in, points or moderation.
   const guests = all.filter((g) => g.is_host || g.role !== "access");
@@ -41,6 +53,7 @@ async function GuestsPageContent() {
   return (
     <>
       <h1 className="text-2xl font-bold">Invitati ({guests.filter((g) => !g.is_host).length})</h1>
+      <ShuttleAdmin trip={shuttle.trip} guests={shuttleGuests} />
       <AddGuestForm initialPin={initialPin} />
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full text-left text-sm text-zinc-900">
