@@ -1,0 +1,232 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  addGuestToPlanCore,
+  editPlanRowCore,
+  generatePlanCore,
+  loadPlanCore,
+  setPlanWindowCore,
+} from "@/lib/plan/manage";
+import { admin, createGuest, resetDb } from "./helpers";
+
+const NOW = new Date("2026-11-20T20:00:30Z");
+
+async function mission(fields: Record<string, unknown> = {}): Promise<number> {
+  const { data, error } = await admin
+    .from("missions")
+    .insert({ kind: "individual", title: "m", points: 10, ...fields })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id as number;
+}
+
+async function count(table: string): Promise<number> {
+  const { count: c, error } = await admin.from(table).select("*", { count: "exact", head: true });
+  if (error) throw error;
+  return c ?? 0;
+}
+
+async function setup(n = 4) {
+  await admin.from("missions").delete().gte("id", 0); // drop the seed missions
+  const host = await createGuest("host", { host: true });
+  const guests = [];
+  for (let i = 0; i < n; i++) guests.push(await createGuest(`guest${i}`, { checkedIn: false }));
+  await admin.from("event_settings").update({ group_size: 2, individual_per_player: 2 }).eq("id", 1);
+  const ind = [await mission({ title: "i1" }), await mission({ title: "i2" }), await mission({ title: "i3" })];
+  const grp = await mission({ kind: "group", title: "g1" });
+  return { host, guests, ind, grp };
+}
+
+describe("plan cores", () => {
+  beforeEach(resetDb);
+
+  it("generate in arrival creates rows and teams but no assignments or notifications", async () => {
+    await setup();
+    const a = await count("assignments");
+    const n = await count("notifications");
+    const res = await generatePlanCore(admin, NOW);
+    expect(res.error).toBeNull();
+    expect(res.teams).toBe(2);
+    expect(res.rows).toBe(4 * 2 + 2);
+    expect(await count("mission_plan")).toBe(10);
+    expect(await count("groups")).toBe(2);
+    expect(await count("group_members")).toBe(4);
+    expect(await count("assignments")).toBe(a);
+    expect(await count("notifications")).toBe(n);
+    const { data: s } = await admin.from("event_settings").select("*").eq("id", 1).single();
+    expect(s.plan_generated_at).not.toBeNull();
+    expect(s.plan_stale).toBe(false);
+    // default window saved: starts at the next whole minute, three hours long
+    expect(Date.parse(s.plan_window_start)).toBe(Date.parse("2026-11-20T20:01:00Z"));
+    expect(Date.parse(s.plan_window_end)).toBe(Date.parse("2026-11-20T23:01:00Z"));
+  });
+
+  it("regenerate replaces everything", async () => {
+    await setup();
+    await generatePlanCore(admin, NOW);
+    const { data: before } = await admin.from("mission_plan").select("id");
+    await generatePlanCore(admin, NOW);
+    const { data: after } = await admin.from("mission_plan").select("id");
+    expect(after!.length).toBe(before!.length);
+    const old = new Set(before!.map((r) => r.id));
+    expect(after!.every((r) => !old.has(r.id))).toBe(true);
+    expect(await count("groups")).toBe(2);
+  });
+
+  it("regenerate after a released row is not allowed and changes nothing", async () => {
+    await setup();
+    await generatePlanCore(admin, NOW);
+    const { data: rows } = await admin.from("mission_plan").select("id").order("id");
+    await admin.from("mission_plan").update({ status: "released" }).eq("id", rows![0].id);
+    const res = await generatePlanCore(admin, NOW);
+    expect(res.error).toBe("not_allowed");
+    const { data: after } = await admin.from("mission_plan").select("id").order("id");
+    expect(after).toEqual(rows);
+  });
+
+  it("generate in the missions phase is not allowed", async () => {
+    await setup();
+    await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    expect((await generatePlanCore(admin, NOW)).error).toBe("not_allowed");
+    expect(await count("mission_plan")).toBe(0);
+  });
+
+  it("includes guests who have not arrived and skips hosts and disabled", async () => {
+    const { guests } = await setup(3);
+    await admin.from("profiles").update({ disabled_at: NOW.toISOString() }).eq("id", guests[0].id);
+    await generatePlanCore(admin, NOW);
+    expect(await count("group_members")).toBe(2);
+  });
+
+  it("edits the time, a user recipient and a group recipient", async () => {
+    const { guests } = await setup();
+    await generatePlanCore(admin, NOW);
+    const { data: u } = await admin.from("mission_plan").select("id, user_id").eq("target", "user").limit(1).single();
+    const other = guests.find((g) => g.id !== u!.user_id)!.id;
+    const t = "2026-11-20T21:07:00.000Z";
+    expect(await editPlanRowCore(admin, u!.id, { plannedAt: t, userId: other })).toEqual({ error: null });
+    const { data: after } = await admin.from("mission_plan").select("*").eq("id", u!.id).single();
+    expect(Date.parse(after.planned_at)).toBe(Date.parse(t));
+    expect(after.user_id).toBe(other);
+
+    const { data: g } = await admin.from("mission_plan").select("id, group_id").eq("target", "group").limit(1).single();
+    const { data: groups } = await admin.from("groups").select("id");
+    const otherG = groups!.find((x) => x.id !== g!.group_id)!.id;
+    expect(await editPlanRowCore(admin, g!.id, { groupId: otherG })).toEqual({ error: null });
+    const { data: ga } = await admin.from("mission_plan").select("group_id").eq("id", g!.id).single();
+    expect(ga!.group_id).toBe(otherG);
+    // a user row cannot take a group and vice versa
+    expect((await editPlanRowCore(admin, u!.id, { groupId: otherG })).error).toBe("invalid");
+    expect((await editPlanRowCore(admin, g!.id, { userId: other })).error).toBe("invalid");
+    expect((await editPlanRowCore(admin, u!.id, { plannedAt: "nope" })).error).toBe("invalid");
+    expect((await editPlanRowCore(admin, 999999, {})).error).toBe("not_found");
+  });
+
+  it("refuses to edit a released row", async () => {
+    await setup();
+    await generatePlanCore(admin, NOW);
+    const { data: r } = await admin.from("mission_plan").select("id").limit(1).single();
+    await admin.from("mission_plan").update({ status: "released" }).eq("id", r!.id);
+    expect((await editPlanRowCore(admin, r!.id, { plannedAt: NOW.toISOString() })).error).toBe("not_allowed");
+  });
+
+  it("rejects a guest the audience does not allow", async () => {
+    const { guests } = await setup(2);
+    const only = await mission({ title: "only", audience: "only" });
+    await admin.from("mission_audience").insert({ mission_id: only, user_id: guests[0].id });
+    await generatePlanCore(admin, NOW);
+    const { data: r } = await admin.from("mission_plan").select("id").eq("mission_id", only).single();
+    expect((await editPlanRowCore(admin, r!.id, { userId: guests[1].id })).error).toBe("invalid");
+    expect((await editPlanRowCore(admin, r!.id, { userId: guests[0].id })).error).toBeNull();
+  });
+
+  it("validates the window", async () => {
+    await setup(1);
+    expect(await setPlanWindowCore(admin, "2026-11-20T21:00:00Z", "2026-11-20T20:00:00Z")).toEqual({ error: "invalid" });
+    expect((await setPlanWindowCore(admin, "2026-11-20T21:00:00Z", "2026-11-20T21:00:00Z")).error).toBe("invalid");
+    expect((await setPlanWindowCore(admin, "x", "2026-11-20T21:00:00Z")).error).toBe("invalid");
+    expect((await setPlanWindowCore(admin, "2026-11-20T21:00:00Z", null)).error).toBe("invalid");
+    expect((await setPlanWindowCore(admin, "2026-11-20T20:00:00Z", "2026-11-20T22:00:00Z")).error).toBeNull();
+    const { data: s } = await admin.from("event_settings").select("*").eq("id", 1).single();
+    expect(Date.parse(s.plan_window_end)).toBe(Date.parse("2026-11-20T22:00:00Z"));
+    // a saved window is used by generate
+    await generatePlanCore(admin, NOW);
+    const { data: rows } = await admin.from("mission_plan").select("planned_at");
+    for (const r of rows!) {
+      expect(Date.parse(r.planned_at)).toBeGreaterThanOrEqual(Date.parse("2026-11-20T20:00:00Z"));
+      expect(Date.parse(r.planned_at)).toBeLessThanOrEqual(Date.parse("2026-11-20T22:00:00Z"));
+    }
+    expect((await setPlanWindowCore(admin, null, null)).error).toBeNull();
+  });
+
+  it("a late guest joins the smallest team and gets individual rows, no assignments", async () => {
+    await setup(3);
+    await generatePlanCore(admin, NOW);
+    const late = await createGuest("late", { checkedIn: false });
+    // earlier tasks' late-joiner path may have created rows: reset them so the guest is really late
+    await admin.from("assignments").delete().eq("user_id", late.id);
+    await admin.from("group_members").delete().eq("user_id", late.id);
+    const a = await count("assignments");
+    const n = await count("notifications");
+    const later = new Date("2026-11-20T21:00:00Z");
+    await addGuestToPlanCore(admin, late.id, later);
+    const { data: gm } = await admin.from("group_members").select("group_id").eq("user_id", late.id).single();
+    const { data: sizes } = await admin.from("group_members").select("group_id");
+    const size = (id: number) => sizes!.filter((s) => s.group_id === id).length;
+    const all = [...new Set(sizes!.map((s) => s.group_id))];
+    // team sizes were 2 and 1: the guest joined the one of size 1, now 2
+    expect(size(gm!.group_id)).toBe(2);
+    expect(all.every((id) => size(id) === 2)).toBe(true);
+    const { data: rows } = await admin.from("mission_plan").select("*").eq("user_id", late.id);
+    expect(rows!.length).toBe(2);
+    for (const r of rows!) {
+      expect(r.target).toBe("user");
+      expect(Date.parse(r.planned_at)).toBeGreaterThanOrEqual(later.getTime());
+      expect(Date.parse(r.planned_at)).toBeLessThanOrEqual(Date.parse("2026-11-20T23:01:00Z"));
+    }
+    expect(await count("assignments")).toBe(a);
+    expect(await count("notifications")).toBe(n);
+    // idempotent
+    await addGuestToPlanCore(admin, late.id, later);
+    const { data: again } = await admin.from("mission_plan").select("id").eq("user_id", late.id);
+    expect(again!.length).toBe(2);
+  });
+
+  it("does nothing for a late guest when no plan exists", async () => {
+    await setup(1);
+    const late = await createGuest("late", { checkedIn: false });
+    await addGuestToPlanCore(admin, late.id, NOW);
+    expect(await count("mission_plan")).toBe(0);
+  });
+
+  it("loadPlanCore returns labels and counts", async () => {
+    const { guests, grp } = await setup();
+    await admin.from("profiles").update({ nickname: "Zio" }).eq("id", guests[0].id);
+    await mission({ title: "tutti", recipients: "all" });
+    await mission({ title: "caso", recipients: "random", random_count: 2 });
+    await generatePlanCore(admin, NOW);
+    const { data: rows } = await admin.from("mission_plan").select("id, status").order("id");
+    await admin.from("mission_plan").update({ status: "released" }).eq("id", rows![0].id);
+    await admin.from("mission_plan").update({ status: "cancelled" }).eq("id", rows![1].id);
+    await admin.from("mission_plan").update({ status: "waiting" }).eq("id", rows![2].id);
+    const view = await loadPlanCore(admin);
+    expect(view.phase).toBe("arrival");
+    expect(view.stale).toBe(false);
+    expect(view.locked).toBe(true);
+    expect(view.counts).toEqual({
+      total: rows!.length,
+      scheduled: rows!.length - 2,
+      planned: rows!.length - 3,
+      waiting: 1,
+      released: 1,
+      cancelled: 1,
+    });
+    expect(view.rows.some((r) => r.recipientLabel === "Tutti" && r.missionTitle === "tutti")).toBe(true);
+    expect(view.rows.some((r) => r.recipientLabel === "2 a caso")).toBe(true);
+    expect(view.rows.some((r) => r.recipientLabel === "Squadra 1" && r.missionId === grp)).toBe(true);
+    expect(view.rows.some((r) => r.recipientLabel === "guest0 (Zio)")).toBe(true);
+    expect(view.teams.map((t) => t.name)).toEqual(["Squadra 1", "Squadra 2"]);
+    expect(view.teams.flatMap((t) => t.members.map((m) => m.label))).toContain("guest0 (Zio)");
+    expect(view.window.start).not.toBeNull();
+  });
+});
