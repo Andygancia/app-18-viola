@@ -24,9 +24,12 @@ import { awardBonusCore, revokeBonusCore, type BonusError } from "@/lib/bonus/ma
 import {
   setBackBoardedCore,
   setGuestShuttleCore,
-  setShuttleTripCore,
-  type ShuttleTrip,
+  setAllShuttleCore,
+  setShuttleModeCore,
+  setShuttleReturnAtCore,
+  type ShuttleMode,
 } from "@/lib/access/shuttle";
+import { romeLocalToUtcIso } from "@/lib/access/rome-time";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Phase } from "@/lib/types";
 
@@ -393,12 +396,32 @@ export async function revokeBonus(id: number): Promise<void> {
   revalidatePath("/host", "layout");
 }
 
-const TRIPS: readonly string[] = ["none", "out", "back"];
+const MODES: readonly string[] = ["auto", "none", "out", "back"];
 
-export async function setShuttleTrip(trip: ShuttleTrip): Promise<void> {
+export async function setShuttleMode(mode: ShuttleMode): Promise<void> {
   await requireHostForAction();
-  if (typeof trip !== "string" || !TRIPS.includes(trip)) fail("invalid");
-  await setShuttleTripCore(createAdminClient(), trip);
+  if (typeof mode !== "string" || !MODES.includes(mode)) fail("invalid");
+  await setShuttleModeCore(createAdminClient(), mode);
+  revalidatePath("/host", "layout");
+}
+
+/** `local` is a datetime-local value in Europe/Rome, or null to clear the return time. */
+export async function setShuttleReturnAt(local: string | null): Promise<void> {
+  await requireHostForAction();
+  let iso: string | null = null;
+  if (local !== null) {
+    if (typeof local !== "string") fail("invalid");
+    iso = romeLocalToUtcIso(local);
+    if (iso === null) fail("invalid");
+  }
+  await setShuttleReturnAtCore(createAdminClient(), iso);
+  revalidatePath("/host", "layout");
+}
+
+export async function setAllShuttle(field: "out" | "back"): Promise<void> {
+  await requireHostForAction();
+  if (field !== "out" && field !== "back") fail("invalid");
+  await setAllShuttleCore(createAdminClient(), field, true);
   revalidatePath("/host", "layout");
 }
 

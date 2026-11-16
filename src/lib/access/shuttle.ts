@@ -2,6 +2,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { guestLabel } from "@/lib/profile/label";
 
 export type ShuttleTrip = "none" | "out" | "back";
+export type ShuttleMode = "auto" | "none" | "out" | "back";
+
+/** The trip the driver actually sees: auto flips to "back" from the return time on. */
+export function effectiveTrip(mode: ShuttleMode, returnAt: string | null, now: Date): ShuttleTrip {
+  if (mode !== "auto") return mode;
+  return returnAt !== null && now.getTime() >= new Date(returnAt).getTime() ? "back" : "out";
+}
 
 export type ShuttleRow = {
   id: string;
@@ -33,8 +40,34 @@ export function splitShuttle(
   return { done: done.sort(byLabel), pending: pending.sort(byLabel) };
 }
 
-export async function setShuttleTripCore(admin: SupabaseClient, trip: ShuttleTrip): Promise<void> {
-  const { error } = await admin.from("event_settings").update({ shuttle_trip: trip }).eq("id", 1);
+export async function setShuttleModeCore(admin: SupabaseClient, mode: ShuttleMode): Promise<void> {
+  const { error } = await admin.from("event_settings").update({ shuttle_trip: mode }).eq("id", 1);
+  if (error) throw new Error(error.message);
+}
+
+export async function setShuttleReturnAtCore(
+  admin: SupabaseClient,
+  returnAt: string | null,
+): Promise<void> {
+  const { error } = await admin
+    .from("event_settings")
+    .update({ shuttle_return_at: returnAt })
+    .eq("id", 1);
+  if (error) throw new Error(error.message);
+}
+
+/** Ticks the out or back flag for every eligible guest (role guest, not host, not disabled). */
+export async function setAllShuttleCore(
+  admin: SupabaseClient,
+  field: "out" | "back",
+  value: true,
+): Promise<void> {
+  const { error } = await admin
+    .from("profiles")
+    .update({ [field === "out" ? "shuttle_out" : "shuttle_back"]: value })
+    .eq("role", "guest")
+    .eq("is_host", false)
+    .is("disabled_at", null);
   if (error) throw new Error(error.message);
 }
 
@@ -69,6 +102,7 @@ export async function setBackBoardedCore(
   actor: { kind: "host" } | { kind: "driver"; userId: string },
   guestId: string,
   boarded: boolean,
+  now: Date = new Date(),
 ): Promise<{ error: "not_allowed" | null }> {
   if (actor.kind === "driver") {
     const { data: me, error: meErr } = await admin
@@ -83,11 +117,11 @@ export async function setBackBoardedCore(
     if (!me) return { error: "not_allowed" };
     const { data: s, error: sErr } = await admin
       .from("event_settings")
-      .select("shuttle_trip")
+      .select("shuttle_trip, shuttle_return_at")
       .eq("id", 1)
       .single();
     if (sErr) throw new Error(sErr.message);
-    if (s.shuttle_trip !== "back") return { error: "not_allowed" };
+    if (effectiveTrip(s.shuttle_trip as ShuttleMode, s.shuttle_return_at as string | null, now) !== "back") return { error: "not_allowed" };
   }
   const { data, error } = await admin
     .from("profiles")
@@ -102,13 +136,14 @@ export async function setBackBoardedCore(
   return { error: data && data.length > 0 ? null : "not_allowed" };
 }
 
-/** Current trip plus the eligible guests. Works with an access user's own client (column grants). */
+/** Mode, return time, effective trip plus the eligible guests. Works with an access user's own client (column grants). */
 export async function loadShuttleCore(
   client: SupabaseClient,
-): Promise<{ trip: ShuttleTrip; rows: ShuttleRow[] }> {
+  now: Date = new Date(),
+): Promise<{ mode: ShuttleMode; returnAt: string | null; trip: ShuttleTrip; rows: ShuttleRow[] }> {
   const { data: s, error: sErr } = await client
     .from("event_settings")
-    .select("shuttle_trip")
+    .select("shuttle_trip, shuttle_return_at")
     .eq("id", 1)
     .single();
   if (sErr) throw new Error(sErr.message);
@@ -119,5 +154,12 @@ export async function loadShuttleCore(
     .eq("is_host", false)
     .is("disabled_at", null);
   if (error) throw new Error(error.message);
-  return { trip: s.shuttle_trip as ShuttleTrip, rows: (data ?? []) as ShuttleRow[] };
+  const mode = s.shuttle_trip as ShuttleMode;
+  const returnAt = (s.shuttle_return_at as string | null) ?? null;
+  return {
+    mode,
+    returnAt,
+    trip: effectiveTrip(mode, returnAt, now),
+    rows: (data ?? []) as ShuttleRow[],
+  };
 }

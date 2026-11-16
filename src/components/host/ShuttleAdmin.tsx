@@ -1,10 +1,11 @@
 "use client";
 
-import { setBackBoardedByHost, setGuestShuttle, setShuttleTrip } from "@/app/host/actions";
+import { setBackBoardedByHost, setGuestShuttle, setShuttleMode } from "@/app/host/actions";
 import { useSafeTransition } from "@/lib/client/safe-action";
-import type { ShuttleTrip } from "@/lib/access/shuttle";
+import type { ShuttleMode, ShuttleTrip } from "@/lib/access/shuttle";
 
-const TRIPS: { value: ShuttleTrip; label: string }[] = [
+const TRIPS: { value: ShuttleMode; label: string }[] = [
+  { value: "auto", label: "Automatico" },
   { value: "none", label: "Nessuna" },
   { value: "out", label: "Andata" },
   { value: "back", label: "Ritorno" },
@@ -26,7 +27,7 @@ function ErrorLine({ error }: { error: string | null }) {
   ) : null;
 }
 
-function TripSelector({ trip }: { trip: ShuttleTrip }) {
+function TripSelector({ trip }: { trip: ShuttleMode }) {
   const { pending, error, run } = useSafeTransition();
   return (
     <div className="space-y-2">
@@ -40,7 +41,7 @@ function TripSelector({ trip }: { trip: ShuttleTrip }) {
             type="button"
             aria-pressed={trip === t.value}
             disabled={pending}
-            onClick={() => trip !== t.value && run(() => setShuttleTrip(t.value))}
+            onClick={() => trip !== t.value && run(() => setShuttleMode(t.value))}
             className={`rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50 ${
               trip === t.value
                 ? "border-zinc-900 bg-zinc-900 text-white"
@@ -102,10 +103,18 @@ function GuestRow({ guest, trip }: { guest: ShuttleGuest; trip: ShuttleTrip }) {
   );
 }
 
-export function ShuttleAdmin({ trip, guests }: { trip: ShuttleTrip; guests: ShuttleGuest[] }) {
+export function ShuttleAdmin({
+  mode,
+  trip,
+  guests,
+}: {
+  mode: ShuttleMode;
+  trip: ShuttleTrip;
+  guests: ShuttleGuest[];
+}) {
   return (
     <section className="space-y-3 rounded-xl border border-zinc-200 bg-white p-3">
-      <TripSelector trip={trip} />
+      <TripSelector trip={mode} />
       {guests.length > 0 && (
         <ul className="rounded-lg border border-zinc-200">
           {guests.map((g) => (

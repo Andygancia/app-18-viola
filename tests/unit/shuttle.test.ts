@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitShuttle, type ShuttleRow } from "@/lib/access/shuttle";
+import { effectiveTrip, splitShuttle, type ShuttleRow } from "@/lib/access/shuttle";
 
 function row(p: Partial<ShuttleRow> & { id: string; display_name: string }): ShuttleRow {
   return {
@@ -46,5 +46,26 @@ describe("splitShuttle", () => {
     expect(splitShuttle("out", rows)!.pending.map((r) => r.label)).toEqual([
       "Anna", "Èva (Eve)", "Zeno",
     ]);
+  });
+});
+
+describe("effectiveTrip", () => {
+  const at = "2026-05-17T00:00:00.000Z";
+  const before = new Date("2026-05-16T23:59:59.000Z");
+  const exact = new Date(at);
+  const after = new Date("2026-05-17T00:00:01.000Z");
+  it("auto: out without a return time", () => {
+    expect(effectiveTrip("auto", null, after)).toBe("out");
+  });
+  it("auto: out before, back at and after the return time", () => {
+    expect(effectiveTrip("auto", at, before)).toBe("out");
+    expect(effectiveTrip("auto", at, exact)).toBe("back");
+    expect(effectiveTrip("auto", at, after)).toBe("back");
+  });
+  it("manual modes ignore the return time", () => {
+    for (const m of ["none", "out", "back"] as const) {
+      expect(effectiveTrip(m, at, after)).toBe(m);
+      expect(effectiveTrip(m, null, before)).toBe(m);
+    }
   });
 });
