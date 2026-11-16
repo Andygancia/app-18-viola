@@ -18,7 +18,7 @@ export function PhaseActions({ actions }: { actions: Action[] }) {
       try {
         const summary = await setPhase(a.to);
         if (summary && "error" in summary) {
-          setMessage({ ok: false, text: "Non riesco a generare il piano: azzera la serata e riprova." });
+          setMessage({ ok: false, text: "Non riesco a generare il piano: apri la sezione Piano per vedere il motivo." });
           return;
         }
         setMessage({

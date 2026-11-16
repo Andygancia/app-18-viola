@@ -9,6 +9,8 @@ import {
 import { admin, createGuest, resetDb } from "./helpers";
 
 const NOW = new Date("2026-11-20T20:00:30Z");
+/** Like the automatic generation at game start: falls back to the default window. */
+const AUTO = { allowDefaultWindow: true };
 
 async function mission(fields: Record<string, unknown> = {}): Promise<number> {
   const { data, error } = await admin
@@ -44,7 +46,7 @@ describe("plan cores", () => {
     await setup();
     const a = await count("assignments");
     const n = await count("notifications");
-    const res = await generatePlanCore(admin, NOW);
+    const res = await generatePlanCore(admin, NOW, Math.random, AUTO);
     expect(res.error).toBeNull();
     expect(res.teams).toBe(2);
     expect(res.rows).toBe(4 * 2 + 2);
@@ -63,9 +65,9 @@ describe("plan cores", () => {
 
   it("regenerate replaces everything", async () => {
     await setup();
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const { data: before } = await admin.from("mission_plan").select("id");
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const { data: after } = await admin.from("mission_plan").select("id");
     expect(after!.length).toBe(before!.length);
     const old = new Set(before!.map((r) => r.id));
@@ -75,24 +77,24 @@ describe("plan cores", () => {
 
   it("regenerate after a released row is not allowed and changes nothing", async () => {
     await setup();
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const { data: rows } = await admin.from("mission_plan").select("id").order("id");
     await admin.from("mission_plan").update({ status: "released" }).eq("id", rows![0].id);
-    const res = await generatePlanCore(admin, NOW);
+    const res = await generatePlanCore(admin, NOW, Math.random, AUTO);
     expect(res.error).toBe("already_started");
     await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
-    expect((await generatePlanCore(admin, NOW)).error).toBe("wrong_phase");
+    expect((await generatePlanCore(admin, NOW, Math.random, AUTO)).error).toBe("wrong_phase");
     const { data: after } = await admin.from("mission_plan").select("id").order("id");
     expect(after).toEqual(rows);
   });
 
   it("generate is not allowed while leftover assignments exist, and changes nothing", async () => {
     const { guests, ind } = await setup();
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const { data: before } = await admin.from("mission_plan").select("id").order("id");
     const { data: teamsBefore } = await admin.from("groups").select("id").order("id");
     await admin.from("assignments").insert({ mission_id: ind[0], user_id: guests[0].id });
-    expect((await generatePlanCore(admin, NOW)).error).toBe("leftover_assignments");
+    expect((await generatePlanCore(admin, NOW, Math.random, AUTO)).error).toBe("leftover_assignments");
     const { data: after } = await admin.from("mission_plan").select("id").order("id");
     const { data: teamsAfter } = await admin.from("groups").select("id").order("id");
     expect(after).toEqual(before);
@@ -103,20 +105,20 @@ describe("plan cores", () => {
   it("generate in the missions phase is not allowed", async () => {
     await setup();
     await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
-    expect((await generatePlanCore(admin, NOW)).error).toBe("wrong_phase");
+    expect((await generatePlanCore(admin, NOW, Math.random, AUTO)).error).toBe("wrong_phase");
     expect(await count("mission_plan")).toBe(0);
   });
 
   it("includes guests who have not arrived and skips hosts and disabled", async () => {
     const { guests } = await setup(3);
     await admin.from("profiles").update({ disabled_at: NOW.toISOString() }).eq("id", guests[0].id);
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     expect(await count("group_members")).toBe(2);
   });
 
   it("edits the time, a user recipient and a group recipient", async () => {
     const { guests } = await setup();
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const { data: u } = await admin.from("mission_plan").select("id, user_id").eq("target", "user").limit(1).single();
     const other = guests.find((g) => g.id !== u!.user_id)!.id;
     const t = "2026-11-20T21:07:00.000Z";
@@ -128,6 +130,8 @@ describe("plan cores", () => {
     const { data: g } = await admin.from("mission_plan").select("id, group_id").eq("target", "group").limit(1).single();
     const { data: groups } = await admin.from("groups").select("id");
     const otherG = groups!.find((x) => x.id !== g!.group_id)!.id;
+    // the other team's row for the same mission would make the move a duplicate
+    await admin.from("mission_plan").delete().eq("target", "group").neq("id", g!.id);
     expect(await editPlanRowCore(admin, g!.id, { groupId: otherG })).toEqual({ error: null });
     const { data: ga } = await admin.from("mission_plan").select("group_id").eq("id", g!.id).single();
     expect(ga!.group_id).toBe(otherG);
@@ -140,7 +144,7 @@ describe("plan cores", () => {
 
   it("a waiting row moved to a later time is planned again; moved to the past it stays waiting", async () => {
     await setup();
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const { data: r } = await admin.from("mission_plan").select("id").limit(1).single();
     await admin.from("mission_plan").update({ status: "waiting" }).eq("id", r!.id);
     const past = new Date(NOW.getTime() - 60_000).toISOString();
@@ -155,7 +159,7 @@ describe("plan cores", () => {
 
   it("refuses to edit a released row", async () => {
     await setup();
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const { data: r } = await admin.from("mission_plan").select("id").limit(1).single();
     await admin.from("mission_plan").update({ status: "released" }).eq("id", r!.id);
     expect((await editPlanRowCore(admin, r!.id, { plannedAt: NOW.toISOString() })).error).toBe("not_allowed");
@@ -165,10 +169,86 @@ describe("plan cores", () => {
     const { guests } = await setup(2);
     const only = await mission({ title: "only", audience: "only" });
     await admin.from("mission_audience").insert({ mission_id: only, user_id: guests[0].id });
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const { data: r } = await admin.from("mission_plan").select("id").eq("mission_id", only).single();
     expect((await editPlanRowCore(admin, r!.id, { userId: guests[1].id })).error).toBe("invalid");
     expect((await editPlanRowCore(admin, r!.id, { userId: guests[0].id })).error).toBeNull();
+  });
+
+  it("manual generation without a saved window is refused and creates nothing", async () => {
+    await setup();
+    expect(await generatePlanCore(admin, NOW)).toEqual({ error: "no_window" });
+    expect(await count("mission_plan")).toBe(0);
+    expect(await count("groups")).toBe(0);
+    const { data: s } = await admin.from("event_settings").select("*").eq("id", 1).single();
+    expect(s.plan_generated_at).toBeNull();
+    expect(s.plan_window_start).toBeNull();
+    // with a saved window it works
+    expect((await setPlanWindowCore(admin, "2026-11-20T20:00:00Z", "2026-11-20T22:00:00Z")).error).toBeNull();
+    expect((await generatePlanCore(admin, NOW)).error).toBeNull();
+  });
+
+  it("flags a saved window whose end is already past", async () => {
+    await setup(1);
+    expect((await loadPlanCore(admin, NOW)).windowPassed).toBe(false); // no window
+    await setPlanWindowCore(admin, "2026-11-20T18:00:00Z", "2026-11-20T19:00:00Z");
+    expect((await loadPlanCore(admin, NOW)).windowPassed).toBe(true);
+    await setPlanWindowCore(admin, "2026-11-20T19:00:00Z", "2026-11-20T23:00:00Z");
+    expect((await loadPlanCore(admin, NOW)).windowPassed).toBe(false);
+  });
+
+  it("a specific mission's row keeps its recipient: only the time can change", async () => {
+    const { guests } = await setup(2);
+    const spec = await mission({ kind: "specific", title: "Per te", target_user_id: guests[0].id });
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
+    const { data: r } = await admin.from("mission_plan").select("id, user_id").eq("mission_id", spec).single();
+    expect(r!.user_id).toBe(guests[0].id);
+    expect((await editPlanRowCore(admin, r!.id, { userId: guests[1].id })).error).toBe("invalid");
+    const t = "2026-11-20T21:30:00.000Z";
+    expect((await editPlanRowCore(admin, r!.id, { plannedAt: t })).error).toBeNull();
+    const { data: after } = await admin.from("mission_plan").select("user_id, planned_at").eq("id", r!.id).single();
+    expect(after!.user_id).toBe(guests[0].id);
+    expect(Date.parse(after!.planned_at)).toBe(Date.parse(t));
+    const view = await loadPlanCore(admin, NOW);
+    expect(view.rows.find((x) => x.id === r!.id)!.canChangeRecipient).toBe(false);
+    expect(view.rows.filter((x) => x.target === "group").every((x) => x.canChangeRecipient)).toBe(true);
+    expect(
+      view.rows.filter((x) => x.target === "user" && x.missionId !== spec).every((x) => x.canChangeRecipient),
+    ).toBe(true);
+  });
+
+  it("a group row cannot move to a team the audience excludes", async () => {
+    const { guests } = await setup(4);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
+    const { data: teams } = await admin.from("group_members").select("group_id, user_id");
+    const teamOf = (u: string) => teams!.find((t) => t.user_id === u)!.group_id as number;
+    // a group mission excluding a member of one team, added after generation
+    const excluded = guests[0].id;
+    const except = await mission({ kind: "group", title: "gx", audience: "except" });
+    await admin.from("mission_audience").insert({ mission_id: except, user_id: excluded });
+    const other = [...new Set(teams!.map((t) => t.group_id as number))].find((g) => g !== teamOf(excluded))!;
+    const { data: r } = await admin
+      .from("mission_plan")
+      .insert({ mission_id: except, target: "group", group_id: other, planned_at: NOW.toISOString() })
+      .select("id")
+      .single();
+    expect((await editPlanRowCore(admin, r!.id, { groupId: teamOf(excluded) })).error).toBe("invalid");
+    const { data: after } = await admin.from("mission_plan").select("group_id").eq("id", r!.id).single();
+    expect(after!.group_id).toBe(other);
+  });
+
+  it("a group row cannot move to a team that already holds the mission", async () => {
+    const { grp } = await setup(4);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
+    const { data: rows } = await admin.from("mission_plan").select("id, group_id").eq("mission_id", grp).order("id");
+    expect(rows).toHaveLength(2);
+    expect((await editPlanRowCore(admin, rows![0].id, { groupId: rows![1].group_id })).error).toBe("duplicate");
+    // an assignment already held also counts (a cancelled row does not)
+    await admin.from("mission_plan").update({ status: "cancelled" }).eq("id", rows![1].id);
+    await admin.from("assignments").insert({ mission_id: grp, group_id: rows![1].group_id });
+    expect((await editPlanRowCore(admin, rows![0].id, { groupId: rows![1].group_id })).error).toBe("duplicate");
+    await admin.from("assignments").delete().eq("mission_id", grp);
+    expect((await editPlanRowCore(admin, rows![0].id, { groupId: rows![1].group_id })).error).toBeNull();
   });
 
   it("validates the window", async () => {
@@ -192,7 +272,7 @@ describe("plan cores", () => {
 
   it("a late guest joins the smallest team and gets individual rows, no assignments", async () => {
     await setup(3);
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const late = await createGuest("late", { checkedIn: false });
     // guest creation already added them to the plan: reset that so the guest is really late
     await admin.from("mission_plan").delete().eq("user_id", late.id);
@@ -235,7 +315,7 @@ describe("plan cores", () => {
     await admin.from("profiles").update({ nickname: "Zio" }).eq("id", guests[0].id);
     await mission({ title: "tutti", recipients: "all" });
     await mission({ title: "caso", recipients: "random", random_count: 2 });
-    await generatePlanCore(admin, NOW);
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
     const { data: rows } = await admin.from("mission_plan").select("id, status").order("id");
     await admin.from("mission_plan").update({ status: "released" }).eq("id", rows![0].id);
     await admin.from("mission_plan").update({ status: "cancelled" }).eq("id", rows![1].id);

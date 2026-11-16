@@ -62,8 +62,8 @@ export function ResetEvening() {
           <div className="flex w-full max-w-sm flex-col gap-3 rounded-xl bg-white p-4 text-zinc-900">
             <h2 className="text-lg font-bold">Reset serata</h2>
             <p className="text-sm">
-              Cancella invitati, PIN, canzoni, foto, squadre, punti e notifiche. Missioni, ondate,
-              regole e serate salvate restano. Hai salvato la serata?
+              Cancella invitati, PIN, canzoni, foto, squadre, punti e notifiche, e svuota il Piano e la
+              fascia oraria. Missioni, regole e serate salvate restano. Hai salvato la serata?
             </p>
             <Link href="/host/evenings" className="text-sm underline">
               Vai a Serate

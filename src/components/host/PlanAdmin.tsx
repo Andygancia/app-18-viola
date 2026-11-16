@@ -23,7 +23,9 @@ const ERRORS: Record<string, string> = {
   wrong_phase: "Il piano si può generare solo prima dell'avvio delle missioni.",
   already_started: "Il gioco è partito: il piano non si può più rigenerare.",
   leftover_assignments:
-    "Ci sono ancora missioni assegnate da una prova precedente. Azzera la serata dalle Impostazioni, poi genera di nuovo.",
+    "Ci sono ancora missioni assegnate da una prova precedente. Per toglierle serve «Reset serata» nelle Impostazioni, che cancella anche invitati e PIN: fallo prima di consegnare i PIN.",
+  no_window: "Imposta prima la fascia oraria.",
+  duplicate: "Quella squadra ha già questa missione.",
   not_found: "Riga non trovata.",
 };
 
@@ -98,8 +100,10 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
   function save() {
     const patch: { plannedLocal?: string; userId?: string; groupId?: number } = {};
     if (time !== utcIsoToRomeLocal(row.plannedAt)) patch.plannedLocal = time;
-    if (row.target === "user" && recipient && recipient !== row.userId) patch.userId = recipient;
-    if (row.target === "group" && recipient && Number(recipient) !== row.groupId) patch.groupId = Number(recipient);
+    if (row.canChangeRecipient && row.target === "user" && recipient && recipient !== row.userId) patch.userId = recipient;
+    if (row.canChangeRecipient && row.target === "group" && recipient && Number(recipient) !== row.groupId) {
+      patch.groupId = Number(recipient);
+    }
     run(async () => {
       const res = await editPlanRow(row.id, patch);
       const err = errorText(res);
@@ -133,7 +137,7 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
             onChange={(e) => setTime(e.target.value)}
             className={field}
           />
-          {row.target === "user" && (
+          {row.target === "user" && row.canChangeRecipient && (
             <select aria-label="Destinatario" value={recipient} onChange={(e) => setRecipient(e.target.value)} className={field}>
               {row.userId && !(row.allowedGuests ?? []).some((g) => g.id === row.userId) && (
                 <option value={row.userId}>{row.recipientLabel}</option>
@@ -145,7 +149,7 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
               ))}
             </select>
           )}
-          {row.target === "group" && (
+          {row.target === "group" && row.canChangeRecipient && (
             <select aria-label="Destinatario" value={recipient} onChange={(e) => setRecipient(e.target.value)} className={field}>
               {row.groupId !== null && !plan.teams.some((t) => t.id === row.groupId) && (
                 <option value={row.groupId}>{row.recipientLabel}</option>
@@ -201,6 +205,11 @@ export function PlanAdmin({ plan }: { plan: PlanView }) {
   return (
     <>
       <WindowForm plan={plan} />
+      {plan.windowPassed && plan.phase === "arrival" && (
+        <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          La fascia oraria è già passata: aggiornala prima di avviare le missioni.
+        </p>
+      )}
 
       {plan.locked ? (
         <p role="status" className="rounded-xl bg-zinc-100 p-3 text-sm text-zinc-800">

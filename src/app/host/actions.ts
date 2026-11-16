@@ -403,7 +403,9 @@ export type PlanActionResult =
         | "not_found"
         | "wrong_phase"
         | "already_started"
-        | "leftover_assignments";
+        | "leftover_assignments"
+        | "no_window"
+        | "duplicate";
     };
 
 /** Both values are datetime-local strings in Europe/Rome, or both null to clear the window. */

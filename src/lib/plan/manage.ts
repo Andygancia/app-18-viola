@@ -152,13 +152,18 @@ export async function generatePlanCore(
   admin: SupabaseClient,
   now: Date = new Date(),
   rng: Rng = Math.random,
+  /** Only the automatic generation at game start may fall back to the default window. */
+  opts: { allowDefaultWindow?: boolean } = {},
 ): Promise<{
-  error: "wrong_phase" | "already_started" | "leftover_assignments" | null;
+  error: "wrong_phase" | "already_started" | "leftover_assignments" | "no_window" | null;
   rows?: number;
   teams?: number;
 }> {
   const settings = await loadSettings(admin);
   if (settings.phase !== "arrival") return { error: "wrong_phase" };
+  if (!opts.allowDefaultWindow && !validWindow(settings.plan_window_start, settings.plan_window_end)) {
+    return { error: "no_window" };
+  }
   const released = await admin
     .from("mission_plan")
     .select("id", { count: "exact", head: true })
@@ -242,16 +247,18 @@ export async function editPlanRowCore(
   id: number,
   patch: { plannedAt?: string; userId?: string; groupId?: number },
   now: Date = new Date(),
-): Promise<{ error: "not_found" | "not_allowed" | "invalid" | null }> {
+): Promise<{ error: "not_found" | "not_allowed" | "invalid" | "duplicate" | null }> {
   const found = await admin
     .from("mission_plan")
-    .select("id, mission_id, target, status")
+    .select("id, mission_id, target, status, group_id")
     .eq("id", id)
     .maybeSingle();
   if (found.error) throw new Error(found.error.message);
   if (!found.data) return { error: "not_found" };
-  const row = found.data as { mission_id: number | null; target: string; status: string };
+  const row = found.data as { mission_id: number | null; target: string; status: string; group_id: number | null };
   if (row.status !== "planned" && row.status !== "waiting") return { error: "not_allowed" };
+  const needsMissions = patch.userId !== undefined || patch.groupId !== undefined;
+  const missions = needsMissions ? await loadActiveMissions(admin) : [];
 
   const update: Record<string, unknown> = {};
   if (patch.plannedAt !== undefined) {
@@ -262,21 +269,47 @@ export async function editPlanRowCore(
   }
   if (patch.userId !== undefined) {
     if (row.target !== "user") return { error: "invalid" };
+    // A specific mission always goes to its own target (the engine reads missions.target_user_id).
+    if (row.mission_id !== null) {
+      const k = await admin.from("missions").select("kind").eq("id", row.mission_id).maybeSingle();
+      if (k.error) throw new Error(k.error.message);
+      if ((k.data as { kind: string } | null)?.kind === "specific") return { error: "invalid" };
+    }
     const guest = (await eligibleGuests(admin)).find((g) => g.id === patch.userId);
     if (!guest) return { error: "invalid" };
-    if (row.mission_id !== null) {
-      const missions = await loadActiveMissions(admin);
-      if (!audienceAllows(audiencesOf(missions), row.mission_id, [guest.id])) {
-        return { error: "invalid" };
-      }
+    if (row.mission_id !== null && !audienceAllows(audiencesOf(missions), row.mission_id, [guest.id])) {
+      return { error: "invalid" };
     }
     update.user_id = guest.id;
   }
-  if (patch.groupId !== undefined) {
+  if (patch.groupId !== undefined && patch.groupId !== row.group_id) {
     if (row.target !== "group") return { error: "invalid" };
     const g = await admin.from("groups").select("id").eq("id", patch.groupId).maybeSingle();
     if (g.error) throw new Error(g.error.message);
     if (!g.data) return { error: "invalid" };
+    if (row.mission_id !== null) {
+      // Same audience rule as generation: the team as a whole must be allowed.
+      const members = check<{ user_id: string }[]>(
+        await admin.from("group_members").select("user_id").eq("group_id", patch.groupId),
+      ).map((m) => m.user_id);
+      if (!audienceAllows(audiencesOf(missions), row.mission_id, members)) return { error: "invalid" };
+      // A team that already holds the mission would make this row a no-op "Partita".
+      const held = await admin
+        .from("mission_plan")
+        .select("id", { count: "exact", head: true })
+        .eq("mission_id", row.mission_id)
+        .eq("group_id", patch.groupId)
+        .neq("id", id)
+        .neq("status", "cancelled");
+      if (held.error) throw new Error(held.error.message);
+      const assigned = await admin
+        .from("assignments")
+        .select("id", { count: "exact", head: true })
+        .eq("mission_id", row.mission_id)
+        .eq("group_id", patch.groupId);
+      if (assigned.error) throw new Error(assigned.error.message);
+      if ((held.count ?? 0) > 0 || (assigned.count ?? 0) > 0) return { error: "duplicate" };
+    }
     update.group_id = patch.groupId;
   }
   if (Object.keys(update).length === 0) return { error: null };
@@ -408,10 +441,14 @@ export type PlanRowView = {
   releasedAt: string | null;
   /** For `user` rows: eligible guests the mission audience allows (recipient select). */
   allowedGuests?: { id: string; label: string }[];
+  /** The host may pick another recipient: `group` rows, and `user` rows of non-specific missions. */
+  canChangeRecipient: boolean;
 };
 
 export type PlanView = {
   window: { start: string | null; end: string | null };
+  /** A window is saved and its end is already in the past. */
+  windowPassed: boolean;
   generatedAt: string | null;
   stale: boolean;
   phase: "arrival" | "missions" | "finished";
@@ -430,7 +467,12 @@ export type PlanView = {
   };
 };
 
-export async function loadPlanCore(admin: SupabaseClient): Promise<PlanView> {
+/** True when a window end is saved and already past: the host should update it before starting. */
+export function windowHasPassed(end: string | null, now: Date = new Date()): boolean {
+  return end !== null && !Number.isNaN(Date.parse(end)) && Date.parse(end) < now.getTime();
+}
+
+export async function loadPlanCore(admin: SupabaseClient, now: Date = new Date()): Promise<PlanView> {
   const settings = await loadSettings(admin);
   const rows = check<
     {
@@ -445,10 +487,11 @@ export async function loadPlanCore(admin: SupabaseClient): Promise<PlanView> {
       released_at: string | null;
     }[]
   >(await admin.from("mission_plan").select("*").order("planned_at").order("id"));
-  const missions = check<{ id: number; title: string }[]>(
-    await admin.from("missions").select("id, title"),
+  const missions = check<{ id: number; title: string; kind: MissionRow["kind"] }[]>(
+    await admin.from("missions").select("id, title, kind"),
   );
   const titles = new Map(missions.map((m) => [m.id, m.title]));
+  const kinds = new Map(missions.map((m) => [m.id, m.kind]));
   const profiles = check<{ id: string; display_name: string; nickname: string | null }[]>(
     await admin.from("profiles").select("id, display_name, nickname"),
   );
@@ -488,11 +531,15 @@ export async function loadPlanCore(admin: SupabaseClient): Promise<PlanView> {
         r.target === "user" && r.mission_id !== null
           ? eligible.filter((g) => audienceAllows(audiences, r.mission_id!, [g.id]))
           : undefined,
+      canChangeRecipient:
+        r.target === "group" ||
+        (r.target === "user" && r.mission_id !== null && kinds.get(r.mission_id) !== "specific"),
     };
   });
   const count = (s: PlanRowView["status"]) => rowViews.filter((r) => r.status === s).length;
   return {
     window: { start: settings.plan_window_start, end: settings.plan_window_end },
+    windowPassed: windowHasPassed(settings.plan_window_end, now),
     generatedAt: settings.plan_generated_at,
     stale: settings.plan_stale,
     phase: settings.phase,

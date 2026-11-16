@@ -77,6 +77,17 @@ export async function resetDb(): Promise<void> {
   }
 }
 
+/** Runs raw SQL as postgres on the local test database (e.g. a temporary trigger). */
+export async function sql(query: string): Promise<void> {
+  const pg = new Client({ connectionString: dbUrl });
+  await pg.connect();
+  try {
+    await pg.query(query);
+  } finally {
+    await pg.end();
+  }
+}
+
 /** Makes every planned/waiting plan row due now and runs the release engine once. */
 export async function releaseWholePlan(): Promise<number> {
   const { error } = await admin

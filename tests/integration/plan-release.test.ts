@@ -3,7 +3,7 @@ import { setCheckedInCore } from "@/lib/guests/manage";
 import { PLAN_NOT_GENERATED, assignLateJoiner, startMissionsPhase } from "@/lib/missions/phase";
 import { upsertMissionCore } from "@/lib/missions/manage";
 import { editPlanRowCore, generatePlanCore, setPlanWindowCore } from "@/lib/plan/manage";
-import { admin, createGuest, releaseWholePlan, resetDb } from "./helpers";
+import { admin, createGuest, releaseWholePlan, resetDb, sql } from "./helpers";
 
 // Far from the real clock, so the local pg_cron job (real now()) never touches these rows.
 const T = Date.parse("2030-06-01T20:00:00Z");
@@ -380,6 +380,40 @@ describe("release_due_plan", () => {
     expect(await count("assignments")).toBe(1);
     expect(await count("notifications")).toBe(n);
   });
+
+  it("a row that fails does not block the other due rows; it stays planned and is retried", async () => {
+    const { go } = await setup();
+    const a = await createGuest("anna");
+    await go();
+    const boom = await mission({ title: "Rotta" });
+    const ok = await mission({ title: "Buona" });
+    // Earlier row first: without per-row isolation its error would abort the whole run.
+    const rBoom = await planRow({ mission_id: boom, user_id: a.id, planned_at: at(-10) });
+    const rOk = await planRow({ mission_id: ok, user_id: a.id, planned_at: at(-5) });
+    await sql(`
+      create or replace function public.test_fail_assignment() returns trigger language plpgsql as $f$
+      begin
+        if new.mission_id = ${boom} then raise exception 'forced failure'; end if;
+        return new;
+      end $f$;
+      create trigger test_fail_assignment before insert on public.assignments
+        for each row execute function public.test_fail_assignment();`);
+    try {
+      expect(await release(0)).toBe(1);
+      expect((await row(rOk)).status).toBe("released");
+      expect((await row(rBoom)).status).toBe("planned");
+      expect(await assignees(ok)).toEqual([a.id]);
+      expect(await assignees(boom)).toEqual([]);
+      expect((await notifs("wave_released")).map((n) => n.body)).toEqual(["Buona"]);
+    } finally {
+      await sql(`drop trigger if exists test_fail_assignment on public.assignments;
+        drop function if exists public.test_fail_assignment();`);
+    }
+    // Next run: the failed row goes through.
+    expect(await release(1)).toBe(1);
+    expect((await row(rBoom)).status).toBe("released");
+    expect(await assignees(boom)).toEqual([a.id]);
+  });
 });
 
 describe("startMissionsPhase with the plan", () => {
@@ -436,6 +470,25 @@ describe("startMissionsPhase with the plan", () => {
     expect(summary.assignments).toBe(due.length);
     // Running it again releases nothing new.
     expect((await startMissionsPhase(admin, { now: new Date(T) })).assignments).toBe(0);
+  });
+
+  it("adds guests missing from the plan (e.g. re-enabled after generation) before starting", async () => {
+    const guests = await guestsAndMissions();
+    const late = guests[3];
+    await admin.from("profiles").update({ disabled_at: new Date().toISOString() }).eq("id", late.id);
+    expect((await generatePlanCore(admin, new Date(T - 3 * 3600_000))).error).toBeNull();
+    expect(await count("group_members", { user_id: late.id })).toBe(0);
+    expect(await count("mission_plan", { user_id: late.id })).toBe(0);
+    await admin.from("profiles").update({ disabled_at: null }).eq("id", late.id);
+    const before = await count("mission_plan");
+    await startMissionsPhase(admin, { now: new Date(T) });
+    expect(await count("group_members", { user_id: late.id })).toBe(1);
+    expect(await count("mission_plan", { user_id: late.id })).toBe(2);
+    expect(await count("mission_plan")).toBe(before + 2);
+    // idempotent: a second start adds nothing
+    await startMissionsPhase(admin, { now: new Date(T) });
+    expect(await count("mission_plan")).toBe(before + 2);
+    expect(await count("group_members")).toBe(4);
   });
 
   it("refuses to start when leftover assignments block generation; the phase stays arrival", async () => {
@@ -554,7 +607,7 @@ describe("specific missions saved while a plan exists", () => {
   it("created in arrival: a plan row, no assignment, no notification", async () => {
     const { a } = await base();
     await mission({ title: "i0" });
-    expect((await generatePlanCore(admin)).error).toBeNull();
+    expect((await generatePlanCore(admin, new Date(), Math.random, { allowDefaultWindow: true })).error).toBeNull();
     const res = await upsertMissionCore(admin, specific(a.id));
     if (!res.ok) throw new Error("upsert failed");
     const { data: rows } = await admin.from("mission_plan").select("user_id, status").eq("mission_id", res.id);

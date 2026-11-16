@@ -4,6 +4,7 @@ import { requireHost } from "@/lib/auth/require-host";
 import { PhaseActions } from "@/components/host/PhaseActions";
 import { ToggleButton } from "@/components/host/ToggleButton";
 import { phaseStatus, type PhaseStatus } from "@/lib/phases";
+import { windowHasPassed } from "@/lib/plan/manage";
 import type { Phase } from "@/lib/types";
 import { updateSettings } from "../actions";
 
@@ -69,7 +70,7 @@ async function PhasesContent() {
   const head = { count: "exact", head: true } as const;
   const [settings, guests, present, rules, songs, groups, assignments, pending, wavesReleased, wavesTotal] =
     await Promise.all([
-      supabase.from("event_settings").select("phase, leaderboard_visible, plan_generated_at").eq("id", 1).maybeSingle(),
+      supabase.from("event_settings").select("phase, leaderboard_visible, plan_generated_at, plan_window_end").eq("id", 1).maybeSingle(),
       count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest")),
       count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest").not("checked_in_at", "is", null)),
       count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest").not("rules_accepted_at", "is", null)),
@@ -113,8 +114,8 @@ async function PhasesContent() {
 
       <Step n={2} title="Missioni" status={phaseStatus("missions", phase)}>
         <p className="text-sm text-zinc-700">
-          Si assegnano le missioni individuali, specifiche e di gruppo e si formano le squadre. Gli invitati
-          inviano le prove, tu le approvi e lanci le ondate.
+          Le missioni individuali, specifiche e di gruppo partono secondo il Piano della serata. Gli invitati
+          inviano le prove e tu le approvi.
         </p>
         <Stats
           items={[
@@ -129,6 +130,11 @@ async function PhasesContent() {
             Non hai ancora generato il piano: verrà creato in automatico all&apos;avvio.
           </p>
         )}
+        {phase === "arrival" && windowHasPassed(settings.data.plan_window_end as string | null) && (
+          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            La fascia oraria è già passata: aggiornala prima di avviare le missioni.
+          </p>
+        )}
         {phase === "arrival" && (
           <PhaseActions
             actions={[
@@ -136,7 +142,8 @@ async function PhasesContent() {
                 to: "missions",
                 label: "Avvia le missioni",
                 primary: true,
-                confirm: `Avviare le missioni? Verranno assegnate missioni e squadre ai ${present} invitati arrivati.`,
+                confirm:
+                  "Avviare le missioni? All'avvio le missioni partiranno secondo il Piano (le righe già scadute partono subito).",
               },
             ]}
           />
@@ -146,9 +153,9 @@ async function PhasesContent() {
             actions={[
               {
                 to: "missions",
-                label: "Riassegna a chi è arrivato dopo",
+                label: "Aggiungi i nuovi e fai partire le missioni in ritardo",
                 confirm:
-                  "Assegnare missioni e squadra agli invitati arrivati che non le hanno ancora? Chi le ha già non cambia.",
+                  "Aggiungere al Piano gli invitati che non ci sono ancora e far partire subito le missioni già scadute? Chi è già nel Piano non cambia.",
               },
             ]}
           />
