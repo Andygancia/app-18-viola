@@ -72,6 +72,35 @@ describe("loadGuestDetail", () => {
     expect(d!.shuttle).toMatchObject({ out: false, back: false, boarded: false });
   });
 
+  it("returns the pending submission id for the guest's own and team assignments only", async () => {
+    const host = await createGuest("host", { host: true });
+    const anna = await createGuest("anna");
+    const bruno = await createGuest("bruno");
+    const carla = await createGuest("carla");
+    const [g1, g2] = await makeGroups(2);
+    await admin.from("group_members").insert([
+      { user_id: anna.id, group_id: g1 },
+      { user_id: bruno.id, group_id: g1 },
+      { user_id: carla.id, group_id: g2 },
+    ]);
+    const mk = async (kind: string, title: string) =>
+      (await admin.from("missions").insert({ kind, title, points: 5, requires_photo: false }).select("id").single()).data!.id as number;
+    const mi = await mk("individual", "Mia");
+    const mg = await mk("group", "Squadra");
+    const mc = await mk("individual", "Di Carla");
+    const ins = async (row: Record<string, unknown>) =>
+      (await admin.from("assignments").insert(row).select("id").single()).data!.id as number;
+    const aMine = await ins({ mission_id: mi, user_id: anna.id });
+    const aTeam = await ins({ mission_id: mg, group_id: g1 });
+    const aCarla = await ins({ mission_id: mc, user_id: carla.id });
+    const { data: s1 } = await admin.from("submissions").insert({ assignment_id: aMine, submitted_by: anna.id }).select("id").single();
+    const { data: s2 } = await admin.from("submissions").insert({ assignment_id: aTeam, submitted_by: bruno.id }).select("id").single();
+    await admin.from("submissions").insert({ assignment_id: aCarla, submitted_by: carla.id });
+
+    const d = await loadGuestDetail(admin, host.client, anna.id);
+    expect(d!.pendingSubmissionByAssignment).toEqual({ [aMine]: s1!.id, [aTeam]: s2!.id });
+  });
+
   it("returns null for host, access user and unknown ids", async () => {
     const host = await createGuest("host", { host: true });
     const access = await createGuest("qr", { role: "access" });

@@ -109,7 +109,10 @@ export function MoveTeam({ userId, groups }: { userId: string; groups: { id: num
 
   if (!open) {
     return (
-      <button type="button" className={btn} onClick={() => setOpen(true)}>
+      <button type="button" className={btn} onClick={() => {
+          setGroupId(String(groups[0]?.id ?? ""));
+          setOpen(true);
+        }}>
         Sposta in un&apos;altra squadra
       </button>
     );

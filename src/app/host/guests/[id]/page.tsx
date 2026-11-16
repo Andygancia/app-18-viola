@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireHost } from "@/lib/auth/require-host";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ReviewButtons } from "@/components/host/ReviewButtons";
 import { loadGuestDetail } from "@/lib/guests/detail";
 import {
   MissionsSection,
@@ -61,9 +62,16 @@ async function GuestDetailContent({ params }: { params: Promise<{ id: string }> 
       />
       <TeamSection
         d={detail}
-        actions={otherGroups.length > 0 && detail.phase === "arrival" ? <MoveTeam userId={detail.id} groups={otherGroups} /> : undefined}
+        actions={otherGroups.length > 0 && !detail.disabled && detail.phase === "arrival" ? <MoveTeam userId={detail.id} groups={otherGroups} /> : undefined}
       />
-      <MissionsSection d={detail} now={now} />
+      <MissionsSection
+        d={detail}
+        now={now}
+        renderActions={(m) => {
+          const sid = detail.pendingSubmissionByAssignment[m.assignmentId];
+          return sid ? <ReviewButtons id={sid} current="pending" /> : null;
+        }}
+      />
       <PhotosSection d={detail} renderActions={(p) => <PhotoActions id={p.submissionId} status={p.status} />} />
       <ShuttleSection
         d={detail}

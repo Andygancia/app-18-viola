@@ -67,6 +67,8 @@ export type GuestDetail = {
   groups: { id: number; name: string }[];
   phase: Phase;
   missions: MissionData;
+  /** Newest pending submission id per assignment shown in `missions` (any submitter: team proofs count for the team). */
+  pendingSubmissionByAssignment: Record<number, string>;
   photos: {
     submissionId: string;
     url: string | null;
@@ -188,6 +190,21 @@ export async function loadGuestDetail(
     missionTitle: one(one(s.assignments)?.missions)?.title ?? "",
   }));
 
+  const assignmentIds = [...missions.individual, ...missions.specific, ...missions.group].map((m) => m.assignmentId);
+  const pendingSubmissionByAssignment: Record<number, string> = {};
+  if (assignmentIds.length > 0) {
+    const pendingRows = (ok(
+      await admin
+        .from("submissions")
+        .select("id, assignment_id")
+        .in("assignment_id", assignmentIds)
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false }),
+    ) ?? []) as { id: string; assignment_id: number }[];
+    for (const r of pendingRows) if (!(r.assignment_id in pendingSubmissionByAssignment)) pendingSubmissionByAssignment[r.assignment_id] = r.id;
+  }
+
   const avatarPath = profile.avatar_path as string | null;
   const avatarUrl = avatarPath ? ((await signedAvatarUrls(admin, [avatarPath])).get(avatarPath) ?? null) : null;
 
@@ -210,6 +227,7 @@ export async function loadGuestDetail(
     groups,
     phase: set.phase as Phase,
     missions,
+    pendingSubmissionByAssignment,
     photos,
     shuttle: {
       out: profile.shuttle_out as boolean,

@@ -158,8 +158,7 @@ export function PhotosSection({ d, renderActions }: { d: GuestDetail; renderActi
 }
 
 export function ShuttleSection({ d, actions }: { d: GuestDetail } & Slots) {
-  const { out, back, boarded, trip } = d.shuttle;
-  const canBoard = trip === "back" && back;
+  const { out, back, boarded } = d.shuttle;
   return (
     <Section title="Navetta" actions={actions}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -168,7 +167,7 @@ export function ShuttleSection({ d, actions }: { d: GuestDetail } & Slots) {
         <dt className="text-zinc-600">Ritorno</dt>
         <dd>{back ? "Sì" : "No"}</dd>
         <dt className="text-zinc-600">Salito</dt>
-        <dd>{boarded ? <span className="text-green-800">Salito</span> : canBoard ? "Segna salito" : "—"}</dd>
+        <dd>{boarded ? <span className="text-green-800">Sì</span> : "No"}</dd>
       </dl>
     </Section>
   );
