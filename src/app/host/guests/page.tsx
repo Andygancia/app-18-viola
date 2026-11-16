@@ -17,15 +17,15 @@ const fmt = new Intl.DateTimeFormat("it-IT", {
 
 async function GuestsPageContent() {
   const { supabase } = await requireHost();
-  const [{ data }, { data: pinRows }, { data: board }] = await Promise.all([
+  const [{ data }, { data: pinRows }, { data: board }, shuttle] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, display_name, nickname, avatar_path, login_name, checked_in_at, rules_accepted_at, is_host, role, disabled_at")
       .order("login_name"),
     supabase.from("guest_pins").select("user_id, pin"),
     supabase.rpc("leaderboard"),
+    loadShuttleCore(supabase),
   ]);
-  const shuttle = await loadShuttleCore(supabase);
   const shuttleGuests = shuttle.rows
     .map((r) => ({
       id: r.id,
@@ -33,6 +33,7 @@ async function GuestsPageContent() {
       out: r.shuttle_out,
       back: r.shuttle_back,
       boarded: r.back_boarded_at !== null,
+      present: r.checked_in_at !== null,
     }))
     .sort((a, b) => a.label.localeCompare(b.label, "it"));
   const all = data ?? [];
@@ -53,7 +54,7 @@ async function GuestsPageContent() {
   return (
     <>
       <h1 className="text-2xl font-bold">Invitati ({guests.filter((g) => !g.is_host).length})</h1>
-      <ShuttleAdmin mode={shuttle.mode} trip={shuttle.trip} guests={shuttleGuests} />
+      <ShuttleAdmin mode={shuttle.mode} returnAt={shuttle.returnAt} trip={shuttle.trip} guests={shuttleGuests} />
       <AddGuestForm initialPin={initialPin} />
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full text-left text-sm text-zinc-900">
