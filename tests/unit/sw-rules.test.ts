@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyRequest, staleCacheNames } from "@/lib/sw/rules";
+import { classifyRequest, extractStaticUrls, staleCacheNames } from "@/lib/sw/rules";
 
 const origin = "https://app.test";
 const req = (url: string, over: Partial<Parameters<typeof classifyRequest>[0]> = {}) =>
@@ -37,5 +37,23 @@ describe("staleCacheNames", () => {
     expect(staleCacheNames(["vv18-static-v0", "vv18-static-v1", "other"], "vv18-static-v1")).toEqual([
       "vv18-static-v0",
     ]);
+  });
+});
+
+describe("extractStaticUrls", () => {
+  it("extracts unique /_next/static urls from html, ignoring others", () => {
+    const html =
+      '<link rel="stylesheet" href="/_next/static/css/a.css?x=1&amp;y=2"/>' +
+      '<script src="/_next/static/chunks/b.js" async></script>' +
+      '<script>self.__next_f.push([1,"\\"/_next/static/chunks/b.js\\" /_next/static/media/f.woff2\\"])</script>' +
+      '<a href="/home">x</a><img src="/icon-192.png"/>';
+    expect(extractStaticUrls(html)).toEqual([
+      "/_next/static/css/a.css?x=1&y=2",
+      "/_next/static/chunks/b.js",
+      "/_next/static/media/f.woff2",
+    ]);
+  });
+  it("returns [] when there are none", () => {
+    expect(extractStaticUrls("<p>hi</p>")).toEqual([]);
   });
 });

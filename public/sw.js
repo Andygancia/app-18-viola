@@ -36,14 +36,61 @@ function staleCacheNames(names, current) {
   return names.filter((n) => n.startsWith("vv18-") && n !== current);
 }
 
+// Mirrors extractStaticUrls in src/lib/sw/rules.ts.
+function extractStaticUrls(html) {
+  const found = new Set();
+  const re = /\/_next\/static\/[^"'\s\\)<>]+/g;
+  for (const m of html.matchAll(re)) {
+    found.add(m[0].replace(/&amp;/g, "&"));
+  }
+  return [...found];
+}
+
+// Precaches the offline page plus the hashed /_next/static files it loads (CSS, chunks, fonts),
+// so it renders styled when the network is down. Every step is best-effort: install never fails.
+async function precache() {
+  const cache = await caches.open(CACHE_NAME);
+  await Promise.all(
+    ASSET_PATHS.map((p) =>
+      fetch(p)
+        .then((r) => (r.ok ? cache.put(p, r) : undefined))
+        .catch(() => {}),
+    ),
+  );
+  try {
+    const hit = await cache.match("/offline");
+    if (!hit) return;
+    const urls = extractStaticUrls(await hit.clone().text());
+    const seen = new Set(urls);
+    await Promise.all(
+      urls.map((u) =>
+        fetch(u)
+          .then(async (r) => {
+            if (!r.ok) return;
+            // Stylesheets reference their fonts by absolute /_next/static/ URL.
+            const nested = /\.css(\?|$)/.test(u) ? extractStaticUrls(await r.clone().text()) : [];
+            await cache.put(u, r);
+            await Promise.all(
+              nested
+                .filter((n) => !seen.has(n) && seen.add(n))
+                .map((n) =>
+                  fetch(n)
+                    .then((nr) => (nr.ok ? cache.put(n, nr) : undefined))
+                    .catch(() => {}),
+                ),
+            );
+          })
+          .catch(() => {}),
+      ),
+    );
+  } catch {
+    // ignore
+  }
+}
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(ASSET_PATHS))
-      .catch(() => {}),
-  );
+  event.waitUntil(precache().catch(() => {}));
 });
 
 self.addEventListener("activate", (event) =>

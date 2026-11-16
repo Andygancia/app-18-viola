@@ -44,3 +44,16 @@ export function classifyRequest(input: {
 export function staleCacheNames(names: string[], current: string): string[] {
   return names.filter((n) => n.startsWith("vv18-") && n !== current);
 }
+
+/**
+ * Same-origin /_next/static/ URLs referenced by an HTML document (CSS, JS chunks, fonts),
+ * de-duplicated, as root-relative paths. Used to precache the offline page's own assets.
+ */
+export function extractStaticUrls(html: string): string[] {
+  const found = new Set<string>();
+  const re = /\/_next\/static\/[^"'\s\\)<>]+/g;
+  for (const m of html.matchAll(re)) {
+    found.add(m[0].replace(/&amp;/g, "&"));
+  }
+  return [...found];
+}
