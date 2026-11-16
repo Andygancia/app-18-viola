@@ -129,7 +129,9 @@ self.addEventListener("fetch", (event) => {
           (hit) =>
             hit ||
             fetch(request).then((response) => {
-              if (response.ok) cache.put(request, response.clone());
+              if (response.ok && isCacheableStatic(response.headers.get("Cache-Control"))) {
+                cache.put(request, response.clone());
+              }
               return response;
             }),
         ),
