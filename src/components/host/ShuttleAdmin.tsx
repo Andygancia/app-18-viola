@@ -25,7 +25,7 @@ const TRIP_LABEL: Record<ShuttleTrip, string> = {
   none: "NESSUN VIAGGIO",
 };
 
-const GRID = "grid grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_6.5rem] items-center gap-x-2";
+const GRID = "grid grid-cols-[minmax(0,1fr)_2.5rem_2.5rem_5rem] items-center gap-x-2 sm:grid-cols-[minmax(0,1fr)_3.25rem_3.25rem_6.5rem]";
 
 export type ShuttleGuest = {
   id: string;
@@ -120,10 +120,7 @@ function ReturnTimeField({ returnAt }: { returnAt: string | null }) {
         <button
           type="button"
           disabled={pending || returnAt === null}
-          onClick={() => {
-            setValue("");
-            run(() => setShuttleReturnAt(null));
-          }}
+          onClick={() => run(() => setShuttleReturnAt(null))}
           className={btn}
         >
           Cancella orario
@@ -141,7 +138,7 @@ function GuestRow({ guest, trip }: { guest: ShuttleGuest; trip: ShuttleTrip }) {
   return (
     <li className="border-t border-zinc-200 px-3 py-2 text-sm text-zinc-900 first:border-t-0">
       <div className={GRID}>
-        <span className="truncate" title={guest.label}>
+        <span className="line-clamp-2 min-w-0 break-words" title={guest.label}>
           {guest.label}
         </span>
         <input
@@ -166,7 +163,7 @@ function GuestRow({ guest, trip }: { guest: ShuttleGuest; trip: ShuttleTrip }) {
               type="button"
               disabled={pending}
               onClick={() => run(() => setBackBoardedByHost(guest.id, !guest.boarded))}
-              className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 disabled:opacity-50"
+              className="rounded-lg border border-zinc-300 bg-white px-1 py-0.5 text-[11px] leading-tight text-zinc-900 disabled:opacity-50 sm:px-2 sm:py-1 sm:text-xs"
             >
               {guest.boarded ? "Annulla salito" : "Segna salito"}
             </button>
