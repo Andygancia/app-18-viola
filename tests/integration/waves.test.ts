@@ -1,6 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createGuestCore } from "@/lib/guests/manage";
-import { loginWithNameCore } from "@/lib/auth/login";
 import { upsertMissionCore } from "@/lib/missions/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
 import { createSubmissionCore } from "@/lib/missions/submit";
@@ -231,40 +229,6 @@ describe("waves", () => {
     const { data } = await admin.from("waves").select("id, status");
     expect(data!.find((r) => r.id === past)?.status).toBe("released");
     expect(data!.find((r) => r.id === future)?.status).toBe("scheduled");
-  });
-
-  it("late joiner gets released all-waves", async () => {
-    await setup(4, 2);
-    const wAll = await wave();
-    const wRandom = await wave({ target_mode: "random", target_count: 1 });
-    const mAll = await mission({ wave_id: wAll, duration_minutes: 30 });
-    const mRandom = await mission({ wave_id: wRandom });
-    await startMissionsPhase(admin);
-    await admin.rpc("release_wave", { p_wave_id: wAll });
-    await admin.rpc("release_wave", { p_wave_id: wRandom });
-
-    const created = await createGuestCore(admin, { name: "Tardivo", pin: "4321" });
-    if (!created.ok) throw new Error("create failed");
-    const { createClient } = await import("@supabase/supabase-js");
-    const client = createClient(
-      process.env.SUPABASE_TEST_URL!,
-      process.env.SUPABASE_TEST_ANON_KEY!,
-      { auth: { persistSession: false, autoRefreshToken: false } },
-    );
-    const res = await loginWithNameCore(
-      admin,
-      (email, password) => client.auth.signInWithPassword({ email, password }),
-      { name: "Tardivo", pin: "4321" },
-    );
-    if (!res.ok) throw new Error("login failed");
-    const { data } = await admin
-      .from("assignments")
-      .select("mission_id, released_at, expires_at")
-      .eq("user_id", res.userId);
-    const got = data!.find((r) => r.mission_id === mAll);
-    expect(got).toBeDefined();
-    near(got!.expires_at, Date.parse(got!.released_at) + 30 * 60_000);
-    expect(data!.some((r) => r.mission_id === mRandom)).toBe(false);
   });
 });
 

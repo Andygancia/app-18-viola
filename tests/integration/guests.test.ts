@@ -8,7 +8,7 @@ import {
   updateGuestCore,
 } from "@/lib/guests/manage";
 import { startMissionsPhase } from "@/lib/missions/phase";
-import { admin, createGuest, resetDb } from "./helpers";
+import { admin, createGuest, releaseWholePlan, resetDb, startMissionsNow } from "./helpers";
 
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 
@@ -148,13 +148,15 @@ describe("host-created guests", () => {
   it("first login during missions assigns late joiner", async () => {
     await createGuest("host", { host: true });
     for (let i = 0; i < 8; i++) await createGuest(`guest${i}`);
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     const res = await createGuestCore(admin, { name: "Tardivo", pin: "4321" });
     if (!res.ok) throw new Error(res.error);
     expect(await loginWithNameCore(admin, signInFn(), { name: "Tardivo", pin: "4321" })).toEqual({
       ok: true,
       userId: res.id,
     });
+    // Their plan rows fire when due (the login checked them in).
+    await releaseWholePlan();
     const { data: indiv } = await admin
       .from("assignments")
       .select("id, missions!inner(kind)")
@@ -217,10 +219,12 @@ describe("host-created guests", () => {
   it("host marking a guest present during missions gives missions", async () => {
     await createGuest("host", { host: true });
     for (let i = 0; i < 8; i++) await createGuest(`guest${i}`);
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     const res = await createGuestCore(admin, { name: "Tardivo", pin: "4321" });
     if (!res.ok) throw new Error(res.error);
     await setCheckedInCore(admin, res.id, true);
+    // Their plan rows fire when due (now present).
+    await releaseWholePlan();
     const { data: indiv } = await admin
       .from("assignments")
       .select("id, missions!inner(kind)")
@@ -237,7 +241,13 @@ describe("host-created guests", () => {
     const res = await createGuestCore(admin, { name: "Tardivo", pin: "4321" });
     if (!res.ok) throw new Error(res.error);
     await setCheckedInCore(admin, res.id, true); // still arrival: no missions yet
-    await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    expect(await admin.from("assignments").select("id").eq("user_id", res.id)).toMatchObject({ data: [] });
+    await startMissionsPhase(admin);
+    // Every row due: the login runs the engine.
+    await admin
+      .from("mission_plan")
+      .update({ planned_at: new Date(Date.now() - 60_000).toISOString() })
+      .in("status", ["planned", "waiting"]);
     await loginWithNameCore(admin, signInFn(), { name: "Tardivo", pin: "4321" });
     const { data: asg } = await admin.from("assignments").select("id").eq("user_id", res.id);
     expect(asg!.length).toBeGreaterThan(0);

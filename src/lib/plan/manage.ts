@@ -161,6 +161,10 @@ export async function generatePlanCore(
     .eq("status", "released");
   if (released.error) throw new Error(released.error.message);
   if ((released.count ?? 0) > 0) return { error: "not_allowed" };
+  // Leftover assignments (an old-style start): wiping the teams would cascade-delete them.
+  const assigned = await admin.from("assignments").select("id", { count: "exact", head: true });
+  if (assigned.error) throw new Error(assigned.error.message);
+  if ((assigned.count ?? 0) > 0) return { error: "not_allowed" };
 
   const win = windowOrDefault(settings, now);
   const guests = (await eligibleGuests(admin)).map((g) => g.id);
@@ -176,6 +180,10 @@ export async function generatePlanCore(
     },
     rng,
   );
+
+  // Not current any more until the final update: a failure midway leaves no plan that looks valid.
+  const unset = await admin.from("event_settings").update({ plan_generated_at: null }).eq("id", 1);
+  if (unset.error) throw new Error(unset.error.message);
 
   // Wipe the old plan and teams.
   const del = [
@@ -265,8 +273,15 @@ export async function editPlanRowCore(
     update.group_id = patch.groupId;
   }
   if (Object.keys(update).length === 0) return { error: null };
-  const res = await admin.from("mission_plan").update(update).eq("id", id);
+  // Only while still unreleased: the engine may have released it since the read above.
+  const res = await admin
+    .from("mission_plan")
+    .update(update)
+    .eq("id", id)
+    .in("status", ["planned", "waiting"])
+    .select("id");
   if (res.error) throw new Error(res.error.message);
+  if ((res.data ?? []).length === 0) return { error: "not_allowed" };
   return { error: null };
 }
 

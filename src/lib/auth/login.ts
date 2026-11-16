@@ -83,7 +83,7 @@ export async function loginWithNameCore(
     if (ciErr) console.error("check-in failed", ciErr);
   }
   if (isGuestRole && !profile.is_host) {
-    // Idempotent: returns early when the guest already has assignments.
+    // Idempotent: joins the plan if missing, then the engine fires their due/waiting rows.
     try {
       const { data: settings } = await admin
         .from("event_settings")

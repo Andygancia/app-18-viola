@@ -84,6 +84,20 @@ describe("plan cores", () => {
     expect(after).toEqual(rows);
   });
 
+  it("generate is not allowed while leftover assignments exist, and changes nothing", async () => {
+    const { guests, ind } = await setup();
+    await generatePlanCore(admin, NOW);
+    const { data: before } = await admin.from("mission_plan").select("id").order("id");
+    const { data: teamsBefore } = await admin.from("groups").select("id").order("id");
+    await admin.from("assignments").insert({ mission_id: ind[0], user_id: guests[0].id });
+    expect((await generatePlanCore(admin, NOW)).error).toBe("not_allowed");
+    const { data: after } = await admin.from("mission_plan").select("id").order("id");
+    const { data: teamsAfter } = await admin.from("groups").select("id").order("id");
+    expect(after).toEqual(before);
+    expect(teamsAfter).toEqual(teamsBefore);
+    expect(await count("assignments")).toBe(1);
+  });
+
   it("generate in the missions phase is not allowed", async () => {
     await setup();
     await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
@@ -163,8 +177,8 @@ describe("plan cores", () => {
     await setup(3);
     await generatePlanCore(admin, NOW);
     const late = await createGuest("late", { checkedIn: false });
-    // earlier tasks' late-joiner path may have created rows: reset them so the guest is really late
-    await admin.from("assignments").delete().eq("user_id", late.id);
+    // guest creation already added them to the plan: reset that so the guest is really late
+    await admin.from("mission_plan").delete().eq("user_id", late.id);
     await admin.from("group_members").delete().eq("user_id", late.id);
     const a = await count("assignments");
     const n = await count("notifications");

@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createGuestCore } from "@/lib/guests/manage";
 import { loginWithNameCore } from "@/lib/auth/login";
 import { upsertMissionCore } from "@/lib/missions/manage";
-import { startMissionsPhase } from "@/lib/missions/phase";
 import { createSubmissionCore } from "@/lib/missions/submit";
-import { admin, createGuest, resetDb } from "./helpers";
+import { admin, createGuest, resetDb, startMissionsNow } from "./helpers";
 
 async function count(table: string): Promise<number> {
   const { count, error } = await admin
@@ -33,7 +32,7 @@ describe("missions phase", () => {
       .select("id")
       .single();
 
-    const summary = await startMissionsPhase(admin);
+    const summary = await startMissionsNow();
     expect(summary.players).toBe(9);
     expect(summary.groups).toBe(2);
 
@@ -70,18 +69,18 @@ describe("missions phase", () => {
 
   it("start phase is idempotent", async () => {
     await setup();
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     const before = [await count("assignments"), await count("groups"), await count("group_members")];
-    const again = await startMissionsPhase(admin);
+    const again = await startMissionsNow();
     expect(again.assignments).toBe(0);
     expect([await count("assignments"), await count("groups"), await count("group_members")]).toEqual(
       before,
     );
   });
 
-  it("late joiner gets missions and smallest group", async () => {
+  it("late joiner gets plan rows and the smallest group", async () => {
     await setup();
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     const { data: members } = await admin.from("group_members").select("group_id");
     const sizes = new Map<number, number>();
     for (const m of members!) sizes.set(m.group_id, (sizes.get(m.group_id) ?? 0) + 1);
@@ -103,11 +102,12 @@ describe("missions phase", () => {
     );
     if (!res.ok) throw new Error("login failed");
 
+    // Added to the plan: individual rows at times still to come (released by the engine).
     const { data: indiv } = await admin
-      .from("assignments")
-      .select("id, missions!inner(kind)")
+      .from("mission_plan")
+      .select("id")
       .eq("user_id", res.userId)
-      .eq("missions.kind", "individual");
+      .eq("target", "user");
     expect(indiv).toHaveLength(3);
     const { data: gm } = await admin
       .from("group_members")
@@ -127,7 +127,7 @@ describe("submissions", () => {
 
   async function groupAssignment() {
     const guests = await setup();
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     const { data: members } = await admin.from("group_members").select("user_id, group_id");
     const gid = members![0].group_id;
     const [a, b] = members!.filter((m) => m.group_id === gid).map((m) => m.user_id);
@@ -278,7 +278,7 @@ describe("host mission management", () => {
   it("host creates specific mission after start and target sees it", async () => {
     const guests = await setup();
     const [a, b] = guests;
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     const res = await upsertMissionCore(admin, {
       kind: "specific",
       title: "Per A",
@@ -324,7 +324,7 @@ describe("final-review fixes", () => {
   it("inactive missions cannot be submitted", async () => {
     const guests = await setup();
     const a = guests[0];
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     const { data: asg } = await admin
       .from("assignments")
       .select("id, mission_id")
@@ -349,7 +349,7 @@ describe("final-review fixes", () => {
 
   it("changing a specific mission's target drops the old unsubmitted assignment", async () => {
     const [a, b] = await setup();
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     const res = await upsertMissionCore(admin, specific(a.id));
     if (!res.ok) throw new Error("upsert failed");
     await upsertMissionCore(admin, specific(b.id, res.id));
@@ -359,7 +359,7 @@ describe("final-review fixes", () => {
 
   it("changing the target keeps the old assignment when it has submissions", async () => {
     const [a, b] = await setup();
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     const res = await upsertMissionCore(admin, specific(a.id));
     if (!res.ok) throw new Error("upsert failed");
     const { data: asg } = await admin

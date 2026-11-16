@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { pinToPassword, usernameToEmail } from "../../src/lib/auth/credentials";
 import { createGuestCore } from "../../src/lib/guests/manage";
+import { startMissionsPhase } from "../../src/lib/missions/phase";
 
 const url = process.env.SUPABASE_TEST_URL!;
 const anonKey = process.env.SUPABASE_TEST_ANON_KEY!;
@@ -74,4 +75,25 @@ export async function resetDb(): Promise<void> {
   } finally {
     await pg.end();
   }
+}
+
+/** Makes every planned/waiting plan row due now and runs the release engine once. */
+export async function releaseWholePlan(): Promise<number> {
+  const { error } = await admin
+    .from("mission_plan")
+    .update({ planned_at: new Date(Date.now() - 60_000).toISOString() })
+    .in("status", ["planned", "waiting"]);
+  if (error) throw error;
+  const { data, error: rErr } = await admin.rpc("release_due_plan");
+  if (rErr) throw rErr;
+  return data as number;
+}
+
+/**
+ * Starts the missions phase (plan generated if missing) and releases the whole plan at once,
+ * like the old immediate start. For tests that need assignments right away.
+ */
+export async function startMissionsNow(): Promise<{ players: number; groups: number; assignments: number }> {
+  const summary = await startMissionsPhase(admin);
+  return { ...summary, assignments: summary.assignments + (await releaseWholePlan()) };
 }

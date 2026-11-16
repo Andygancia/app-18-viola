@@ -93,6 +93,14 @@ export async function createGuestCore(
     if (pinErr.code === "23505") return { ok: false, error: "pin_taken" };
     throw new Error(pinErr.message);
   }
+  // Added after the plan was generated: joins it (any phase). Never assigns directly.
+  if (role === "guest" && !input.isHost) {
+    try {
+      await assignLateJoiner(admin, id);
+    } catch (e) {
+      console.error("assignLateJoiner failed", e);
+    }
+  }
   return { ok: true, id, pin };
 }
 
@@ -203,7 +211,7 @@ export async function updateGuestCore(
 }
 
 /**
- * Host marks a guest present/absent; during the missions phase a present guest gets missions now.
+ * Host marks a guest present/absent; during the missions phase their due or waiting plan rows fire now.
  * Access users are never checked in: throws Error("access_user").
  */
 export async function setCheckedInCore(

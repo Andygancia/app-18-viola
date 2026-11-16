@@ -4,8 +4,8 @@ import { loginWithNameCore } from "@/lib/auth/login";
 import { postLoginPath } from "@/lib/auth/destination";
 import { saveEveningCore } from "@/lib/evenings/save";
 import { createGuestCore, setCheckedInCore } from "@/lib/guests/manage";
-import { assignLateJoiner, startMissionsPhase } from "@/lib/missions/phase";
-import { admin, createGuest, resetDb } from "./helpers";
+import { assignLateJoiner } from "@/lib/missions/phase";
+import { admin, createGuest, resetDb, startMissionsNow } from "./helpers";
 
 async function insertOne(table: string, row: Record<string, unknown>): Promise<number> {
   const { data, error } = await admin.from(table).insert(row).select("id").single();
@@ -64,7 +64,7 @@ describe("access user type", () => {
     });
     await admin.from("mission_audience").insert({ mission_id: only, user_id: x.id });
 
-    const summary = await startMissionsPhase(admin);
+    const summary = await startMissionsNow();
     expect(summary.players).toBe(4);
     expect(await rowsFor("assignments", x.id)).toBe(0);
     expect(await rowsFor("group_members", x.id)).toBe(0);
@@ -95,7 +95,7 @@ describe("access user type", () => {
     await createGuest("Anna");
     const x = await createGuest("Porta", { role: "access", checkedIn: true });
     await insertOne("missions", { kind: "specific", title: "s", points: 10, target_user_id: x.id });
-    await startMissionsPhase(admin);
+    await startMissionsNow();
     expect(await rowsFor("assignments", x.id)).toBe(0);
   });
 
