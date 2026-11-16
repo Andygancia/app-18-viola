@@ -53,7 +53,7 @@ export function ProfileSection({ d, actions }: { d: GuestDetail } & Slots) {
   );
 }
 
-export function PointsSection({ d, actions }: { d: GuestDetail } & Slots) {
+export function PointsSection({ d, actions, renderBonusActions }: { d: GuestDetail; renderBonusActions?: (b: GuestDetail["bonuses"][number]) => ReactNode } & Slots) {
   const { total, rank, missions, bonus } = d.points;
   return (
     <Section title="Punti" actions={actions}>
@@ -72,6 +72,7 @@ export function PointsSection({ d, actions }: { d: GuestDetail } & Slots) {
               <span>
                 +{b.points} · {fmt.format(new Date(b.created_at))}
               </span>
+              {renderBonusActions?.(b)}
             </li>
           ))}
         </ul>
@@ -143,8 +144,14 @@ export function MissionsSection({ d, now, renderActions }: { d: GuestDetail; now
   );
 }
 
-export function PhotosSection({ d }: { d: GuestDetail }) {
-  const photos = d.photos.flatMap((p) => (p.url ? [{ id: p.submissionId, url: p.url, caption: p.missionTitle || "Foto" }] : []));
+const PHOTO_STATUS = { pending: "In attesa", approved: "Approvata", rejected: "Rifiutata" } as const;
+
+export function PhotosSection({ d, renderActions }: { d: GuestDetail; renderActions?: (p: GuestDetail["photos"][number]) => ReactNode }) {
+  const photos = d.photos.flatMap((p) =>
+    p.url
+      ? [{ id: p.submissionId, url: p.url, caption: p.missionTitle || "Foto", status: PHOTO_STATUS[p.status], actions: renderActions?.(p) }]
+      : [],
+  );
   return (
     <Section title="Foto">{photos.length === 0 ? <Empty>Nessuna foto.</Empty> : <PhotoGrid photos={photos} />}</Section>
   );

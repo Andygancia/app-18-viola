@@ -110,7 +110,7 @@ export function DisabledBadge() {
   return <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800">Disabilitato</span>;
 }
 
-export function GuestActions({ guest }: { guest: GuestRowData }) {
+export function GuestActions({ guest, onDeleted }: { guest: GuestRowData; onDeleted?: () => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(guest.displayName);
   const [pin, setPin] = useState(guest.pin);
@@ -177,7 +177,10 @@ export function GuestActions({ guest }: { guest: GuestRowData }) {
             disabled={pending}
             onClick={() => {
               if (confirm(`Eliminare ${guest.displayName}? Verranno eliminate anche le sue prove, comprese quelle di gruppo: la squadra potrebbe perdere quei punti.`)) {
-                run(() => deleteGuest(guest.id));
+                run(async () => {
+                  await deleteGuest(guest.id);
+                  onDeleted?.();
+                });
               }
             }}
           >

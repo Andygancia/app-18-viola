@@ -68,7 +68,7 @@ export type GuestDetail = {
   phase: Phase;
   missions: MissionData;
   photos: {
-    submissionId: number;
+    submissionId: string;
     url: string | null;
     status: "pending" | "approved" | "rejected";
     created_at: string;
@@ -169,7 +169,7 @@ export async function loadGuestDetail(
   }
 
   const subRows = (ok(subs) ?? []) as {
-    id: number;
+    id: string;
     status: "pending" | "approved" | "rejected";
     created_at: string | null;
     photo_path: string;

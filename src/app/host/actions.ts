@@ -13,6 +13,7 @@ import {
   type GuestError,
   type GuestRole,
 } from "@/lib/guests/manage";
+import { moveGuestToGroupCore } from "@/lib/guests/move-group";
 import { setUserDisabledCore, type DisableError } from "@/lib/guests/disable";
 import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
 import { deleteProofCore } from "@/lib/missions/delete-proof";
@@ -450,4 +451,18 @@ export async function setBackBoardedByHost(guestId: string, boarded: boolean): P
   const { error } = await setBackBoardedCore(createAdminClient(), { kind: "host" }, guestId, boarded);
   if (error) fail(error);
   revalidatePath("/host", "layout");
+}
+
+const MOVE_MESSAGES = {
+  not_allowed: "Le squadre si cambiano solo prima del gioco.",
+  not_found: "Squadra o invitato non trovati.",
+} as const;
+
+export async function moveGuestToGroup(userId: string, groupId: number): Promise<{ error: string | null }> {
+  await requireHostForAction();
+  if (typeof userId !== "string" || !UUID_RE.test(userId)) fail("invalid");
+  if (typeof groupId !== "number" || !Number.isSafeInteger(groupId) || groupId <= 0) fail("invalid");
+  const { error } = await moveGuestToGroupCore(createAdminClient(), userId, groupId);
+  revalidatePath("/host", "layout");
+  return { error: error ? MOVE_MESSAGES[error] : null };
 }

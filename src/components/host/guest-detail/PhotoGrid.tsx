@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-export type GridPhoto = { id: number; url: string; caption: string };
+export type GridPhoto = { id: string; url: string; caption: string; status?: string; actions?: ReactNode };
 
 /** Thumbnails; tapping one opens it full screen. */
 export function PhotoGrid({ photos }: { photos: GridPhoto[] }) {
@@ -17,7 +17,7 @@ export function PhotoGrid({ photos }: { photos: GridPhoto[] }) {
     <>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
         {photos.map((p) => (
-          <li key={p.id}>
+          <li key={p.id} className="space-y-1">
             <button
               type="button"
               onClick={() => setOpen(p)}
@@ -27,6 +27,8 @@ export function PhotoGrid({ photos }: { photos: GridPhoto[] }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.url} alt={p.caption} loading="lazy" className="aspect-square w-full object-cover" />
             </button>
+            {p.status ? <p className="text-xs text-zinc-600">{p.status}</p> : null}
+            {p.actions}
           </li>
         ))}
       </ul>
