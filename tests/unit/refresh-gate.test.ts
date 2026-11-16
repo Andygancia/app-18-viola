@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDebouncedRefresh, shouldRefreshOnVisible, shouldAutoRefresh } from "@/lib/vv/refresh-gate";
+import {
+  createDebouncedRefresh,
+  createRejoinRefresh,
+  shouldRefreshOnVisible,
+  shouldAutoRefresh,
+} from "@/lib/vv/refresh-gate";
 
 describe("createDebouncedRefresh", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -55,5 +60,31 @@ describe("shouldAutoRefresh", () => {
   it("skips hidden pages when pausing", () => {
     expect(shouldAutoRefresh(true, "hidden")).toBe(false);
     expect(shouldAutoRefresh(true, "visible")).toBe(true);
+  });
+});
+
+describe("createRejoinRefresh", () => {
+  it("skips the first SUBSCRIBED and triggers on every later one", () => {
+    const trigger = vi.fn();
+    const onStatus = createRejoinRefresh(trigger, { current: false });
+    onStatus("SUBSCRIBED");
+    expect(trigger).not.toHaveBeenCalled();
+    onStatus("SUBSCRIBED");
+    expect(trigger).toHaveBeenCalledTimes(1);
+    onStatus("SUBSCRIBED");
+    expect(trigger).toHaveBeenCalledTimes(2);
+  });
+  it("ignores other statuses and does not count them as the first join", () => {
+    const trigger = vi.fn();
+    const onStatus = createRejoinRefresh(trigger, { current: false });
+    for (const s of ["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"]) onStatus(s);
+    expect(trigger).not.toHaveBeenCalled();
+    onStatus("SUBSCRIBED");
+    expect(trigger).not.toHaveBeenCalled();
+  });
+  it("honours an already-set shared flag (effect re-run)", () => {
+    const trigger = vi.fn();
+    createRejoinRefresh(trigger, { current: true })("SUBSCRIBED");
+    expect(trigger).toHaveBeenCalledTimes(1);
   });
 });

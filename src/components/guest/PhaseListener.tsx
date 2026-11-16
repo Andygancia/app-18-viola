@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { nextLiveSettings, type LiveSettings } from "@/lib/live-settings";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 import { ensureRealtimeAuth } from "@/lib/supabase/realtime";
-import { createDebouncedRefresh, shouldRefreshOnVisible } from "@/lib/vv/refresh-gate";
+import { createDebouncedRefresh, createRejoinRefresh, shouldRefreshOnVisible } from "@/lib/vv/refresh-gate";
 import type { Phase } from "@/lib/types";
 
 /**
@@ -21,6 +21,8 @@ export function PhaseListener({
   initialLeaderboardVisible: boolean;
 }) {
   const router = useRouter();
+  // Survives effect re-runs: a re-subscribe after a phase change is not the first SUBSCRIBED.
+  const subscribedOnce = useRef(false);
 
   useEffect(() => {
     let current: LiveSettings = { phase: initialPhase, leaderboardVisible: initialLeaderboardVisible };
@@ -50,7 +52,7 @@ export function PhaseListener({
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "assignments" }, () =>
           debounced.trigger(),
         )
-        .subscribe();
+        .subscribe(createRejoinRefresh(() => debounced.trigger(), subscribedOnce));
     });
     // Realtime events keep the page fresh; coming back from a short hide needs no refresh.
     let hiddenAt: number | null = document.visibilityState === "hidden" ? Date.now() : null;

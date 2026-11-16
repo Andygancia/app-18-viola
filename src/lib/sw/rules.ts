@@ -5,14 +5,16 @@ export type RequestClass = "static" | "asset" | "navigate" | "bypass";
 
 export const SW_CACHE_NAME = "vv18-static-v1";
 
-export const SW_ASSET_PATHS = [
+/** Fetched and cached at install time (kept small for slow first visits). */
+export const SW_PRECACHE_PATHS = [
   "/offline",
   "/icon-192.png",
-  "/icon-512.png",
-  "/icon-maskable-512.png",
   "/apple-touch-icon.png",
   "/manifest.webmanifest",
 ];
+
+/** Stale-while-revalidate assets: the precached ones plus the large icons, cached on first use. */
+export const SW_ASSET_PATHS = [...SW_PRECACHE_PATHS, "/icon-512.png", "/icon-maskable-512.png"];
 
 export function classifyRequest(input: {
   url: string;
@@ -56,4 +58,13 @@ export function extractStaticUrls(html: string): string[] {
     found.add(m[0].replace(/&amp;/g, "&"));
   }
   return [...found];
+}
+
+/**
+ * A /_next/static/ response is cache-first only if the server marks it immutable-ish: production
+ * serves hashed chunks as immutable, `next dev` serves `no-cache, must-revalidate`.
+ */
+export function isCacheableStatic(cacheControl: string | null): boolean {
+  if (!cacheControl) return true;
+  return !/no-cache|no-store/i.test(cacheControl);
 }

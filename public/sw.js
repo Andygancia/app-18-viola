@@ -2,14 +2,14 @@
 // Static asset cache + offline page. The classification below mirrors src/lib/sw/rules.ts
 // (keep the two in sync). The SW never caches HTML with data, RSC, /api or other origins.
 const CACHE_NAME = "vv18-static-v1";
-const ASSET_PATHS = [
-  "/offline",
-  "/icon-192.png",
-  "/icon-512.png",
-  "/icon-maskable-512.png",
-  "/apple-touch-icon.png",
-  "/manifest.webmanifest",
-];
+const PRECACHE_PATHS = ["/offline", "/icon-192.png", "/apple-touch-icon.png", "/manifest.webmanifest"];
+const ASSET_PATHS = [...PRECACHE_PATHS, "/icon-512.png", "/icon-maskable-512.png"];
+
+// Mirrors isCacheableStatic in src/lib/sw/rules.ts.
+function isCacheableStatic(cacheControl) {
+  if (!cacheControl) return true;
+  return !/no-cache|no-store/i.test(cacheControl);
+}
 
 function classifyRequest(input) {
   if (input.method !== "GET") return "bypass";
@@ -51,7 +51,7 @@ function extractStaticUrls(html) {
 async function precache() {
   const cache = await caches.open(CACHE_NAME);
   await Promise.all(
-    ASSET_PATHS.map((p) =>
+    PRECACHE_PATHS.map((p) =>
       fetch(p)
         .then((r) => (r.ok ? cache.put(p, r) : undefined))
         .catch(() => {}),
@@ -66,7 +66,7 @@ async function precache() {
       urls.map((u) =>
         fetch(u)
           .then(async (r) => {
-            if (!r.ok) return;
+            if (!r.ok || !isCacheableStatic(r.headers.get("Cache-Control"))) return;
             // Stylesheets reference their fonts by absolute /_next/static/ URL.
             const nested = /\.css(\?|$)/.test(u) ? extractStaticUrls(await r.clone().text()) : [];
             await cache.put(u, r);
@@ -75,7 +75,11 @@ async function precache() {
                 .filter((n) => !seen.has(n) && seen.add(n))
                 .map((n) =>
                   fetch(n)
-                    .then((nr) => (nr.ok ? cache.put(n, nr) : undefined))
+                    .then((nr) =>
+                      nr.ok && isCacheableStatic(nr.headers.get("Cache-Control"))
+                        ? cache.put(n, nr)
+                        : undefined,
+                    )
                     .catch(() => {}),
                 ),
             );

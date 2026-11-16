@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { classifyRequest, extractStaticUrls, staleCacheNames } from "@/lib/sw/rules";
+import {
+  SW_ASSET_PATHS,
+  SW_PRECACHE_PATHS,
+  classifyRequest,
+  extractStaticUrls,
+  isCacheableStatic,
+  staleCacheNames,
+} from "@/lib/sw/rules";
 
 const origin = "https://app.test";
 const req = (url: string, over: Partial<Parameters<typeof classifyRequest>[0]> = {}) =>
@@ -55,5 +62,28 @@ describe("extractStaticUrls", () => {
   });
   it("returns [] when there are none", () => {
     expect(extractStaticUrls("<p>hi</p>")).toEqual([]);
+  });
+});
+
+describe("isCacheableStatic", () => {
+  it("caches when no header or immutable", () => {
+    expect(isCacheableStatic(null)).toBe(true);
+    expect(isCacheableStatic("public, max-age=31536000, immutable")).toBe(true);
+  });
+  it("does not cache no-cache or no-store (next dev)", () => {
+    expect(isCacheableStatic("no-cache, must-revalidate")).toBe(false);
+    expect(isCacheableStatic("no-store")).toBe(false);
+  });
+});
+
+describe("precache vs asset lists", () => {
+  it("leaves the large icons out of the install precache but still classifies them as assets", () => {
+    expect(SW_PRECACHE_PATHS).not.toContain("/icon-512.png");
+    expect(SW_PRECACHE_PATHS).not.toContain("/icon-maskable-512.png");
+    expect(SW_PRECACHE_PATHS).toContain("/offline");
+    expect(SW_ASSET_PATHS).toContain("/icon-512.png");
+    expect(SW_ASSET_PATHS).toContain("/icon-maskable-512.png");
+    expect(req(`${origin}/icon-512.png`)).toBe("asset");
+    expect(req(`${origin}/icon-maskable-512.png`)).toBe("asset");
   });
 });

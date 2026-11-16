@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 import { ensureRealtimeAuth } from "@/lib/supabase/realtime";
-import { createDebouncedRefresh } from "@/lib/vv/refresh-gate";
+import { createDebouncedRefresh, createRejoinRefresh } from "@/lib/vv/refresh-gate";
 import { playSound } from "@/lib/vv/sound";
 import { BonusOverlay } from "@/components/vv/BonusOverlay";
 import { enqueueBonus, parseBonusPoints, type BonusItem } from "@/lib/vv/bonus-queue";
@@ -18,6 +18,7 @@ export function NotificationListener() {
   const [bonusQueue, setBonusQueue] = useState<BonusItem[]>([]);
   // Ids already queued or shown: a repeated realtime event never replays a pop-up.
   const seenBonus = useRef<Set<number>>(new Set());
+  const subscribedOnce = useRef(false);
   const head = bonusQueue[0];
   const popBonus = useCallback(() => {
     setBonusQueue((q) => {
@@ -64,7 +65,7 @@ export function NotificationListener() {
             debounced.trigger();
           },
         )
-        .subscribe();
+        .subscribe(createRejoinRefresh(() => debounced.trigger(), subscribedOnce));
     });
 
     return () => {

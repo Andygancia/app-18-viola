@@ -32,3 +32,22 @@ export function shouldRefreshOnVisible(
 export function shouldAutoRefresh(pauseWhenHidden: boolean, visibility: string): boolean {
   return !pauseWhenHidden || visibility === "visible";
 }
+
+/**
+ * Realtime status callback: events missed while the socket was down are never replayed, so every
+ * SUBSCRIBED after the first one (a rejoin) triggers a refresh. `seen` is ref-like so the
+ * "first SUBSCRIBED" state can outlive an effect re-run.
+ */
+export function createRejoinRefresh(
+  trigger: () => void,
+  seen: { current: boolean },
+): (status: string) => void {
+  return (status) => {
+    if (status !== "SUBSCRIBED") return;
+    if (!seen.current) {
+      seen.current = true;
+      return;
+    }
+    trigger();
+  };
+}
