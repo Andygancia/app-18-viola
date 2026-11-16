@@ -89,7 +89,8 @@ revoke all on function private.plan_group_allowed(bigint, bigint) from public, a
 revoke all on function private.plan_group_present(bigint) from public, anon, authenticated;
 
 -- Motore. Restituisce il numero di assegnazioni create.
---   righe 'user' speciali o di una lista "Solo": solo alla loro persona, se presente; altrimenti
+--   righe 'user' speciali (destinatario attuale della missione) o di una lista "Solo": solo alla
+--     loro persona, se presente; altrimenti
 --     in attesa, annullate dopo la fine della fascia;
 --   righe 'user' normali: alla persona se presente (e senza gia' la missione), altrimenti a un
 --     altro presente adatto scelto a caso; nessuno: in attesa (mai annullate);
@@ -110,6 +111,7 @@ declare
   r public.mission_plan%rowtype;
   m public.missions%rowtype;
   v_strict boolean;
+  v_target uuid;
   v_users uuid[];
   v_groups bigint[];
   v_notify uuid[];
@@ -153,12 +155,14 @@ begin
 
     if r.target = 'user' then
       v_strict := m.kind = 'specific' or m.audience = 'only';
-      if r.user_id is not null
-         and private.plan_present(r.user_id)
-         and private.plan_user_allowed(m.id, r.user_id)
+      -- Speciale: sempre il destinatario attuale della missione (anche se cambiato dopo la generazione).
+      v_target := case when m.kind = 'specific' then m.target_user_id else r.user_id end;
+      if v_target is not null
+         and private.plan_present(v_target)
+         and private.plan_user_allowed(m.id, v_target)
          and (v_strict or not exists (
-           select 1 from public.assignments a where a.mission_id = m.id and a.user_id = r.user_id)) then
-        v_users := array[r.user_id];
+           select 1 from public.assignments a where a.mission_id = m.id and a.user_id = v_target)) then
+        v_users := array[v_target];
       elsif not v_strict then
         v_users := array(
           select p.id from public.profiles p

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { setCheckedInCore } from "@/lib/guests/manage";
-import { assignLateJoiner, startMissionsPhase } from "@/lib/missions/phase";
+import { PLAN_NOT_GENERATED, assignLateJoiner, startMissionsPhase } from "@/lib/missions/phase";
+import { upsertMissionCore } from "@/lib/missions/manage";
 import { editPlanRowCore, generatePlanCore, setPlanWindowCore } from "@/lib/plan/manage";
-import { admin, createGuest, resetDb } from "./helpers";
+import { admin, createGuest, releaseWholePlan, resetDb } from "./helpers";
 
 // Far from the real clock, so the local pg_cron job (real now()) never touches these rows.
 const T = Date.parse("2030-06-01T20:00:00Z");
@@ -437,14 +438,16 @@ describe("startMissionsPhase with the plan", () => {
     expect((await startMissionsPhase(admin, { now: new Date(T) })).assignments).toBe(0);
   });
 
-  it("starting is still possible when leftover assignments block generation", async () => {
+  it("refuses to start when leftover assignments block generation; the phase stays arrival", async () => {
     const guests = await guestsAndMissions();
     const { data: m } = await admin.from("missions").select("id").limit(1).single();
     await admin.from("assignments").insert({ mission_id: m!.id, user_id: guests[0].id });
-    const summary = await startMissionsPhase(admin, { now: new Date(T) });
-    expect(summary.assignments).toBe(0);
+    await expect(startMissionsPhase(admin, { now: new Date(T) })).rejects.toThrow(PLAN_NOT_GENERATED);
     const { data: s } = await admin.from("event_settings").select("phase, plan_generated_at").eq("id", 1).single();
-    expect(s).toEqual({ phase: "missions", plan_generated_at: null });
+    expect(s).toEqual({ phase: "arrival", plan_generated_at: null });
+    expect(await count("assignments")).toBe(1); // only the leftover one
+    expect(await count("notifications")).toBe(0);
+    expect(await count("mission_plan")).toBe(0);
   });
 });
 
@@ -518,5 +521,99 @@ describe("late guests and the plan", () => {
     await assignLateJoiner(admin, late.id, { now: new Date(T) });
     expect(await count("assignments")).toBe(0);
     expect(await count("notifications")).toBe(0);
+  });
+});
+
+describe("specific missions saved while a plan exists", () => {
+  beforeEach(resetDb);
+
+  const specific = (target: string, id?: number, title = "Per te") => ({
+    id,
+    kind: "specific" as const,
+    title,
+    description: "",
+    points: 10,
+    requiresPhoto: false,
+    targetUserId: target,
+    active: true,
+  });
+
+  async function specificPushes(missionTitle: string) {
+    return (await notifs("specific_mission")).filter((n) => n.body === missionTitle).map((n) => n.user_id);
+  }
+
+  async function base() {
+    await admin.from("missions").delete().gte("id", 0);
+    await createGuest("host", { host: true });
+    const a = await createGuest("anna");
+    const b = await createGuest("bruno");
+    const c = await createGuest("carla", { checkedIn: false });
+    return { a, b, c };
+  }
+
+  it("created in arrival: a plan row, no assignment, no notification", async () => {
+    const { a } = await base();
+    await mission({ title: "i0" });
+    expect((await generatePlanCore(admin)).error).toBeNull();
+    const res = await upsertMissionCore(admin, specific(a.id));
+    if (!res.ok) throw new Error("upsert failed");
+    const { data: rows } = await admin.from("mission_plan").select("user_id, status").eq("mission_id", res.id);
+    expect(rows).toEqual([{ user_id: a.id, status: "planned" }]);
+    expect(await count("assignments")).toBe(0);
+    expect(await count("notifications")).toBe(0);
+  });
+
+  it("created mid-game: released now through the plan to a present target, waiting for an absent one", async () => {
+    const { a, c } = await base();
+    await mission({ title: "i0" });
+    await startMissionsPhase(admin);
+    const forA = await upsertMissionCore(admin, specific(a.id, undefined, "Per Anna"));
+    const forC = await upsertMissionCore(admin, specific(c.id, undefined, "Per Carla"));
+    if (!forA.ok || !forC.ok) throw new Error("upsert failed");
+    expect(await assignees(forA.id)).toEqual([a.id]);
+    expect(await specificPushes("Per Anna")).toEqual([a.id]);
+    const { data: ra } = await admin.from("mission_plan").select("status").eq("mission_id", forA.id).single();
+    expect(ra!.status).toBe("released");
+    expect(await assignees(forC.id)).toEqual([]);
+    const { data: rc } = await admin.from("mission_plan").select("status").eq("mission_id", forC.id).single();
+    expect(rc!.status).toBe("waiting");
+  });
+
+  it("edited mid-game before its time: no early release, no notification", async () => {
+    const { a } = await base();
+    const s = await mission({ kind: "specific", target_user_id: a.id, title: "Per Anna" });
+    await startMissionsPhase(admin); // default window: its row is still to come
+    const res = await upsertMissionCore(admin, specific(a.id, s, "Per Anna (corretta)"));
+    expect(res.ok).toBe(true);
+    expect(await assignees(s)).toEqual([]);
+    expect(await count("notifications", { kind: "specific_mission" })).toBe(0);
+    const { data: r } = await admin.from("mission_plan").select("status").eq("mission_id", s).single();
+    expect(r!.status).toBe("planned");
+  });
+
+  it("retargeted mid-game before its time: delivered once, to the new target only", async () => {
+    const { a, b } = await base();
+    const s = await mission({ kind: "specific", target_user_id: a.id, title: "Per qualcuno" });
+    await startMissionsPhase(admin);
+    expect((await upsertMissionCore(admin, specific(b.id, s, "Per qualcuno"))).ok).toBe(true);
+    expect(await assignees(s)).toEqual([]);
+    const { data: rows } = await admin.from("mission_plan").select("user_id, status").eq("mission_id", s);
+    expect(rows).toEqual([{ user_id: b.id, status: "planned" }]);
+    await releaseWholePlan();
+    expect(await assignees(s)).toEqual([b.id]);
+    expect(await specificPushes("Per qualcuno")).toEqual([b.id]);
+  });
+
+  it("the engine follows a specific mission's current target even if its row was not updated", async () => {
+    const { go } = await setup();
+    const a = await createGuest("anna");
+    const b = await createGuest("bruno");
+    await go();
+    const s = await mission({ kind: "specific", target_user_id: a.id });
+    const r = await planRow({ mission_id: s, user_id: a.id, planned_at: at(-1) });
+    await admin.from("missions").update({ target_user_id: b.id }).eq("id", s);
+    expect(await release(0)).toBe(1);
+    expect(await assignees(s)).toEqual([b.id]);
+    expect((await row(r)).user_id).toBe(b.id);
   });
 });

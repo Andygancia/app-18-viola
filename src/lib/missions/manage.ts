@@ -18,9 +18,15 @@ export type UpsertResult = { ok: true; id: number } | { ok: false; error: "inval
 
 const KINDS = ["individual", "specific", "group"];
 
+/**
+ * Creates or updates a mission. A specific mission never gets an assignment here when a plan
+ * exists: it goes through a plan row and the release engine. `engine` runs release_due_plan
+ * (service role); it defaults to `client`.
+ */
 export async function upsertMissionCore(
   client: SupabaseClient,
   input: MissionInput,
+  engine?: SupabaseClient,
 ): Promise<UpsertResult> {
   const invalid = { ok: false, error: "invalid" } as const;
   const title = typeof input.title === "string" ? input.title.trim() : "";
@@ -106,21 +112,71 @@ export async function upsertMissionCore(
   }
 
   if (specific) {
-    const { data: s, error: sErr } = await client
-      .from("event_settings")
-      .select("phase")
-      .eq("id", 1)
-      .single();
-    if (sErr) throw new Error(sErr.message);
-    if (s.phase === "missions") {
-      const { error } = await client
-        .from("assignments")
-        .upsert(
-          { mission_id: id, user_id: input.targetUserId! },
-          { onConflict: "mission_id,user_id", ignoreDuplicates: true },
-        );
-      if (error) throw new Error(error.message);
-    }
+    const mode =
+      input.id === undefined ? "created" : previousTarget !== input.targetUserId ? "retargeted" : "edited";
+    await syncSpecificPlan(client, engine ?? client, id, input.targetUserId!, mode);
   }
   return { ok: true, id };
+}
+
+/**
+ * Keeps the plan in step with a saved specific mission.
+ *   created: a `user` row at the database time; retargeted: unreleased rows move to the new
+ *   target, or a new row at the database time when none is left (already released or cancelled);
+ *   edited (same target): nothing, so a save never releases early.
+ * In the missions phase the engine then runs, so presence and active rules apply.
+ * Without a plan: arrival does nothing (generation includes it); a legacy missions phase with no
+ * plan assigns directly as before, on create or retarget only.
+ */
+async function syncSpecificPlan(
+  client: SupabaseClient,
+  engine: SupabaseClient,
+  missionId: number,
+  targetUserId: string,
+  mode: "created" | "retargeted" | "edited",
+): Promise<void> {
+  if (mode === "edited") return;
+  const s = await client
+    .from("event_settings")
+    .select("phase, plan_generated_at")
+    .eq("id", 1)
+    .single();
+  if (s.error) throw new Error(s.error.message);
+  const { phase, plan_generated_at } = s.data as { phase: string; plan_generated_at: string | null };
+
+  if (!plan_generated_at) {
+    if (phase !== "missions") return;
+    const { error } = await client
+      .from("assignments")
+      .upsert(
+        { mission_id: missionId, user_id: targetUserId },
+        { onConflict: "mission_id,user_id", ignoreDuplicates: true },
+      );
+    if (error) throw new Error(error.message);
+    return;
+  }
+
+  let moved = 0;
+  if (mode === "retargeted") {
+    const up = await client
+      .from("mission_plan")
+      .update({ user_id: targetUserId })
+      .eq("mission_id", missionId)
+      .in("status", ["planned", "waiting"])
+      .select("id");
+    if (up.error) throw new Error(up.error.message);
+    moved = (up.data ?? []).length;
+  }
+  if (moved === 0) {
+    const t = await client.rpc("server_now");
+    if (t.error) throw new Error(t.error.message);
+    const ins = await client
+      .from("mission_plan")
+      .insert({ mission_id: missionId, target: "user", user_id: targetUserId, planned_at: t.data });
+    if (ins.error) throw new Error(ins.error.message);
+  }
+  if (phase === "missions") {
+    const r = await engine.rpc("release_due_plan");
+    if (r.error) throw new Error(r.error.message);
+  }
 }

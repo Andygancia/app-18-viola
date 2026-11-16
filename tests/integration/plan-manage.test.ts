@@ -136,6 +136,21 @@ describe("plan cores", () => {
     expect((await editPlanRowCore(admin, 999999, {})).error).toBe("not_found");
   });
 
+  it("a waiting row moved to a later time is planned again; moved to the past it stays waiting", async () => {
+    await setup();
+    await generatePlanCore(admin, NOW);
+    const { data: r } = await admin.from("mission_plan").select("id").limit(1).single();
+    await admin.from("mission_plan").update({ status: "waiting" }).eq("id", r!.id);
+    const past = new Date(NOW.getTime() - 60_000).toISOString();
+    expect((await editPlanRowCore(admin, r!.id, { plannedAt: past }, NOW)).error).toBeNull();
+    const { data: a } = await admin.from("mission_plan").select("status").eq("id", r!.id).single();
+    expect(a!.status).toBe("waiting");
+    const later = new Date(NOW.getTime() + 600_000).toISOString();
+    expect((await editPlanRowCore(admin, r!.id, { plannedAt: later }, NOW)).error).toBeNull();
+    const { data: b } = await admin.from("mission_plan").select("status").eq("id", r!.id).single();
+    expect(b!.status).toBe("planned");
+  });
+
   it("refuses to edit a released row", async () => {
     await setup();
     await generatePlanCore(admin, NOW);

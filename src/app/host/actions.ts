@@ -20,7 +20,7 @@ import { deleteProofCore } from "@/lib/missions/delete-proof";
 import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
 import { setMissionAudienceCore, type Audience } from "@/lib/missions/audience";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
-import { startMissionsPhase } from "@/lib/missions/phase";
+import { PLAN_NOT_GENERATED, startMissionsPhase } from "@/lib/missions/phase";
 import { awardBonusCore, revokeBonusCore, type BonusError } from "@/lib/bonus/manage";
 import {
   setBackBoardedCore,
@@ -119,10 +119,19 @@ export async function updateSettings(
 
 export async function setPhase(
   phase: Phase,
-): Promise<{ players: number; groups: number; assignments: number } | void> {
+): Promise<
+  { players: number; groups: number; assignments: number } | { error: "plan_not_generated" } | void
+> {
   const { supabase } = await requireHostForAction();
   if (phase === "missions") {
-    const summary = await startMissionsPhase(createAdminClient());
+    let summary: { players: number; groups: number; assignments: number };
+    try {
+      summary = await startMissionsPhase(createAdminClient());
+    } catch (e) {
+      // Returned, not thrown: production builds hide thrown server-action messages.
+      if (e instanceof Error && e.message === PLAN_NOT_GENERATED) return { error: PLAN_NOT_GENERATED };
+      throw e;
+    }
     revalidatePath("/host", "layout");
     revalidatePath("/home");
     return summary;
@@ -136,7 +145,7 @@ export async function setPhase(
 
 export async function upsertMission(input: MissionInput): Promise<void> {
   const { supabase } = await requireHostForAction();
-  const res = await upsertMissionCore(supabase, input);
+  const res = await upsertMissionCore(supabase, input, createAdminClient());
   if (!res.ok) fail(res.error);
   revalidatePath("/host/missions");
   revalidatePath("/home");

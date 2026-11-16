@@ -237,6 +237,7 @@ export async function editPlanRowCore(
   admin: SupabaseClient,
   id: number,
   patch: { plannedAt?: string; userId?: string; groupId?: number },
+  now: Date = new Date(),
 ): Promise<{ error: "not_found" | "not_allowed" | "invalid" | null }> {
   const found = await admin
     .from("mission_plan")
@@ -252,6 +253,8 @@ export async function editPlanRowCore(
   if (patch.plannedAt !== undefined) {
     if (Number.isNaN(Date.parse(patch.plannedAt))) return { error: "invalid" };
     update.planned_at = new Date(patch.plannedAt).toISOString();
+    // Moved to a time still to come: no longer waiting (the engine re-marks it if still absent).
+    if (row.status === "waiting" && Date.parse(patch.plannedAt) > now.getTime()) update.status = "planned";
   }
   if (patch.userId !== undefined) {
     if (row.target !== "user") return { error: "invalid" };

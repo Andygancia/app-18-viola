@@ -4,6 +4,9 @@ import type { Rng } from "./assign";
 
 type Opts = { now?: Date; rng?: Rng };
 
+/** Thrown by startMissionsPhase when no plan exists and none can be generated. */
+export const PLAN_NOT_GENERATED = "plan_not_generated";
+
 /**
  * Runs the release engine once. Without `now` the database clock is used. The engine does
  * nothing outside the missions phase.
@@ -24,7 +27,8 @@ async function countOf(q: PromiseLike<{ count: number | null; error: { message: 
  * Starts the game. Generates the plan first when none exists (default window if unset), then
  * flips the phase to missions and runs the engine once so past-due rows fire at once.
  * Creates no assignment by itself: `assignments` is what that engine run released.
- * Idempotent.
+ * Idempotent. Throws Error(PLAN_NOT_GENERATED), leaving the phase as it was, when there is no
+ * plan and generation is refused.
  */
 export async function startMissionsPhase(
   admin: SupabaseClient,
@@ -35,9 +39,9 @@ export async function startMissionsPhase(
   if (s.error) throw new Error(s.error.message);
   if (!(s.data as { plan_generated_at: string | null }).plan_generated_at) {
     const gen = await generatePlanCore(admin, now, opts.rng);
-    // not_allowed (phase not arrival, or leftover assignments from an old-style start):
-    // start without a new plan rather than blocking the game.
-    if (gen.error) console.warn("startMissionsPhase: plan not generated:", gen.error);
+    // not_allowed (phase not arrival, or leftover assignments from an old-style start): a game
+    // without a plan would give nobody missions, so the phase does not change.
+    if (gen.error) throw new Error(PLAN_NOT_GENERATED);
   }
 
   const up = await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
