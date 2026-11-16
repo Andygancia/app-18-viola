@@ -7,6 +7,8 @@ import { setCheckedIn } from "../actions";
 import { guestLabel } from "@/lib/profile/label";
 import { loadShuttleCore } from "@/lib/access/shuttle";
 import { ShuttleAdmin } from "@/components/host/ShuttleAdmin";
+import Link from "next/link";
+import { ClickableRow } from "@/components/host/ClickableRow";
 import { AddGuestForm, DisabledBadge, GuestActions } from "@/components/host/GuestAdmin";
 
 const fmt = new Intl.DateTimeFormat("it-IT", {
@@ -14,6 +16,17 @@ const fmt = new Intl.DateTimeFormat("it-IT", {
   timeStyle: "short",
   timeZone: "Europe/Rome",
 });
+
+function Row({ id, children }: { id: string | null; children: React.ReactNode }) {
+  const cls = "border-t border-zinc-200 align-top";
+  return id ? (
+    <ClickableRow href={`/host/guests/${id}`} className={cls}>
+      {children}
+    </ClickableRow>
+  ) : (
+    <tr className={cls}>{children}</tr>
+  );
+}
 
 async function GuestsPageContent() {
   const { supabase } = await requireHost();
@@ -71,9 +84,15 @@ async function GuestsPageContent() {
           </thead>
           <tbody>
             {guests.map((g) => (
-              <tr key={g.id} className="border-t border-zinc-200 align-top">
+              <Row key={g.id} id={g.is_host ? null : g.id}>
                 <td className="p-2">
-                  {guestLabel(g.display_name, g.nickname)}
+                  {g.is_host ? (
+                    guestLabel(g.display_name, g.nickname)
+                  ) : (
+                    <Link href={`/host/guests/${g.id}`} className="underline">
+                      {guestLabel(g.display_name, g.nickname)}
+                    </Link>
+                  )}
                   {g.is_host && (
                     <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs">host</span>
                   )}
@@ -106,7 +125,7 @@ async function GuestsPageContent() {
                     }}
                   />
                 </td>
-              </tr>
+              </Row>
             ))}
           </tbody>
         </table>
