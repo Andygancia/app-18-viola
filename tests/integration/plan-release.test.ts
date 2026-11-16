@@ -491,6 +491,33 @@ describe("startMissionsPhase with the plan", () => {
     expect(await count("group_members")).toBe(4);
   });
 
+  it("the late button never grows the plan for a guest whose rows were handed to others", async () => {
+    const guests = await guestsAndMissions();
+    const absent = guests[3];
+    await admin.from("profiles").update({ checked_in_at: null }).eq("id", absent.id);
+    expect((await generatePlanCore(admin, new Date(T - 3 * 3600_000))).error).toBeNull();
+    await startMissionsPhase(admin, { now: new Date(T) });
+    // What the engine does to an absent guest's normal rows: released to someone present.
+    await admin
+      .from("mission_plan")
+      .update({ status: "released", released_at: at(0), user_id: guests[0].id })
+      .eq("user_id", absent.id);
+    expect(await count("mission_plan", { user_id: absent.id })).toBe(0);
+    const before = await count("mission_plan");
+    await startMissionsPhase(admin, { now: new Date(T) });
+    await startMissionsPhase(admin, { now: new Date(T) });
+    expect(await count("mission_plan", { user_id: absent.id })).toBe(0);
+    expect(await count("mission_plan")).toBe(before);
+    // A guest with no team is still added.
+    const fresh = await createGuest("nuovo");
+    await admin.from("mission_plan").delete().eq("user_id", fresh.id);
+    await admin.from("group_members").delete().eq("user_id", fresh.id);
+    await startMissionsPhase(admin, { now: new Date(T) });
+    expect(await count("group_members", { user_id: fresh.id })).toBe(1);
+    expect(await count("mission_plan", { user_id: fresh.id })).toBe(2);
+    expect(await count("mission_plan")).toBe(before + 2);
+  });
+
   it("refuses to start when leftover assignments block generation; the phase stays arrival", async () => {
     const guests = await guestsAndMissions();
     const { data: m } = await admin.from("missions").select("id").limit(1).single();

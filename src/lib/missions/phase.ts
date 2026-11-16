@@ -24,8 +24,10 @@ async function countOf(q: PromiseLike<{ count: number | null; error: { message: 
 }
 
 /**
- * Eligible guests (role guest, not host, not disabled) with no team or no plan rows yet, e.g.
- * re-enabled after generation: added to the plan. Idempotent; assigns nothing.
+ * Eligible guests (role guest, not host, not disabled) with no team, e.g. re-enabled after
+ * generation: added to the plan. Having no plan rows does not count: mid-game the engine hands an
+ * absent guest's rows to others, and re-adding them would grow the plan on every press.
+ * Idempotent; assigns nothing.
  */
 async function addMissingGuests(admin: SupabaseClient, now: Date, rng?: Rng): Promise<void> {
   const guests = await admin
@@ -37,12 +39,9 @@ async function addMissingGuests(admin: SupabaseClient, now: Date, rng?: Rng): Pr
   if (guests.error) throw new Error(guests.error.message);
   const members = await admin.from("group_members").select("user_id");
   if (members.error) throw new Error(members.error.message);
-  const rows = await admin.from("mission_plan").select("user_id").not("user_id", "is", null);
-  if (rows.error) throw new Error(rows.error.message);
   const inTeam = new Set((members.data as { user_id: string }[]).map((m) => m.user_id));
-  const withRows = new Set((rows.data as { user_id: string }[]).map((r) => r.user_id));
   for (const { id } of guests.data as { id: string }[]) {
-    if (!inTeam.has(id) || !withRows.has(id)) await addGuestToPlanCore(admin, id, now, rng);
+    if (!inTeam.has(id)) await addGuestToPlanCore(admin, id, now, rng);
   }
 }
 
