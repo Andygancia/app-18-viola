@@ -69,7 +69,7 @@ async function PhasesContent() {
   const head = { count: "exact", head: true } as const;
   const [settings, guests, present, rules, songs, groups, assignments, pending, wavesReleased, wavesTotal] =
     await Promise.all([
-      supabase.from("event_settings").select("phase, leaderboard_visible").eq("id", 1).maybeSingle(),
+      supabase.from("event_settings").select("phase, leaderboard_visible, plan_generated_at").eq("id", 1).maybeSingle(),
       count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest")),
       count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest").not("checked_in_at", "is", null)),
       count(supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest").not("rules_accepted_at", "is", null)),
@@ -78,8 +78,8 @@ async function PhasesContent() {
       count(supabase.from("assignments").select("id", head)),
       // Same filter as Revisione: orphaned proofs of deleted guests are not reviewable.
       count(supabase.from("submissions").select("id", head).eq("status", "pending").not("assignment_id", "is", null)),
-      count(supabase.from("waves").select("id", head).eq("status", "released")),
-      count(supabase.from("waves").select("id", head)),
+      count(supabase.from("mission_plan").select("id", head).eq("status", "released")),
+      count(supabase.from("mission_plan").select("id", head)),
     ]);
   if (!settings.data) return <p role="alert" className="text-red-600">Impostazioni non trovate.</p>;
   const phase = settings.data.phase as Phase;
@@ -121,9 +121,14 @@ async function PhasesContent() {
             ["Squadre", groups],
             ["Missioni assegnate", assignments],
             ["Prove da revisionare", pending],
-            ["Ondate lanciate", `${wavesReleased}/${wavesTotal}`],
+            ["Missioni lanciate", `${wavesReleased}/${wavesTotal}`],
           ]}
         />
+        {phase === "arrival" && !settings.data.plan_generated_at && (
+          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            Non hai ancora generato il piano: verrà creato in automatico all&apos;avvio.
+          </p>
+        )}
         {phase === "arrival" && (
           <PhaseActions
             actions={[
@@ -150,7 +155,7 @@ async function PhasesContent() {
         )}
         <div className="flex flex-wrap gap-3 text-sm">
           <Link href="/host/review" className="underline">Revisione prove</Link>
-          <Link href="/host/waves" className="underline">Ondate</Link>
+          <Link href="/host/plan" className="underline">Piano</Link>
           <Link href="/host/missions" className="underline">Missioni</Link>
         </div>
       </Step>

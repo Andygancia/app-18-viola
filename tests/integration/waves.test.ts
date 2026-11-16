@@ -254,23 +254,31 @@ describe("mission timing validation", () => {
   beforeEach(resetDb);
   const base = { kind: "individual" as const, title: "x", description: "", points: 5, requiresPhoto: true, active: true };
 
-  it("validates duration, deadline and wave", async () => {
+  it("validates duration, deadline and recipients", async () => {
     await setup(1);
     const bad = { ok: false, error: "invalid" };
     expect(await upsertMissionCore(admin, { ...base, durationMinutes: 0 })).toEqual(bad);
     expect(await upsertMissionCore(admin, { ...base, durationMinutes: 1441 })).toEqual(bad);
     expect(await upsertMissionCore(admin, { ...base, durationMinutes: 1.5 })).toEqual(bad);
     expect(await upsertMissionCore(admin, { ...base, deadlineAt: "nope" })).toEqual(bad);
-    expect(await upsertMissionCore(admin, { ...base, waveId: 1.5 })).toEqual(bad);
-    expect(
-      await upsertMissionCore(admin, { ...base, kind: "specific", targetUserId: "x", waveId: 1 }),
-    ).toEqual(bad);
-    const w = await wave();
+    expect(await upsertMissionCore(admin, { ...base, recipients: "random" })).toEqual(bad);
+    expect(await upsertMissionCore(admin, { ...base, recipients: "random", randomCount: 0 })).toEqual(bad);
+    expect(await upsertMissionCore(admin, { ...base, recipients: "random", randomCount: 1.5 })).toEqual(bad);
+    expect(await upsertMissionCore(admin, { ...base, recipients: "x" as never })).toEqual(bad);
+    const rnd = await upsertMissionCore(admin, { ...base, recipients: "random", randomCount: 3 });
+    expect(rnd.ok).toBe(true);
+    if (rnd.ok) {
+      const { data } = await admin.from("missions").select("recipients, random_count").eq("id", rnd.id).single();
+      expect(data).toEqual({ recipients: "random", random_count: 3 });
+      const up = await upsertMissionCore(admin, { ...base, id: rnd.id, recipients: "all", randomCount: 3 });
+      expect(up.ok).toBe(true);
+      const { data: d2 } = await admin.from("missions").select("recipients, random_count").eq("id", rnd.id).single();
+      expect(d2).toEqual({ recipients: "all", random_count: null });
+    }
     const ok = await upsertMissionCore(admin, {
       ...base,
       durationMinutes: 30,
       deadlineAt: "2030-01-01T10:00:00Z",
-      waveId: w,
     });
     expect(ok.ok).toBe(true);
   });

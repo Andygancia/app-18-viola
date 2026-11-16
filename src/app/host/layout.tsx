@@ -9,7 +9,7 @@ const LINKS = [
   { href: "/host/phases", label: "Fasi" },
   { href: "/host/guests", label: "Invitati" },
   { href: "/host/missions", label: "Missioni" },
-  { href: "/host/waves", label: "Ondate" },
+  { href: "/host/plan", label: "Piano" },
   { href: "/host/leaderboard", label: "Classifica" },
   { href: "/host/bonus", label: "Bonus" },
   { href: "/host/evenings", label: "Serate" },

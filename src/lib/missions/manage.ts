@@ -11,7 +11,8 @@ export type MissionInput = {
   active: boolean;
   durationMinutes?: number | null;
   deadlineAt?: string | null;
-  waveId?: number | null;
+  recipients?: "normal" | "all" | "random";
+  randomCount?: number | null;
 };
 
 export type UpsertResult = { ok: true; id: number } | { ok: false; error: "invalid" };
@@ -53,10 +54,14 @@ export async function upsertMissionCore(
   ) {
     return invalid;
   }
-  const waveId = input.waveId ?? null;
-  if (waveId !== null) {
-    if (!Number.isInteger(waveId)) return invalid;
-    if (input.kind !== "individual" && input.kind !== "group") return invalid;
+  const recipients = specific ? "normal" : (input.recipients ?? "normal");
+  if (!["normal", "all", "random"].includes(recipients)) return invalid;
+  let randomCount: number | null = null;
+  if (recipients === "random") {
+    randomCount = input.randomCount ?? null;
+    if (randomCount === null || !Number.isInteger(randomCount) || randomCount < 1 || randomCount > 1000) {
+      return invalid;
+    }
   }
 
   const row = {
@@ -69,7 +74,8 @@ export async function upsertMissionCore(
     active: input.active,
     duration_minutes: durationMinutes,
     deadline_at: deadlineAt === null ? null : new Date(deadlineAt).toISOString(),
-    wave_id: waveId,
+    recipients,
+    random_count: randomCount,
   };
 
   let id: number;

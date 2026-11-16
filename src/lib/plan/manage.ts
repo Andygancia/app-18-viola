@@ -402,6 +402,8 @@ export type PlanRowView = {
   plannedAt: string;
   status: "planned" | "waiting" | "released" | "cancelled";
   releasedAt: string | null;
+  /** For `user` rows: eligible guests the mission audience allows (recipient select). */
+  allowedGuests?: { id: string; label: string }[];
 };
 
 export type PlanView = {
@@ -455,6 +457,11 @@ export async function loadPlanCore(admin: SupabaseClient): Promise<PlanView> {
   );
   const teamName = new Map(groups.map((g) => [g.id, g.name ?? `Squadra ${g.id}`]));
 
+  const eligible = (await eligibleGuests(admin))
+    .map((g) => ({ id: g.id, label: guestLabel(g.display_name, g.nickname) }))
+    .sort((a, b) => a.label.localeCompare(b.label, "it"));
+  const audiences = audiencesOf(await loadActiveMissions(admin));
+
   const rowViews: PlanRowView[] = rows.map((r) => {
     let recipientLabel: string;
     if (r.target === "all") recipientLabel = "Tutti";
@@ -473,6 +480,10 @@ export async function loadPlanCore(admin: SupabaseClient): Promise<PlanView> {
       plannedAt: r.planned_at,
       status: r.status,
       releasedAt: r.released_at,
+      allowedGuests:
+        r.target === "user" && r.mission_id !== null
+          ? eligible.filter((g) => audienceAllows(audiences, r.mission_id!, [g.id]))
+          : undefined,
     };
   });
   const count = (s: PlanRowView["status"]) => rowViews.filter((r) => r.status === s).length;

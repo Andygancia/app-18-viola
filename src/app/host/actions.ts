@@ -31,6 +31,7 @@ import {
   type ShuttleMode,
 } from "@/lib/access/shuttle";
 import { romeLocalToUtcIso } from "@/lib/access/rome-time";
+import { editPlanRowCore, generatePlanCore, setPlanWindowCore } from "@/lib/plan/manage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Phase } from "@/lib/types";
 
@@ -475,3 +476,61 @@ export async function moveGuestToGroup(userId: string, groupId: number): Promise
   revalidatePath("/host", "layout");
   return { error: error ? MOVE_MESSAGES[error] : null };
 }
+
+export type PlanActionResult = { ok: true } | { ok: false; error: "invalid" | "not_allowed" | "not_found" };
+
+/** Both values are datetime-local strings in Europe/Rome, or both null to clear the window. */
+export async function setPlanWindow(
+  startLocal: string | null,
+  endLocal: string | null,
+): Promise<PlanActionResult> {
+  await requireHostForAction();
+  let start: string | null = null;
+  let end: string | null = null;
+  if (startLocal !== null || endLocal !== null) {
+    if (typeof startLocal !== "string" || typeof endLocal !== "string") return { ok: false, error: "invalid" };
+    start = romeLocalToUtcIso(startLocal);
+    end = romeLocalToUtcIso(endLocal);
+    if (start === null || end === null) return { ok: false, error: "invalid" };
+  }
+  const res = await setPlanWindowCore(createAdminClient(), start, end);
+  if (res.error) return { ok: false, error: res.error };
+  revalidatePath("/host/plan");
+  return { ok: true };
+}
+
+export async function generatePlan(): Promise<PlanActionResult> {
+  await requireHostForAction();
+  const res = await generatePlanCore(createAdminClient());
+  if (res.error) return { ok: false, error: res.error };
+  revalidatePath("/host", "layout");
+  return { ok: true };
+}
+
+export async function editPlanRow(
+  id: number,
+  patch: { plannedLocal?: string; userId?: string; groupId?: number },
+): Promise<PlanActionResult> {
+  await requireHostForAction();
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return { ok: false, error: "invalid" };
+  if (typeof patch !== "object" || patch === null) return { ok: false, error: "invalid" };
+  const core: { plannedAt?: string; userId?: string; groupId?: number } = {};
+  if (patch.plannedLocal !== undefined) {
+    const iso = typeof patch.plannedLocal === "string" ? romeLocalToUtcIso(patch.plannedLocal) : null;
+    if (iso === null) return { ok: false, error: "invalid" };
+    core.plannedAt = iso;
+  }
+  if (patch.userId !== undefined) {
+    if (typeof patch.userId !== "string" || !UUID_RE.test(patch.userId)) return { ok: false, error: "invalid" };
+    core.userId = patch.userId;
+  }
+  if (patch.groupId !== undefined) {
+    if (typeof patch.groupId !== "number" || !Number.isSafeInteger(patch.groupId)) return { ok: false, error: "invalid" };
+    core.groupId = patch.groupId;
+  }
+  const res = await editPlanRowCore(createAdminClient(), id, core);
+  if (res.error) return { ok: false, error: res.error };
+  revalidatePath("/host/plan");
+  return { ok: true };
+}
+

@@ -19,17 +19,16 @@ async function MissionsContent({
   const params = await searchParams;
   const kind = TABS.find((t) => t.kind === params.kind)?.kind ?? "individual";
 
-  const [{ data: missions }, { data: guests }, { data: allSpecific }, { data: waves }] = await Promise.all([
+  const [{ data: missions }, { data: guests }, { data: allSpecific }] = await Promise.all([
     supabase
       .from("missions")
       .select(
-        "id, kind, title, description, points, requires_photo, target_user_id, active, duration_minutes, deadline_at, wave_id",
+        "id, kind, title, description, points, requires_photo, target_user_id, active, duration_minutes, deadline_at, recipients, random_count",
       )
       .eq("kind", kind)
       .order("id"),
     supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).eq("role", "guest").order("display_name"),
     supabase.from("missions").select("target_user_id").eq("kind", "specific"),
-    supabase.from("waves").select("id, name, status").order("id"),
   ]);
   const guestList = (guests ?? []).map((g) => ({ id: g.id, display_name: guestLabel(g.display_name, g.nickname) }));
   const covered = new Set((allSpecific ?? []).map((m) => m.target_user_id));
@@ -72,11 +71,10 @@ async function MissionsContent({
           active: true,
         }}
         guests={guestList}
-        waves={waves ?? []}
       />
       {(missions ?? []).map((m) => (
         <MissionForm
-          key={`${m.id}-${m.title}-${m.points}-${m.active}-${m.target_user_id}-${m.duration_minutes}-${m.deadline_at}-${m.wave_id}`}
+          key={`${m.id}-${m.title}-${m.points}-${m.active}-${m.target_user_id}-${m.duration_minutes}-${m.deadline_at}-${m.recipients}-${m.random_count}`}
           mission={{
             id: m.id as number,
             kind: m.kind,
@@ -88,10 +86,10 @@ async function MissionsContent({
             active: m.active,
             duration_minutes: m.duration_minutes,
             deadline_at: m.deadline_at,
-            wave_id: m.wave_id,
+            recipients: m.recipients,
+            random_count: m.random_count,
           }}
           guests={guestList}
-        waves={waves ?? []}
         />
       ))}
     </>

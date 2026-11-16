@@ -15,23 +15,23 @@ type Mission = {
   active: boolean;
   duration_minutes?: number | null;
   deadline_at?: string | null;
-  wave_id?: number | null;
+  recipients?: "normal" | "all" | "random";
+  random_count?: number | null;
 };
 
 export function MissionForm({
   mission,
   guests,
-  waves = [],
 }: {
   mission: Mission;
   guests: { id: string; display_name: string }[];
-  waves?: { id: number; name: string; status?: string }[];
 }) {
   const deadlineRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   const isNew = mission.id === undefined;
+  const [recipients, setRecipients] = useState(mission.recipients ?? "normal");
 
   // The stored instant is shown in the phone's own time zone.
   useEffect(() => {
@@ -57,15 +57,19 @@ export function MissionForm({
       active: fd.get("active") === "on",
       durationMinutes: fd.get("duration") ? Number(fd.get("duration")) : null,
       deadlineAt: fd.get("deadline") ? new Date(String(fd.get("deadline"))).toISOString() : null,
-      waveId:
-        mission.kind !== "specific" && fd.get("wave") ? Number(fd.get("wave")) : null,
+      recipients: mission.kind === "specific" ? ("normal" as const) : recipients,
+      randomCount:
+        mission.kind !== "specific" && recipients === "random" ? Number(fd.get("randomCount") ?? 0) : null,
     };
     start(async () => {
       try {
         await upsertMission(input);
         setError(null);
         setSaved(true);
-        if (isNew) form.reset();
+        if (isNew) {
+          form.reset();
+          setRecipients("normal");
+        }
       } catch {
         setSaved(false);
         setError("Salvataggio non riuscito: controlla i campi");
@@ -149,26 +153,33 @@ export function MissionForm({
           />
         </label>
         {mission.kind !== "specific" && (
-          <label className="flex items-center gap-2">
-            Ondata
-            <select
-              name="wave"
-              defaultValue={mission.wave_id ?? ""}
-              className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
-            >
-              <option value="">Nessuna (all&apos;avvio)</option>
-              {waves.map((w) => (
-                <option
-                  key={w.id}
-                  value={w.id}
-                  disabled={w.status === "released" && w.id !== mission.wave_id}
-                >
-                  {w.name}
-                  {w.status === "released" ? " (già lanciata)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <>
+            <label className="flex items-center gap-2">
+              Destinatari
+              <select
+                name="recipients"
+                value={recipients}
+                onChange={(e) => setRecipients(e.target.value as "normal" | "all" | "random")}
+                className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+              >
+                <option value="normal">Normale</option>
+                <option value="all">Tutti</option>
+                <option value="random">N persone a caso</option>
+              </select>
+            </label>
+            {recipients === "random" && (
+              <input
+                name="randomCount"
+                type="number"
+                min={1}
+                max={1000}
+                required
+                aria-label="Quante persone"
+                defaultValue={mission.random_count ?? 1}
+                className="w-24 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+              />
+            )}
+          </>
         )}
       </div>
       <button
