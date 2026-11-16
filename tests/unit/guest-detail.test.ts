@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { missionCardLabel, missionStatusLabel, pointsBreakdown } from "@/lib/guests/detail";
+import type { MissionStatus } from "@/lib/missions/status";
+
+describe("missionStatusLabel", () => {
+  const all: Record<MissionStatus, string> = {
+    todo: "Da fare",
+    pending: "In attesa",
+    approved: "Approvata",
+    rejected: "Rifiutata",
+  };
+  for (const [status, label] of Object.entries(all)) {
+    it(`${status} -> ${label}`, () => {
+      expect(missionStatusLabel(status as MissionStatus)).toBe(label);
+    });
+  }
+});
+
+describe("missionCardLabel", () => {
+  const now = new Date("2026-11-17T20:00:00Z");
+  it("todo past its deadline is Scaduta", () => {
+    expect(missionCardLabel({ status: "todo", expiresAt: "2026-11-17T19:00:00Z" }, now)).toBe("Scaduta");
+  });
+  it("todo before the deadline or without one is Da fare", () => {
+    expect(missionCardLabel({ status: "todo", expiresAt: "2026-11-17T21:00:00Z" }, now)).toBe("Da fare");
+    expect(missionCardLabel({ status: "todo", expiresAt: null }, now)).toBe("Da fare");
+  });
+  it("a sent mission keeps its status after the deadline", () => {
+    expect(missionCardLabel({ status: "approved", expiresAt: "2026-11-17T19:00:00Z" }, now)).toBe("Approvata");
+  });
+});
+
+describe("pointsBreakdown", () => {
+  it("splits total into missions and bonus", () => {
+    expect(pointsBreakdown(25, 10)).toEqual({ total: 25, missions: 15, bonus: 10 });
+  });
+  it("never goes negative", () => {
+    expect(pointsBreakdown(0, 5).missions).toBe(0);
+  });
+});

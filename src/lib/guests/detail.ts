@@ -1,0 +1,222 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { effectiveTrip, type ShuttleMode, type ShuttleTrip } from "@/lib/access/shuttle";
+import { loadMissions, type MissionData } from "@/lib/missions/load";
+import type { MissionStatus } from "@/lib/missions/status";
+import { guestLabel } from "@/lib/profile/label";
+import { signedAvatarUrls } from "@/lib/profile/signed-avatar";
+import type { Phase } from "@/lib/types";
+
+export type MissionStatusLabel = "Da fare" | "In attesa" | "Approvata" | "Rifiutata" | "Scaduta";
+
+const STATUS_LABELS: Record<MissionStatus, MissionStatusLabel> = {
+  todo: "Da fare",
+  pending: "In attesa",
+  approved: "Approvata",
+  rejected: "Rifiutata",
+};
+
+/** Italian label of a mission status. "Scaduta" is for a todo mission past its deadline (see missionCardLabel). */
+export function missionStatusLabel(status: MissionStatus): MissionStatusLabel {
+  return STATUS_LABELS[status];
+}
+
+/** Label of a card: an unsent mission whose deadline has passed reads "Scaduta". */
+export function missionCardLabel(card: { status: MissionStatus; expiresAt: string | null }, now: Date): MissionStatusLabel {
+  if (card.status === "todo" && card.expiresAt !== null && new Date(card.expiresAt).getTime() <= now.getTime()) {
+    return "Scaduta";
+  }
+  return missionStatusLabel(card.status);
+}
+
+/** Mission points = total minus bonus; never negative. */
+export function pointsBreakdown(total: number, bonus: number): { total: number; missions: number; bonus: number } {
+  return { total, missions: Math.max(0, total - bonus), bonus };
+}
+
+/**
+ * Everything the host guest-detail page shows.
+ * - profile fields: id, displayName, nickname, label (guestLabel), loginName, avatarUrl (signed, or null), pin (or null)
+ * - checkedInAt: arrival time or null; rulesAcceptedAt; disabled (disabled_at set)
+ * - faceId: has at least one passkey; pushEnabled: has at least one push subscription
+ * - points: total and rank from the leaderboard RPC (rank is 1-based, null when not listed);
+ *   missions = total - bonus; bonus = sum of bonus_points
+ * - bonuses: the guest's bonus rows, newest first
+ * - team: the guest's group with teammates' labels, or null
+ * - groups: every team, for the move select
+ * - phase: event phase; missions: the guest's own missions (loadMissions)
+ * - photos: own submissions with a photo, newest first, signed URLs (null if signing failed)
+ * - shuttle: out/back flags, boarded (back boarded), trip = effective trip right now
+ * - songs: the guest's requests, newest first
+ */
+export type GuestDetail = {
+  id: string;
+  displayName: string;
+  nickname: string | null;
+  label: string;
+  loginName: string;
+  avatarUrl: string | null;
+  pin: string | null;
+  checkedInAt: string | null;
+  rulesAcceptedAt: string | null;
+  disabled: boolean;
+  faceId: boolean;
+  pushEnabled: boolean;
+  points: { total: number; missions: number; bonus: number; rank: number | null };
+  bonuses: { id: number; points: number; created_at: string }[];
+  team: { id: number; name: string; teammates: string[] } | null;
+  groups: { id: number; name: string }[];
+  phase: Phase;
+  missions: MissionData;
+  photos: {
+    submissionId: number;
+    url: string | null;
+    status: "pending" | "approved" | "rejected";
+    created_at: string;
+    missionTitle: string;
+  }[];
+  shuttle: { out: boolean; back: boolean; boarded: boolean; trip: ShuttleTrip };
+  songs: { id: number; title: string; artist: string; played: boolean }[];
+};
+
+function one<T>(v: T | T[] | null | undefined): T | null {
+  return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
+}
+
+function ok<T>(res: { data: T | null; error: { message: string } | null }): T | null {
+  if (res.error) throw new Error(res.error.message);
+  return res.data;
+}
+
+/** Null for unknown ids and for hosts or access users. `admin` reads private tables; `hostClient` calls the leaderboard. */
+export async function loadGuestDetail(
+  admin: SupabaseClient,
+  hostClient: SupabaseClient,
+  userId: string,
+): Promise<GuestDetail | null> {
+  type ProfileRow = {
+    id: string;
+    display_name: string;
+    nickname: string | null;
+    avatar_path: string | null;
+    login_name: string;
+    checked_in_at: string | null;
+    rules_accepted_at: string | null;
+    is_host: boolean;
+    role: string;
+    disabled_at: string | null;
+    shuttle_out: boolean;
+    shuttle_back: boolean;
+    back_boarded_at: string | null;
+  };
+  const profile = ok<ProfileRow>(
+    await admin
+      .from("profiles")
+      .select(
+        "id, display_name, nickname, avatar_path, login_name, checked_in_at, rules_accepted_at, is_host, role, disabled_at, shuttle_out, shuttle_back, back_boarded_at",
+      )
+      .eq("id", userId)
+      .maybeSingle(),
+  );
+  if (!profile || profile.is_host || profile.role !== "guest") return null;
+
+  const [pin, passkeys, pushes, bonusRows, member, allGroups, settings, songs, subs, board, missions] = await Promise.all([
+    admin.from("guest_pins").select("pin").eq("user_id", userId).maybeSingle(),
+    admin.from("passkeys").select("id", { count: "exact", head: true }).eq("user_id", userId),
+    admin.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", userId),
+    admin.from("bonus_points").select("id, points, created_at").eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }),
+    admin.from("group_members").select("group_id").eq("user_id", userId).maybeSingle(),
+    admin.from("groups").select("id, name").order("id"),
+    admin.from("event_settings").select("phase, shuttle_trip, shuttle_return_at").eq("id", 1).single(),
+    admin.from("song_requests").select("id, title, artist, played").eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }),
+    admin
+      .from("submissions")
+      .select("id, status, created_at, photo_path, assignments(missions(title))")
+      .eq("submitted_by", userId)
+      .not("photo_path", "is", null)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false }),
+    hostClient.rpc("leaderboard"),
+    loadMissions(admin, userId),
+  ]);
+
+  const set = ok(settings);
+  if (!set) throw new Error("event_settings missing");
+  const bonuses = (ok(bonusRows) ?? []) as { id: number; points: number; created_at: string }[];
+  const bonusSum = bonuses.reduce((a, b) => a + b.points, 0);
+  if (board.error) throw new Error(board.error.message);
+  const boardRows = (board.data ?? []) as { user_id: string; points: number }[];
+  const mine = boardRows.find((r) => r.user_id === userId);
+  const total = mine?.points ?? bonusSum;
+  const rank = mine ? 1 + boardRows.filter((r) => r.points > mine.points).length : null;
+
+  const groups = ((ok(allGroups) ?? []) as { id: number; name: string | null }[]).map((g) => ({
+    id: g.id,
+    name: g.name?.trim() || `Squadra ${g.id}`,
+  }));
+  const myGroupId = (ok(member) as { group_id: number } | null)?.group_id ?? null;
+  let team: GuestDetail["team"] = null;
+  const myGroup = groups.find((g) => g.id === myGroupId);
+  if (myGroup) {
+    const mates = ok(
+      await admin.from("group_members").select("user_id, profiles(display_name, nickname)").eq("group_id", myGroup.id).neq("user_id", userId),
+    ) as { profiles: { display_name: string; nickname: string | null } | { display_name: string; nickname: string | null }[] | null }[] | null;
+    const teammates = (mates ?? [])
+      .map((m) => one(m.profiles))
+      .filter((p): p is { display_name: string; nickname: string | null } => p !== null)
+      .map((p) => guestLabel(p.display_name, p.nickname))
+      .sort((a, b) => a.localeCompare(b, "it"));
+    team = { id: myGroup.id, name: myGroup.name, teammates };
+  }
+
+  const subRows = (ok(subs) ?? []) as {
+    id: number;
+    status: "pending" | "approved" | "rejected";
+    created_at: string | null;
+    photo_path: string;
+    assignments: { missions: { title: string | null } | { title: string | null }[] | null } | { missions: { title: string | null } | { title: string | null }[] | null }[] | null;
+  }[];
+  const urlByPath = new Map<string, string>();
+  if (subRows.length > 0) {
+    const { data: signed } = await admin.storage.from("proofs").createSignedUrls(subRows.map((s) => s.photo_path), 3600);
+    for (const it of signed ?? []) if (it.path && it.signedUrl) urlByPath.set(it.path, it.signedUrl);
+  }
+  const photos = subRows.map((s) => ({
+    submissionId: s.id,
+    url: urlByPath.get(s.photo_path) ?? null,
+    status: s.status,
+    created_at: s.created_at ?? "",
+    missionTitle: one(one(s.assignments)?.missions)?.title ?? "",
+  }));
+
+  const avatarPath = profile.avatar_path as string | null;
+  const avatarUrl = avatarPath ? ((await signedAvatarUrls(admin, [avatarPath])).get(avatarPath) ?? null) : null;
+
+  return {
+    id: profile.id as string,
+    displayName: profile.display_name as string,
+    nickname: (profile.nickname as string | null) ?? null,
+    label: guestLabel(profile.display_name as string, (profile.nickname as string | null) ?? null),
+    loginName: profile.login_name as string,
+    avatarUrl,
+    pin: (ok(pin) as { pin: string } | null)?.pin ?? null,
+    checkedInAt: (profile.checked_in_at as string | null) ?? null,
+    rulesAcceptedAt: (profile.rules_accepted_at as string | null) ?? null,
+    disabled: profile.disabled_at !== null,
+    faceId: (passkeys.count ?? 0) > 0,
+    pushEnabled: (pushes.count ?? 0) > 0,
+    points: { ...pointsBreakdown(total, bonusSum), rank },
+    bonuses,
+    team,
+    groups,
+    phase: set.phase as Phase,
+    missions,
+    photos,
+    shuttle: {
+      out: profile.shuttle_out as boolean,
+      back: profile.shuttle_back as boolean,
+      boarded: profile.back_boarded_at !== null,
+      trip: effectiveTrip(set.shuttle_trip as ShuttleMode, (set.shuttle_return_at as string | null) ?? null, new Date()),
+    },
+    songs: (ok(songs) ?? []) as GuestDetail["songs"],
+  };
+}
