@@ -26,7 +26,13 @@ L'host vuole preparare tutta la serata in anticipo: vedere già nella fase di ar
 
 - **Fascia oraria:** l'host imposta un orario indicativo di inizio e fine delle missioni, per esempio 22:00–01:00, in ora italiana.
 - **Orari:** ogni riga del piano riceve un orario **scelto dal programma** dentro la fascia, che l'host può modificare.
-- **Destinatari e squadre** si decidono **nell'anteprima** (non al momento), scegliendo tra **tutti gli invitati della lista**, anche chi non è ancora arrivato. Se all'ora della missione il destinatario non è presente o è disabilitato, la missione va a un altro presente scelto a caso.
+- **Destinatari e squadre** si decidono **nell'anteprima** (non al momento), scegliendo tra **tutti gli invitati della lista**, anche chi non è ancora arrivato.
+- **Destinatario assente, missioni individuali normali:** se all'ora della missione il destinatario non è presente o è disabilitato, la missione va a un altro presente scelto a caso.
+- **Missioni scritte per una persona** (speciali, cioè per una persona precisa, e missioni con regola "Solo"):
+  - aspettano la loro persona e partono appena arriva;
+  - se a fine fascia non è ancora arrivata, la riga diventa `Annullata` ed è visibile nel piano;
+  - non vengono mai date a un'altra persona.
+- **Missione di squadra senza membri presenti:** aspetta il primo membro che arriva. Se a fine fascia nessuno è arrivato, diventa `Annullata`.
 - **Avvisi:** l'invitato riceve l'avviso solo quando la missione gli viene assegnata, cioè alla sua ora durante la fase missioni.
 - **Ondate assorbite dal piano:** la sezione Ondate sparisce dal menu. Le missioni oggi dentro un'ondata entrano nel piano come missioni "a tutti" o "a N persone a caso", all'orario dell'ondata se ne aveva uno.
 - **Squadre fisse:** si decidono prima della serata e non si cambiano durante il gioco. Lo spostamento di squadra resta solo in fase di arrivo, come nella scheda invitato già pubblicata.
@@ -67,9 +73,12 @@ L'host vuole preparare tutta la serata in anticipo: vedere già nella fase di ar
   - una riga "N a caso" raggiunge N presenti scelti a caso in quel momento.
 - **Partenza in ritardo:** se il gioco parte in ritardo, le righe con l'orario già passato partono subito.
 - **Destinatario non presente:**
-  - una riga individuale o speciale il cui destinatario non è presente (non arrivato) o è disabilitato va a un altro presente scelto a caso, rispettando le regole della missione;
-  - se non c'è nessun presente adatto, la riga aspetta e parte appena arriva qualcuno adatto.
-- **Missione di squadra:** parte se almeno un membro della squadra è presente, altrimenti aspetta il primo membro che arriva.
+  - una riga individuale normale il cui destinatario non è presente (non arrivato) o è disabilitato va a un altro presente scelto a caso, rispettando le regole della missione;
+  - se non c'è nessun presente adatto, aspetta;
+  - le righe speciali e "Solo" aspettano sempre la loro persona (vedi Decisioni).
+- **Missione di squadra:** parte se almeno un membro della squadra è presente, altrimenti aspetta.
+- **Righe in attesa:** possono partire anche dopo la fine della fascia, finché non vengono annullate. Le righe speciali, "Solo" e di squadra ancora in attesa a fine fascia diventano `Annullata`.
+- **Stati di una riga:** `In programma`, `In attesa` (ora passata ma destinatario assente), `Partita`, `Annullata`.
 - **Righe già partite** non cambiano più. Quelle non ancora partite si possono ancora modificare durante il gioco.
 - **Durata:** quella impostata nella missione vale dalla partenza della riga, come oggi.
 - **Avviso di avvio:** l'avviso "Le missioni sono iniziate!" all'avvio resta.
@@ -77,6 +86,28 @@ L'host vuole preparare tutta la serata in anticipo: vedere già nella fase di ar
 ### Reset serata
 
 Cancella anche il piano e la fascia oraria.
+
+## Scelte dell'assistente dopo la revisione (comunicate all'host, che non le ha contestate)
+
+- **"Tutti" e "N a caso" diventano una proprietà della missione:**
+  - nel modulo della missione, `Destinatari: Normale / Tutti / N persone a caso` sostituisce la scelta dell'ondata;
+  - una migrazione converte le ondate esistenti in questa proprietà, e l'orario programmato dell'ondata diventa l'orario suggerito della missione;
+  - nell'editor del piano una riga non cambia modalità: si cambiano solo ora e, per le righe a persona o a squadra, il destinatario.
+- **"Inizia missioni" senza piano generato:**
+  - l'app genera il piano da sola e parte;
+  - se manca la fascia, usa da adesso alle prossime 3 ore;
+  - la pagina Fasi mostra un avviso se il piano non è stato generato.
+- **Piano non aggiornato:**
+  - se dopo la generazione cambiano missioni, regole o impostazioni, il piano non si aggiorna da solo; finché il gioco non è partito compare l'avviso `Piano non aggiornato: rigenera`;
+  - una riga la cui missione nel frattempo è stata disattivata o eliminata non parte e diventa `Annullata`;
+  - se il destinatario è ora escluso dalle regole della missione, si applica la regola del destinatario assente.
+- **Rigenera:** bloccato appena è partita almeno una riga.
+- **Ritorno alla fase di arrivo durante il gioco:** sospende le partenze, perché il job agisce solo nella fase missioni. Le righe già partite restano.
+- **Missioni di squadra "Tutti" / "N a caso":** "Tutti" parte per tutte le squadre insieme, "N a caso" per N squadre. È un'eccezione a "ogni squadra a un orario diverso".
+- **Avvisi:**
+  - la partenza di una riga manda l'avviso a ciascun destinatario con `notify_users` (oggi le missioni individuali e di squadra non lo mandano);
+  - le speciali mantengono il loro avviso;
+  - il vecchio job `release-due-waves` va disattivato.
 
 ## Approcci considerati
 
