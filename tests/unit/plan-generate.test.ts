@@ -235,6 +235,49 @@ describe("generatePlan: times", () => {
     expect(ms(b.plannedAt)).toBeLessThanOrEqual(ms(END));
   });
 
+  it("gives each team a different time for the same normal group mission", () => {
+    for (const [nGuests, end] of [
+      [30, END],
+      [20, END],
+      [12, "2026-11-21T23:00:00.000Z"],
+      [40, "2026-11-21T22:00:00.000Z"], // more rows than minutes
+    ] as const) {
+      const gm = Array.from({ length: 6 }, () => mission({ kind: "group" }));
+      const plan = input({
+        guests: guests(nGuests),
+        missions: [...Array.from({ length: 10 }, () => mission()), ...gm],
+        groupSize: 4,
+        windowEnd: end,
+      });
+      for (let seed = 1; seed <= 200; seed++) {
+        const out = generatePlan(plan, mulberry32(seed));
+        for (const m of gm) {
+          const times = out.rows.filter((r) => r.missionId === m.id).map((r) => r.plannedAt);
+          expect(times.length).toBe(out.teams.length);
+          expect(new Set(times).size).toBe(times.length);
+        }
+      }
+    }
+  });
+
+  it("spaces an individual 'all' row from the per-guest rows of the guests it reaches", () => {
+    const windowMin = 180;
+    for (let seed = 1; seed <= 30; seed++) {
+      const all = mission({ recipients: "all", audience: "except", audienceUsers: ["g5", "g6", "g7"] });
+      const plan = input({
+        guests: guests(8),
+        missions: [all, ...Array.from({ length: 6 }, () => mission())],
+      });
+      const out = generatePlan(plan, mulberry32(seed));
+      const allAt = ms(out.rows.find((r) => r.missionId === all.id)!.plannedAt) / MIN;
+      for (const g of guests(5)) {
+        const mine = out.rows.filter((r) => r.userId === g).map((r) => ms(r.plannedAt) / MIN);
+        const gap = Math.max(5, Math.floor(windowMin / (mine.length + 2) / 2));
+        for (const t of mine) expect(Math.abs(t - allAt)).toBeGreaterThanOrEqual(gap);
+      }
+    }
+  });
+
   it("keeps the per-recipient minimum gap for a feasible input", () => {
     const windowMin = 180;
     for (let seed = 1; seed <= 15; seed++) {

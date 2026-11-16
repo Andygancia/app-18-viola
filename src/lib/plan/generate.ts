@@ -46,9 +46,13 @@ export type PlanOutput = { teams: string[][]; rows: PlanRow[] };
 
 const MINUTE = 60_000;
 const ATTEMPTS = 25;
+const REPAIR_PASSES = 20;
 
 type RowDraft = Omit<PlanRow, "plannedAt">;
-/** Rows that share one time; `keys` are the recipients (user or team) for the gap rule. */
+/**
+ * Rows that share one time. `keys` are the recipients (`u:` user, `t:` team) for the
+ * gap rule, plus `d:` keys whose slots only need distinct minutes.
+ */
 type Slot = { rows: RowDraft[]; keys: string[]; fixed: number | null };
 type Window = { start: number; end: number };
 
@@ -74,12 +78,34 @@ function fixedMinute(
   return Math.min(win.end, Math.max(win.start, Math.round(t / MINUTE)));
 }
 
-/** A uniformly random whole minute inside stratum i of n over [0, span]. */
-function sampleStratum(i: number, n: number, span: number, rng: Rng): number {
-  const lo = Math.ceil((i * span) / n);
-  const hi = Math.floor(((i + 1) * span) / n);
-  if (lo > hi) return Math.round(((i + 0.5) * span) / n);
-  return lo + Math.floor(rng() * (hi - lo + 1));
+/**
+ * Strata over the span + 1 whole minutes of [0, span]. When there are at least as
+ * many minutes as strata, they are disjoint, non-empty minute ranges, so every
+ * sampled minute is distinct. Otherwise (more slots than minutes) the strata are
+ * fractional and neighbouring ones may share a minute.
+ */
+function strata(n: number, span: number) {
+  const minutes = span + 1;
+  const disjoint = n <= minutes;
+  const lo = (i: number) =>
+    disjoint ? Math.floor((i * minutes) / n) : Math.ceil((i * span) / n);
+  const hi = (i: number) =>
+    disjoint ? Math.floor(((i + 1) * minutes) / n) - 1 : Math.floor(((i + 1) * span) / n);
+  /** A uniformly random whole minute inside stratum i. */
+  const sample = (i: number, rng: Rng) => {
+    const a = lo(i);
+    const b = hi(i);
+    if (a > b) return Math.round(((i + 0.5) * span) / n);
+    return a + Math.floor(rng() * (b - a + 1));
+  };
+  /** The stratum holding minute offset t. */
+  const of = (t: number) => {
+    let i = Math.min(n - 1, Math.floor((t * n) / minutes));
+    while (i > 0 && lo(i) > t) i--;
+    while (i < n - 1 && lo(i + 1) <= t) i++;
+    return i;
+  };
+  return { sample, of };
 }
 
 /**
@@ -87,12 +113,14 @@ function sampleStratum(i: number, n: number, span: number, rng: Rng): number {
  *
  * Spread: the window is cut into one stratum per slot; fixed slots occupy the
  * stratum they fall in and every free slot gets a random minute in its own free
- * stratum, so consecutive times are never more than two strata apart.
+ * stratum, so consecutive times are never more than two strata apart, and (with
+ * at least one minute per slot) no two sampled minutes coincide.
  *
  * Gap: the sampled minutes are then dealt out to the free slots, most-constrained
  * recipients first, each picking at random among the minutes that keep
  * max(5, floor(span / (rows_for_recipient + 1) / 2)) from that recipient's other
- * rows (or the least-violating ones). Retries with new orders keep the best deal.
+ * rows (or the least-violating ones), then swaps repair what is left. Retries with
+ * new orders keep the best deal.
  */
 function schedule(slots: Pick<Slot, "keys" | "fixed">[], win: Window, rng: Rng): number[] {
   const n = slots.length;
@@ -103,8 +131,11 @@ function schedule(slots: Pick<Slot, "keys" | "fixed">[], win: Window, rng: Rng):
   const count = new Map<string, number>();
   for (const s of slots) for (const k of s.keys) count.set(k, (count.get(k) ?? 0) + 1);
   const gapOf = new Map<string, number>();
-  for (const [k, c] of count) gapOf.set(k, Math.max(5, Math.floor(span / (c + 1) / 2)));
+  for (const [k, c] of count) {
+    gapOf.set(k, k.startsWith("d:") ? 1 : Math.max(5, Math.floor(span / (c + 1) / 2)));
+  }
 
+  const bins = strata(n, span);
   const out: number[] = new Array(n);
   const free: number[] = [];
   const occupied = new Set<number>();
@@ -114,15 +145,15 @@ function schedule(slots: Pick<Slot, "keys" | "fixed">[], win: Window, rng: Rng):
       return;
     }
     out[i] = s.fixed;
-    occupied.add(Math.min(n - 1, Math.floor(((s.fixed - win.start) * n) / span)));
+    occupied.add(bins.of(s.fixed - win.start));
   });
-  const strata = shuffle(
+  const chosen = shuffle(
     Array.from({ length: n }, (_, i) => i).filter((i) => !occupied.has(i)),
     rng,
   )
     .slice(0, free.length)
     .sort((a, b) => a - b);
-  const times = strata.map((i) => win.start + sampleStratum(i, n, span, rng));
+  const times = chosen.map((i) => win.start + bins.sample(i, rng));
 
   const weight = (i: number) => slots[i].keys.reduce((sum, k) => sum + count.get(k)!, 0);
   const violation = (keys: string[], t: number, placed: Map<string, number[]>) => {
@@ -134,7 +165,57 @@ function schedule(slots: Pick<Slot, "keys" | "fixed">[], win: Window, rng: Rng):
     return v;
   };
 
-  let best: { assign: Map<number, number>; cost: number } | null = null;
+  const slotsOf = new Map<string, number[]>();
+  slots.forEach((s, i) => {
+    for (const k of s.keys) slotsOf.set(k, [...(slotsOf.get(k) ?? []), i]);
+  });
+  /** Gap shortfall of slot i at minute t against its recipients' other slots (but `skip`). */
+  const pressure = (cur: number[], i: number, t: number, skip: number) => {
+    let v = 0;
+    for (const k of slots[i].keys) {
+      const gap = gapOf.get(k)!;
+      for (const s of slotsOf.get(k)!) {
+        if (s !== i && s !== skip) v += Math.max(0, gap - Math.abs(t - cur[s]));
+      }
+    }
+    return v;
+  };
+  const totalCost = (cur: number[]) =>
+    slots.reduce((sum, _, i) => sum + pressure(cur, i, cur[i], -1), 0);
+
+  /**
+   * Hill climbing on the deal: swap the minutes of two free slots while that
+   * lowers the shortfall. Swaps keep the set of minutes, hence the spread.
+   */
+  const repair = (cur: number[]) => {
+    for (let pass = 0; pass < REPAIR_PASSES; pass++) {
+      let improved = false;
+      for (const i of free) {
+        if (pressure(cur, i, cur[i], -1) === 0) continue;
+        let bestJ = -1;
+        let bestDelta = 0;
+        for (const j of free) {
+          if (j === i || cur[j] === cur[i]) continue;
+          const delta =
+            pressure(cur, i, cur[j], j) +
+            pressure(cur, j, cur[i], i) -
+            pressure(cur, i, cur[i], j) -
+            pressure(cur, j, cur[j], i);
+          if (delta < bestDelta) {
+            bestDelta = delta;
+            bestJ = j;
+          }
+        }
+        if (bestJ >= 0) {
+          [cur[i], cur[bestJ]] = [cur[bestJ], cur[i]];
+          improved = true;
+        }
+      }
+      if (!improved) return;
+    }
+  };
+
+  let best: { cur: number[]; cost: number } | null = null;
   for (let attempt = 0; attempt < ATTEMPTS && (best === null || best.cost > 0); attempt++) {
     const placed = new Map<string, number[]>();
     const place = (keys: string[], t: number) => {
@@ -144,8 +225,8 @@ function schedule(slots: Pick<Slot, "keys" | "fixed">[], win: Window, rng: Rng):
       if (s.fixed !== null) place(s.keys, s.fixed);
     });
     const avail = [...times];
-    const assign = new Map<number, number>();
-    let cost = 0;
+    const cur = [...out];
+    let greedyCost = 0;
     for (const i of shuffle(free, rng).sort((a, b) => weight(b) - weight(a))) {
       let low = Infinity;
       let candidates: number[] = [];
@@ -158,14 +239,15 @@ function schedule(slots: Pick<Slot, "keys" | "fixed">[], win: Window, rng: Rng):
       }
       const j = candidates[Math.floor(rng() * candidates.length)];
       const t = avail.splice(j, 1)[0];
-      assign.set(i, t);
+      cur[i] = t;
       place(slots[i].keys, t);
-      cost += low;
+      greedyCost += low;
     }
-    if (best === null || cost < best.cost) best = { assign, cost };
+    if (greedyCost > 0) repair(cur);
+    const cost = greedyCost > 0 ? totalCost(cur) : 0;
+    if (best === null || cost < best.cost) best = { cur, cost };
   }
-  for (const [i, t] of best!.assign) out[i] = t;
-  return out;
+  return best!.cur;
 }
 
 function audiencesOf(missions: PlanMission[]): Audiences {
@@ -256,8 +338,14 @@ export function generatePlan(input: PlanInput, rng: Rng): PlanOutput {
 
     if (m.kind === "individual") {
       if (m.recipients === "all") {
-        slots.push({ rows: [{ missionId: m.id, target: "all" }], keys: [], fixed: fixedOf(m) });
+        // Reaches every allowed guest, so it is spaced against each one's rows.
+        slots.push({
+          rows: [{ missionId: m.id, target: "all" }],
+          keys: guests.filter((g) => allows(m.id, [g])).map((g) => `u:${g}`),
+          fixed: fixedOf(m),
+        });
       } else if (m.recipients === "random") {
+        // Recipients are drawn at release time, so there is nobody to space it against.
         slots.push({
           rows: [{ missionId: m.id, target: "random", randomCount: Math.max(1, m.randomCount ?? 1) }],
           keys: [],
@@ -278,7 +366,8 @@ export function generatePlan(input: PlanInput, rng: Rng): PlanOutput {
       for (const i of allowed) {
         slots.push({
           rows: [{ missionId: m.id, target: "group", teamIndex: i }],
-          keys: [`t:${i}`],
+          // Each team at a different minute, even when slots outnumber minutes.
+          keys: [`t:${i}`, `d:${m.id}`],
           fixed: null,
         });
       }
