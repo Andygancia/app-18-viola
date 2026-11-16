@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
+import { ensureRealtimeAuth } from "@/lib/supabase/realtime";
 import { createDebouncedRefresh } from "@/lib/vv/refresh-gate";
 import { playSound } from "@/lib/vv/sound";
 import { BonusOverlay } from "@/components/vv/BonusOverlay";
@@ -28,41 +30,48 @@ export function NotificationListener() {
     const supabase = createClient();
     const timers: ReturnType<typeof setTimeout>[] = [];
     const debounced = createDebouncedRefresh(() => router.refresh());
-    const channel = supabase
-      .channel("notifications")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "notifications" },
-        (payload) => {
-          const n = payload.new as {
-            id: number;
-            title: string;
-            body: string;
-            kind?: string;
-          };
-          if (n.kind === "bonus") {
-            const points = parseBonusPoints(n.body);
-            if (points !== null) {
-              setBonusQueue((q) => enqueueBonus(q, { id: n.id, points }, seenBonus.current));
-              navigator.vibrate?.(200);
-              debounced.trigger();
-              return;
+    let channel: RealtimeChannel | null = null;
+    let cancelled = false;
+    // Join with the guest's token, not the anon key: RLS shows guests only their own rows.
+    void ensureRealtimeAuth(supabase).then(() => {
+      if (cancelled) return;
+      channel = supabase
+        .channel("notifications")
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "notifications" },
+          (payload) => {
+            const n = payload.new as {
+              id: number;
+              title: string;
+              body: string;
+              kind?: string;
+            };
+            if (n.kind === "bonus") {
+              const points = parseBonusPoints(n.body);
+              if (points !== null) {
+                setBonusQueue((q) => enqueueBonus(q, { id: n.id, points }, seenBonus.current));
+                navigator.vibrate?.(200);
+                debounced.trigger();
+                return;
+              }
             }
-          }
-          setToasts((t) => [...t, { id: n.id, title: n.title, body: n.body }]);
-          timers.push(setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), 5000));
-          // Shared sound engine: silent with Audio off or before the first tap.
-          playSound("notify");
-          navigator.vibrate?.(200);
-          debounced.trigger();
-        },
-      )
-      .subscribe();
+            setToasts((t) => [...t, { id: n.id, title: n.title, body: n.body }]);
+            timers.push(setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), 5000));
+            // Shared sound engine: silent with Audio off or before the first tap.
+            playSound("notify");
+            navigator.vibrate?.(200);
+            debounced.trigger();
+          },
+        )
+        .subscribe();
+    });
 
     return () => {
+      cancelled = true;
       timers.forEach(clearTimeout);
       debounced.cancel();
-      supabase.removeChannel(channel);
+      if (channel) supabase.removeChannel(channel);
     };
   }, [router]);
 
