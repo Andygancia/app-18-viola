@@ -92,6 +92,11 @@ function CardRow({ m, filter, nowMs, teamName }: { m: MissionCard; filter: Missi
             {kindLabel(m.kind, teamName)}
             <span className="text-vv-text2"> {missionNumber(m.assignmentId)}</span>
           </span>
+          {m.duel?.opponent && (
+            <span className="block font-vv-mono text-[10px] uppercase tracking-[1.5px] text-vv-violet">
+              CONTRO {m.duel.opponent}
+            </span>
+          )}
           <span className="my-[3px] block font-display text-[15px] font-bold leading-snug text-vv-text">
             {m.title}
           </span>

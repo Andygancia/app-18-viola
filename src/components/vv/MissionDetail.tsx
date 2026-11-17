@@ -90,6 +90,10 @@ export function MissionDetail({
     </Link>
   );
 
+  const versus = card.duel?.opponent ? (
+    <p className={`font-vv-mono text-[10px] uppercase tracking-[1.5px] ${kindColor}`}>CONTRO {card.duel.opponent}</p>
+  ) : null;
+
   const description = card.description && (
     <p className="text-sm leading-relaxed text-vv-text2">{card.description}</p>
   );
@@ -99,6 +103,7 @@ export function MissionDetail({
       <article className="flex flex-col" data-testid="mission-detail" data-view="archive">
         {back}
         <p className={`font-vv-mono text-[10px] uppercase tracking-[1.5px] ${kindColor}`}>{header} · ARCHIVIO</p>
+        {versus}
         <h1 className="mb-1.5 mt-2 font-display text-2xl font-bold uppercase tracking-[1px] text-vv-text">
           {card.title}
         </h1>
@@ -108,7 +113,11 @@ export function MissionDetail({
           <Row label="Durata">{card.durationMinutes ? `${card.durationMinutes} min` : "—"}</Row>
           <Row label="Esito">{OUTCOME[missionOutcome(card, nowMs)]}</Row>
           <Row label="Punti">
-            <span className="font-display font-bold text-vv-lilac">+{card.pointsAwarded} PT</span>
+            {card.duel?.outcome === "lost" ? (
+              <span className="text-vv-text2">—</span>
+            ) : (
+              <span className="font-display font-bold text-vv-lilac">+{card.pointsAwarded} PT</span>
+            )}
           </Row>
         </dl>
         {group && <TeamBox teamName={teamName} teammates={teammates} />}
@@ -134,6 +143,7 @@ export function MissionDetail({
     <article className="flex flex-col" data-testid="mission-detail" data-view={view}>
       {back}
       <p className={`text-center font-vv-mono text-[10px] uppercase tracking-[1.5px] ${kindColor}`}>{header}</p>
+      {versus && <div className="text-center">{versus}</div>}
       {showClock && (
         <div className="mt-2 text-center">
           <p

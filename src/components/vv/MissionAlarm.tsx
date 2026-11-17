@@ -166,6 +166,11 @@ function AlarmBody({
               <Icon size={14} />
               {kindLabel(m.kind, teamName)}
             </p>
+            {m.duel?.opponent && (
+              <p className="mt-1 font-vv-mono text-[10px] uppercase tracking-[1.5px] text-vv-fuchsia">
+                CONTRO {m.duel.opponent}
+              </p>
+            )}
             <h3 className="mb-1 mt-1.5 font-display text-[19px] font-bold leading-snug text-vv-text">{m.title}</h3>
             {m.description && <p className="text-[13px] text-vv-text2">{m.description}</p>}
             <div className="mt-2.5 flex items-center justify-between gap-3 text-[13px]">

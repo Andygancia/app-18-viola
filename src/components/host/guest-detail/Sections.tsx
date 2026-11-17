@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { GuestDetail } from "@/lib/guests/detail";
 import { missionCardLabel } from "@/lib/guests/detail";
+import { OUTCOME_TEXT } from "@/lib/missions/detail";
 import type { MissionCard } from "@/lib/missions/load";
 import { Empty, Section } from "./Section";
 import { PhotoGrid } from "./PhotoGrid";
@@ -97,10 +98,11 @@ export function TeamSection({ d, actions }: { d: GuestDetail } & Slots) {
   );
 }
 
-const KINDS: { key: "individual" | "specific" | "group"; title: string }[] = [
+const KINDS: { key: "individual" | "specific" | "group" | "duel"; title: string }[] = [
   { key: "individual", title: "Individuali" },
   { key: "specific", title: "Speciali" },
   { key: "group", title: "Di squadra" },
+  { key: "duel", title: "Duelli" },
 ];
 
 const STATUS_STYLE: Record<string, string> = {
@@ -109,6 +111,8 @@ const STATUS_STYLE: Record<string, string> = {
   Approvata: "bg-green-100 text-green-900",
   Rifiutata: "bg-red-100 text-red-900",
   Scaduta: "bg-zinc-200 text-zinc-700",
+  "Duello vinto": "bg-green-100 text-green-900",
+  "Duello perso": "bg-red-100 text-red-900",
 };
 
 export function MissionsSection({ d, now, renderActions }: { d: GuestDetail; now: Date; renderActions?: (m: MissionCard) => ReactNode }) {
@@ -123,7 +127,12 @@ export function MissionsSection({ d, now, renderActions }: { d: GuestDetail; now
             <h3 className="text-sm font-semibold text-zinc-700">{g.title}</h3>
             <ul className="divide-y divide-zinc-200">
               {g.cards.map((m) => {
-                const label = missionCardLabel(m, now);
+                const label =
+                  m.duel?.outcome === "won"
+                    ? OUTCOME_TEXT["duello-vinto"]
+                    : m.duel?.outcome === "lost"
+                      ? OUTCOME_TEXT["duello-perso"]
+                      : missionCardLabel(m, now);
                 return (
                   <li key={m.assignmentId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                     <span className="min-w-0 break-words">
