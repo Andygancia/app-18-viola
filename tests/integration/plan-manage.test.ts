@@ -340,4 +340,77 @@ describe("plan cores", () => {
     expect(view.teams.flatMap((t) => t.members.map((m) => m.label))).toContain("guest0 (Zio)");
     expect(view.window.start).not.toBeNull();
   });
+
+  describe("duel rows", () => {
+    async function duelSetup() {
+      const ctx = await setup(4);
+      const duel = await mission({ kind: "duel", title: "duello" });
+      await generatePlanCore(admin, NOW, Math.random, AUTO);
+      const { data: row } = await admin.from("mission_plan").select("*").eq("mission_id", duel).single();
+      return { ...ctx, duel, row: row! };
+    }
+
+    it("generated duel rows keep both duellists", async () => {
+      const { row } = await duelSetup();
+      expect(row.target).toBe("duel");
+      expect(row.user_id).not.toBeNull();
+      expect(row.user2_id).not.toBeNull();
+      expect(row.user2_id).not.toBe(row.user_id);
+    });
+
+    it("plan view labels a duel row 'A vs B'", async () => {
+      const { row } = await duelSetup();
+      const { data: ps } = await admin.from("profiles").select("id, display_name").in("id", [row.user_id, row.user2_id]);
+      const name = (id: string) => ps!.find((p) => p.id === id)!.display_name;
+      const view = await loadPlanCore(admin, NOW);
+      const v = view.rows.find((r) => r.id === row.id)!;
+      expect(v.recipientLabel).toBe(`${name(row.user_id)} vs ${name(row.user2_id)}`);
+      expect(v.userId2).toBe(row.user2_id);
+      expect(v.canChangeRecipient).toBe(true);
+      expect(v.allowedGuests!.length).toBe(4);
+      await admin.from("profiles").delete().eq("id", row.user2_id);
+      const gone = (await loadPlanCore(admin, NOW)).rows.find((r) => r.id === row.id)!;
+      expect(gone.recipientLabel.endsWith(" vs Ospite rimosso")).toBe(true);
+    });
+
+    it("edit changes either duellist", async () => {
+      const { row, guests } = await duelSetup();
+      const c = guests.find((g) => g.id !== row.user_id && g.id !== row.user2_id)!.id;
+      expect(await editPlanRowCore(admin, row.id, { userId2: c })).toEqual({ error: null });
+      const { data: a } = await admin.from("mission_plan").select("user_id, user2_id").eq("id", row.id).single();
+      expect(a).toEqual({ user_id: row.user_id, user2_id: c });
+      expect(await editPlanRowCore(admin, row.id, { userId: row.user2_id })).toEqual({ error: null });
+      const { data: b } = await admin.from("mission_plan").select("user_id, user2_id").eq("id", row.id).single();
+      expect(b).toEqual({ user_id: row.user2_id, user2_id: c });
+    });
+
+    it("edit refuses the same person twice", async () => {
+      const { row } = await duelSetup();
+      expect((await editPlanRowCore(admin, row.id, { userId2: row.user_id })).error).toBe("invalid");
+      expect((await editPlanRowCore(admin, row.id, { userId: row.user2_id })).error).toBe("invalid");
+      // swapping both at once is fine
+      expect(
+        (await editPlanRowCore(admin, row.id, { userId: row.user2_id, userId2: row.user_id })).error,
+      ).toBeNull();
+      const { data: a } = await admin.from("mission_plan").select("user_id, user2_id").eq("id", row.id).single();
+      expect(a).toEqual({ user_id: row.user2_id, user2_id: row.user_id });
+    });
+
+    it("edit refuses a guest the audience does not allow", async () => {
+      const { row, guests, duel } = await duelSetup();
+      const c = guests.find((g) => g.id !== row.user_id && g.id !== row.user2_id)!.id;
+      await admin.from("missions").update({ audience: "only" }).eq("id", duel);
+      await admin.from("mission_audience").insert([
+        { mission_id: duel, user_id: row.user_id },
+        { mission_id: duel, user_id: row.user2_id },
+      ]);
+      expect((await editPlanRowCore(admin, row.id, { userId2: c })).error).toBe("invalid");
+    });
+
+    it("edit refuses userId2 on a non-duel row", async () => {
+      const { guests } = await duelSetup();
+      const { data: u } = await admin.from("mission_plan").select("id").eq("target", "user").limit(1).single();
+      expect((await editPlanRowCore(admin, u!.id, { userId2: guests[0].id })).error).toBe("invalid");
+    });
+  });
 });

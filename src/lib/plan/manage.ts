@@ -73,7 +73,7 @@ async function eligibleGuests(admin: SupabaseClient) {
 
 type MissionRow = {
   id: number;
-  kind: "individual" | "specific" | "group";
+  kind: "individual" | "specific" | "group" | "duel";
   recipients: "normal" | "all" | "random";
   random_count: number | null;
   audience: "all" | "except" | "only";
@@ -220,6 +220,7 @@ export async function generatePlanCore(
         mission_id: r.missionId,
         target: r.target,
         user_id: r.userId ?? null,
+        user2_id: r.userId2 ?? null,
         group_id: r.teamIndex === undefined ? null : groupIds[r.teamIndex],
         random_count: r.randomCount ?? null,
         planned_at: r.plannedAt,
@@ -245,19 +246,27 @@ export async function generatePlanCore(
 export async function editPlanRowCore(
   admin: SupabaseClient,
   id: number,
-  patch: { plannedAt?: string; userId?: string; groupId?: number },
+  patch: { plannedAt?: string; userId?: string; userId2?: string; groupId?: number },
   now: Date = new Date(),
 ): Promise<{ error: "not_found" | "not_allowed" | "invalid" | "duplicate" | null }> {
   const found = await admin
     .from("mission_plan")
-    .select("id, mission_id, target, status, group_id")
+    .select("id, mission_id, target, status, group_id, user_id, user2_id")
     .eq("id", id)
     .maybeSingle();
   if (found.error) throw new Error(found.error.message);
   if (!found.data) return { error: "not_found" };
-  const row = found.data as { mission_id: number | null; target: string; status: string; group_id: number | null };
+  const row = found.data as {
+    mission_id: number | null;
+    target: string;
+    status: string;
+    group_id: number | null;
+    user_id: string | null;
+    user2_id: string | null;
+  };
   if (row.status !== "planned" && row.status !== "waiting") return { error: "not_allowed" };
-  const needsMissions = patch.userId !== undefined || patch.groupId !== undefined;
+  const needsMissions =
+    patch.userId !== undefined || patch.userId2 !== undefined || patch.groupId !== undefined;
   const missions = needsMissions ? await loadActiveMissions(admin) : [];
 
   const update: Record<string, unknown> = {};
@@ -267,20 +276,38 @@ export async function editPlanRowCore(
     // Moved to a time still to come: no longer waiting (the engine re-marks it if still absent).
     if (row.status === "waiting" && Date.parse(patch.plannedAt) > now.getTime()) update.status = "planned";
   }
-  if (patch.userId !== undefined) {
-    if (row.target !== "user") return { error: "invalid" };
+  if (patch.userId !== undefined || patch.userId2 !== undefined) {
+    const isDuel = row.target === "duel";
+    if (row.target !== "user" && !isDuel) return { error: "invalid" };
+    if (patch.userId2 !== undefined && !isDuel) return { error: "invalid" };
     // A specific mission always goes to its own target (the engine reads missions.target_user_id).
-    if (row.mission_id !== null) {
+    if (row.mission_id !== null && !isDuel) {
       const k = await admin.from("missions").select("kind").eq("id", row.mission_id).maybeSingle();
       if (k.error) throw new Error(k.error.message);
       if ((k.data as { kind: string } | null)?.kind === "specific") return { error: "invalid" };
     }
-    const guest = (await eligibleGuests(admin)).find((g) => g.id === patch.userId);
-    if (!guest) return { error: "invalid" };
-    if (row.mission_id !== null && !audienceAllows(audiencesOf(missions), row.mission_id, [guest.id])) {
-      return { error: "invalid" };
+    const eligible = await eligibleGuests(admin);
+    const pick = (wanted: string): string | null => {
+      const guest = eligible.find((g) => g.id === wanted);
+      if (!guest) return null;
+      if (row.mission_id !== null && !audienceAllows(audiencesOf(missions), row.mission_id, [guest.id])) return null;
+      return guest.id;
+    };
+    if (patch.userId !== undefined) {
+      const id1 = pick(patch.userId);
+      if (id1 === null) return { error: "invalid" };
+      update.user_id = id1;
     }
-    update.user_id = guest.id;
+    if (patch.userId2 !== undefined) {
+      const id2 = pick(patch.userId2);
+      if (id2 === null) return { error: "invalid" };
+      update.user2_id = id2;
+    }
+    if (isDuel) {
+      const first = (update.user_id as string | undefined) ?? row.user_id;
+      const second = (update.user2_id as string | undefined) ?? row.user2_id;
+      if (first === second) return { error: "invalid" };
+    }
   }
   if (patch.groupId !== undefined && patch.groupId !== row.group_id) {
     if (row.target !== "group") return { error: "invalid" };
@@ -430,8 +457,10 @@ export type PlanRowView = {
   id: number;
   missionId: number | null;
   missionTitle: string;
-  target: "user" | "group" | "all" | "random";
+  target: "user" | "group" | "all" | "random" | "duel";
   userId: string | null;
+  /** The second duellist, `duel` rows only. */
+  userId2: string | null;
   groupId: number | null;
   randomCount: number | null;
   /** Human label: guest, team name, "Tutti" or "{n} a caso". */
@@ -439,9 +468,9 @@ export type PlanRowView = {
   plannedAt: string;
   status: "planned" | "waiting" | "released" | "cancelled";
   releasedAt: string | null;
-  /** For `user` rows: eligible guests the mission audience allows (recipient select). */
+  /** For `user` and `duel` rows: eligible guests the mission audience allows (recipient select). */
   allowedGuests?: { id: string; label: string }[];
-  /** The host may pick another recipient: `group` rows, and `user` rows of non-specific missions. */
+  /** The host may pick another recipient: `group` rows, and `user` rows of non-specific missions and `duel` rows. */
   canChangeRecipient: boolean;
 };
 
@@ -480,6 +509,7 @@ export async function loadPlanCore(admin: SupabaseClient, now: Date = new Date()
       mission_id: number | null;
       target: PlanRowView["target"];
       user_id: string | null;
+      user2_id: string | null;
       group_id: number | null;
       random_count: number | null;
       planned_at: string;
@@ -514,13 +544,17 @@ export async function loadPlanCore(admin: SupabaseClient, now: Date = new Date()
     if (r.target === "all") recipientLabel = "Tutti";
     else if (r.target === "random") recipientLabel = `${r.random_count ?? 1} a caso`;
     else if (r.target === "group") recipientLabel = (r.group_id !== null && teamName.get(r.group_id)) || "Squadra rimossa";
-    else recipientLabel = (r.user_id !== null && labels.get(r.user_id)) || "Ospite rimosso";
+    else if (r.target === "duel") {
+      const side = (id: string | null) => (id !== null && labels.get(id)) || "Ospite rimosso";
+      recipientLabel = `${side(r.user_id)} vs ${side(r.user2_id)}`;
+    } else recipientLabel = (r.user_id !== null && labels.get(r.user_id)) || "Ospite rimosso";
     return {
       id: r.id,
       missionId: r.mission_id,
       missionTitle: (r.mission_id !== null && titles.get(r.mission_id)) || "Missione eliminata",
       target: r.target,
       userId: r.user_id,
+      userId2: r.user2_id,
       groupId: r.group_id,
       randomCount: r.random_count,
       recipientLabel,
@@ -528,11 +562,12 @@ export async function loadPlanCore(admin: SupabaseClient, now: Date = new Date()
       status: r.status,
       releasedAt: r.released_at,
       allowedGuests:
-        r.target === "user" && r.mission_id !== null
+        (r.target === "user" || r.target === "duel") && r.mission_id !== null
           ? eligible.filter((g) => audienceAllows(audiences, r.mission_id!, [g.id]))
           : undefined,
       canChangeRecipient:
         r.target === "group" ||
+        r.target === "duel" ||
         (r.target === "user" && r.mission_id !== null && kinds.get(r.mission_id) !== "specific"),
     };
   });

@@ -438,12 +438,12 @@ export async function generatePlan(): Promise<PlanActionResult> {
 
 export async function editPlanRow(
   id: number,
-  patch: { plannedLocal?: string; userId?: string; groupId?: number },
+  patch: { plannedLocal?: string; userId?: string; userId2?: string; groupId?: number },
 ): Promise<PlanActionResult> {
   await requireHostForAction();
   if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return { ok: false, error: "invalid" };
   if (typeof patch !== "object" || patch === null) return { ok: false, error: "invalid" };
-  const core: { plannedAt?: string; userId?: string; groupId?: number } = {};
+  const core: { plannedAt?: string; userId?: string; userId2?: string; groupId?: number } = {};
   if (patch.plannedLocal !== undefined) {
     const iso = typeof patch.plannedLocal === "string" ? romeLocalToUtcIso(patch.plannedLocal) : null;
     if (iso === null) return { ok: false, error: "invalid" };
@@ -452,6 +452,10 @@ export async function editPlanRow(
   if (patch.userId !== undefined) {
     if (typeof patch.userId !== "string" || !UUID_RE.test(patch.userId)) return { ok: false, error: "invalid" };
     core.userId = patch.userId;
+  }
+  if (patch.userId2 !== undefined) {
+    if (typeof patch.userId2 !== "string" || !UUID_RE.test(patch.userId2)) return { ok: false, error: "invalid" };
+    core.userId2 = patch.userId2;
   }
   if (patch.groupId !== undefined) {
     if (typeof patch.groupId !== "number" || !Number.isSafeInteger(patch.groupId)) return { ok: false, error: "invalid" };

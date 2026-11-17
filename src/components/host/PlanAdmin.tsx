@@ -92,15 +92,21 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
   const [recipient, setRecipient] = useState<string>(
     row.target === "user" ? (row.userId ?? "") : row.target === "group" ? String(row.groupId ?? "") : "",
   );
+  const [recipient2, setRecipient2] = useState<string>(row.userId2 ?? "");
   const [message, setMessage] = useState<string | null>(null);
   const { pending, error, run } = useSafeTransition();
   const status = STATUS[row.status];
   const editable = row.status === "planned" || row.status === "waiting";
 
   function save() {
-    const patch: { plannedLocal?: string; userId?: string; groupId?: number } = {};
+    const patch: { plannedLocal?: string; userId?: string; userId2?: string; groupId?: number } = {};
     if (time !== utcIsoToRomeLocal(row.plannedAt)) patch.plannedLocal = time;
-    if (row.canChangeRecipient && row.target === "user" && recipient && recipient !== row.userId) patch.userId = recipient;
+    if (row.canChangeRecipient && (row.target === "user" || row.target === "duel") && recipient && recipient !== row.userId) {
+      patch.userId = recipient;
+    }
+    if (row.canChangeRecipient && row.target === "duel" && recipient2 && recipient2 !== row.userId2) {
+      patch.userId2 = recipient2;
+    }
     if (row.canChangeRecipient && row.target === "group" && recipient && Number(recipient) !== row.groupId) {
       patch.groupId = Number(recipient);
     }
@@ -148,6 +154,30 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
                 </option>
               ))}
             </select>
+          )}
+          {row.target === "duel" && row.canChangeRecipient && (
+            <>
+              <select aria-label="Primo duellante" value={recipient} onChange={(e) => setRecipient(e.target.value)} className={field}>
+                {row.userId && !(row.allowedGuests ?? []).some((g) => g.id === row.userId) && (
+                  <option value={row.userId}>Ospite non ammesso</option>
+                )}
+                {(row.allowedGuests ?? []).map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.label}
+                  </option>
+                ))}
+              </select>
+              <select aria-label="Secondo duellante" value={recipient2} onChange={(e) => setRecipient2(e.target.value)} className={field}>
+                {row.userId2 && !(row.allowedGuests ?? []).some((g) => g.id === row.userId2) && (
+                  <option value={row.userId2}>Ospite non ammesso</option>
+                )}
+                {(row.allowedGuests ?? []).map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.label}
+                  </option>
+                ))}
+              </select>
+            </>
           )}
           {row.target === "group" && row.canChangeRecipient && (
             <select aria-label="Destinatario" value={recipient} onChange={(e) => setRecipient(e.target.value)} className={field}>
@@ -240,7 +270,7 @@ export function PlanAdmin({ plan }: { plan: PlanView }) {
           </p>
           <ul className="flex flex-col gap-2">
             {plan.rows.map((r) => (
-              <Row key={`${r.id}-${r.plannedAt}-${r.userId}-${r.groupId}-${r.status}`} row={r} plan={plan} />
+              <Row key={`${r.id}-${r.plannedAt}-${r.userId}-${r.userId2}-${r.groupId}-${r.status}`} row={r} plan={plan} />
             ))}
           </ul>
           <section className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900">
