@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { cache } from "react";
 import type { LeaderboardRow } from "@/lib/leaderboard";
+import { listMalusTypesCore, type MalusType } from "@/lib/malus/manage";
 import { loadMissions, type MissionData } from "@/lib/missions/load";
 import { signAvatarUrls } from "@/lib/profile/avatars";
 import { createClient } from "@/lib/supabase/server";
@@ -178,3 +179,12 @@ async function loadServerNow(): Promise<string> {
  * so countdowns stay right.
  */
 export const getServerNow = cache(loadServerNow);
+
+async function loadMalusTypes(): Promise<MalusType[]> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  return listMalusTypesCore(await createClient());
+}
+
+/** The malus catalog, ordered (Home rules, Malus tab). */
+export const getMalusTypes = cache(loadMalusTypes);

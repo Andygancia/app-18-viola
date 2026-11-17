@@ -3,6 +3,8 @@
 import { useSafeTransition } from "@/lib/client/safe-action";
 import { acceptRules } from "@/app/(guest)/home/actions";
 import { ExpandCard } from "@/components/vv/ExpandCard";
+import { MalusCatalog } from "@/components/guest/MalusCatalog";
+import type { MalusType } from "@/lib/malus/manage";
 import { IconCheck, IconRules } from "@/components/vv/icons";
 
 export type InfoSection = {
@@ -44,11 +46,14 @@ export function RulesCard({
   sections,
   accepted,
   collapsible = false,
+  malusTypes = [],
 }: {
   sections: InfoSection[];
   accepted: boolean;
   /** Missions phase: closed, read-only. Otherwise it opens by itself until the rules are accepted. */
   collapsible?: boolean;
+  /** Malus catalog, listed under a "Malus" heading when not empty. */
+  malusTypes?: MalusType[];
 }) {
   const { pending, error, run } = useSafeTransition();
 
@@ -59,6 +64,12 @@ export function RulesCard({
       defaultOpen={!collapsible && !accepted}
     >
       <Sections sections={sections} />
+      {malusTypes.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h3 className="font-display font-bold text-vv-text">Malus</h3>
+          <MalusCatalog types={malusTypes} />
+        </section>
+      )}
       {!collapsible &&
         (accepted ? (
           <p className="flex items-center gap-2 text-sm font-medium text-vv-ok">

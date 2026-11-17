@@ -10,7 +10,7 @@ function isActive(pathname: string, href: string): boolean {
 }
 
 /**
- * Fixed bottom navigation of the guest shell: Home / Missioni / Classifica.
+ * Fixed bottom navigation of the guest shell: Home / Missioni / Malus / Classifica.
  * Every `router.refresh()` clears the prefetched tabs and these links fetch them again.
  */
 export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boolean }) {
@@ -18,6 +18,7 @@ export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boole
   const tabs: { href: string; label: string; icon: ReactNode }[] = [
     { href: "/home", label: "Home", icon: <span className="text-[17px] leading-none">⌂</span> },
     { href: "/missioni", label: "Missioni", icon: <span className="text-[17px] leading-none">◎</span> },
+    { href: "/malus", label: "Malus", icon: <span className="text-[17px] leading-none">⚠</span> },
     {
       href: "/leaderboard",
       label: "Classifica",

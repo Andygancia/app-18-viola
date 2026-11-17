@@ -7,6 +7,7 @@ import {
   getAuthUser,
   getEventSettings,
   getInfoSections,
+  getMalusTypes,
   getMyMissions,
   getMyPoints,
   getMyProfile,
@@ -16,6 +17,7 @@ import {
 } from "@/lib/guest/request-data";
 import { FinalScreen } from "@/components/vv/FinalScreen";
 import { countMissionProgress } from "@/lib/missions/progress";
+import type { MalusType } from "@/lib/malus/manage";
 import type { MissionData } from "@/lib/missions/load";
 import { flattenMissions, missionCounters } from "@/lib/missions/active";
 import { ActiveMissionCard } from "@/components/vv/ActiveMissionCard";
@@ -48,10 +50,12 @@ const COUNTERS = [
 function MissionsHome({
   missions,
   sections,
+  malusTypes,
   serverNow,
 }: {
   missions: MissionData;
   sections: InfoSection[];
+  malusTypes: MalusType[];
   serverNow: string;
 }) {
   const cards = flattenMissions(missions);
@@ -71,7 +75,7 @@ function MissionsHome({
           </li>
         ))}
       </ul>
-      <RulesCard sections={sections} accepted collapsible />
+      <RulesCard sections={sections} accepted collapsible malusTypes={malusTypes} />
     </>
   );
 }
@@ -81,6 +85,7 @@ async function HomeContent() {
   // Reads that need no user id start with the auth check; the layout shares auth and settings.
   const sectionsP = getInfoSections();
   const songsP = getMySongs();
+  const malusP = getMalusTypes();
   const [user, settings] = await Promise.all([getAuthUser(), getEventSettings()]);
   if (!user) return <ProfileError />;
 
@@ -108,9 +113,10 @@ async function HomeContent() {
   }
 
   const phase = settings.phase;
-  const [sections, songs, missions, myPoints, serverNow] = await Promise.all([
+  const [sections, songs, malusTypes, missions, myPoints, serverNow] = await Promise.all([
     sectionsP,
     songsP,
+    malusP,
     missionsP,
     pointsP,
     getServerNow(),
@@ -135,7 +141,7 @@ async function HomeContent() {
             </h2>
             <p className="text-sm text-vv-text2">Sarai avvisato quando verrà attivata una missione.</p>
           </section>
-          <RulesCard sections={sections} accepted={!!profile.rules_accepted_at} />
+          <RulesCard sections={sections} accepted={!!profile.rules_accepted_at} malusTypes={malusTypes} />
           <ExpandCard
             icon={<IconMusic size={18} />}
             title="Proponi una canzone"
@@ -168,7 +174,7 @@ async function HomeContent() {
           </section>
         </>
       ) : phase === "missions" ? (
-        missions ? <MissionsHome missions={missions} sections={sections} serverNow={serverNow} /> : <ProfileError />
+        missions ? <MissionsHome missions={missions} sections={sections} malusTypes={malusTypes} serverNow={serverNow} /> : <ProfileError />
       ) : phase === "finished" ? (
         <FinalScreen
           points={typeof myPoints === "number" ? myPoints : 0}
