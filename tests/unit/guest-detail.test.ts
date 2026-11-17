@@ -31,10 +31,11 @@ describe("missionCardLabel", () => {
 });
 
 describe("pointsBreakdown", () => {
-  it("splits total into missions and bonus", () => {
-    expect(pointsBreakdown(25, 10)).toEqual({ total: 25, missions: 15, bonus: 10 });
+  it("splits total into missions, bonus and malus", () => {
+    expect(pointsBreakdown(25, 10, 0)).toEqual({ total: 25, missions: 15, bonus: 10, malus: 0 });
+    expect(pointsBreakdown(-5, 3, 20)).toEqual({ total: -5, missions: 12, bonus: 3, malus: 20 });
   });
   it("never goes negative", () => {
-    expect(pointsBreakdown(0, 5).missions).toBe(0);
+    expect(pointsBreakdown(0, 5, 0).missions).toBe(0);
   });
 });

@@ -7,7 +7,7 @@ export function parseBonusPoints(body: string): number | null {
 }
 
 /** Appends `item` unless its id is already queued or was already shown (`seen`). */
-export function enqueueBonus(queue: BonusItem[], item: BonusItem, seen: Set<number>): BonusItem[] {
+export function enqueueBonus<T extends { id: number }>(queue: T[], item: T, seen: Set<number>): T[] {
   if (seen.has(item.id) || queue.some((q) => q.id === item.id)) return queue;
   return [...queue, item];
 }

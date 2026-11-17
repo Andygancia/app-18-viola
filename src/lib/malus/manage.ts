@@ -163,15 +163,20 @@ type ProfileJoin = { display_name: string; nickname: string | null };
 const one = (p: unknown): ProfileJoin | null =>
   ((Array.isArray(p) ? p[0] : p) as ProfileJoin | null | undefined) ?? null;
 
-/** All reports: contested first (oldest contest first), then newest created_at. */
-export async function listMalusReportsCore(admin: SupabaseClient): Promise<MalusReportRow[]> {
-  const { data, error } = await admin
+/** All reports (or only those against `targetId`): contested first (oldest contest first), then newest created_at. */
+export async function listMalusReportsCore(
+  admin: SupabaseClient,
+  opts: { targetId?: string } = {},
+): Promise<MalusReportRow[]> {
+  let query = admin
     .from("malus_reports")
     .select(
       "id, title, points, note, status, created_at, target_id, reporter_id, contested_at, reviewed_at, " +
         "target:profiles!malus_reports_target_id_fkey(display_name, nickname), " +
         "reporter:profiles!malus_reports_reporter_id_fkey(display_name, nickname)",
     );
+  if (opts.targetId !== undefined) query = query.eq("target_id", opts.targetId);
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   const rows = ((data ?? []) as unknown as Record<string, unknown>[]).map((r): MalusReportRow => {
     const target = one(r.target);

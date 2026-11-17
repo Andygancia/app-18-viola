@@ -124,6 +124,14 @@ describe("malus core", () => {
     expect(list[1]).toMatchObject({ target_id: anna.id, reporter_id: null, reporter_name: null, reporter_nickname: null });
   });
 
+  it("filters reports by target", async () => {
+    const t = await addType("Uno", 10);
+    await reportMalusCore(anna.client, bruno.id, t);
+    await hostAssignMalusCore(admin, [anna.id], t);
+    const list = await listMalusReportsCore(admin, { targetId: bruno.id });
+    expect(list.map((r) => r.target_id)).toEqual([bruno.id]);
+  });
+
   it("computes totals", async () => {
     const t10 = await addType("Dieci", 10);
     const t5 = await addType("Cinque", 5);

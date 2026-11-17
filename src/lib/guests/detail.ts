@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { effectiveTrip, type ShuttleMode, type ShuttleTrip } from "@/lib/access/shuttle";
+import { listMalusReportsCore, malusTotalsCore, type MalusReportRow } from "@/lib/malus/manage";
 import { loadMissions, type MissionData } from "@/lib/missions/load";
 import type { MissionStatus } from "@/lib/missions/status";
 import { guestLabel } from "@/lib/profile/label";
@@ -28,9 +29,13 @@ export function missionCardLabel(card: { status: MissionStatus; expiresAt: strin
   return missionStatusLabel(card.status);
 }
 
-/** Mission points = total minus bonus; never negative. */
-export function pointsBreakdown(total: number, bonus: number): { total: number; missions: number; bonus: number } {
-  return { total, missions: Math.max(0, total - bonus), bonus };
+/** Mission points = total - bonus + malus (malus is positive and already deducted from total); never negative. */
+export function pointsBreakdown(
+  total: number,
+  bonus: number,
+  malus: number,
+): { total: number; missions: number; bonus: number; malus: number } {
+  return { total, missions: Math.max(0, total - bonus + malus), bonus, malus };
 }
 
 /**
@@ -39,7 +44,8 @@ export function pointsBreakdown(total: number, bonus: number): { total: number; 
  * - checkedInAt: arrival time or null; rulesAcceptedAt; disabled (disabled_at set)
  * - faceId: has at least one passkey; pushEnabled: has at least one push subscription
  * - points: total and rank from the leaderboard RPC (rank is 1-based, null when not listed);
- *   missions = total - bonus; bonus = sum of bonus_points
+ *   missions = total - bonus + malus; bonus = sum of bonus_points; malus = received + penalties (positive)
+ * - malus: reports against this guest (listMalusReportsCore order)
  * - bonuses: the guest's bonus rows, newest first
  * - team: the guest's group with teammates' labels, or null
  * - groups: every team, for the move select
@@ -61,8 +67,9 @@ export type GuestDetail = {
   disabled: boolean;
   faceId: boolean;
   pushEnabled: boolean;
-  points: { total: number; missions: number; bonus: number; rank: number | null };
+  points: { total: number; missions: number; bonus: number; malus: number; rank: number | null };
   bonuses: { id: number; points: number; created_at: string }[];
+  malus: MalusReportRow[];
   team: { id: number; name: string; teammates: string[] } | null;
   groups: { id: number; name: string }[];
   phase: Phase;
@@ -121,7 +128,7 @@ export async function loadGuestDetail(
   );
   if (!profile || profile.is_host || profile.role !== "guest") return null;
 
-  const [pin, passkeys, pushes, bonusRows, member, allGroups, settings, songs, subs, board, missions] = await Promise.all([
+  const [pin, passkeys, pushes, bonusRows, member, allGroups, settings, songs, subs, board, missions, malusTotals, malusReports] = await Promise.all([
     admin.from("guest_pins").select("pin").eq("user_id", userId).maybeSingle(),
     admin.from("passkeys").select("id", { count: "exact", head: true }).eq("user_id", userId),
     admin.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", userId),
@@ -139,6 +146,8 @@ export async function loadGuestDetail(
       .order("id", { ascending: false }),
     hostClient.rpc("leaderboard"),
     loadMissions(admin, userId),
+    malusTotalsCore(admin, userId),
+    listMalusReportsCore(admin, { targetId: userId }),
   ]);
 
   const set = ok(settings);
@@ -221,8 +230,9 @@ export async function loadGuestDetail(
     disabled: profile.disabled_at !== null,
     faceId: (passkeys.count ?? 0) > 0,
     pushEnabled: (pushes.count ?? 0) > 0,
-    points: { ...pointsBreakdown(total, bonusSum), rank },
+    points: { ...pointsBreakdown(total, bonusSum, malusTotals.received + malusTotals.penalties), rank },
     bonuses,
+    malus: malusReports,
     team,
     groups,
     phase: set.phase as Phase,
