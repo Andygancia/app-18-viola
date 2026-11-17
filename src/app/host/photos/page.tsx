@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
 import { PhotoGallery, type GalleryPhoto } from "@/components/host/PhotoGallery";
 import { photoFileNames } from "@/lib/zip";
+import { duelBadge, type DuelOutcome } from "@/lib/missions/duel";
 
 type One<T> = T | T[] | null;
 function profileLabel(p: { display_name: string; nickname: string | null } | null, fallback: string): string {
@@ -22,6 +23,8 @@ type Row = {
   mission_title: string | null;
   author_label: string | null;
   assignments: One<{
+    id: number;
+    duel_id: number | null;
     group_id: number | null;
     missions: One<{ title: string | null }>;
     profiles: One<{ display_name: string; nickname: string | null }>;
@@ -41,13 +44,23 @@ async function PhotosContent({
   let query = supabase
     .from("submissions")
     .select(
-      "id, status, photo_path, mission_title, author_label, assignments(group_id, missions(title), profiles(display_name, nickname), groups(name))",
+      "id, status, photo_path, mission_title, author_label, assignments(id, duel_id, group_id, missions(title), profiles(display_name, nickname), groups(name))",
     )
     .not("photo_path", "is", null)
     .order("created_at", { ascending: false });
   query = onlyApproved ? query.eq("status", "approved") : query.neq("status", "rejected");
   const { data } = await query;
   const rows = (data ?? []) as unknown as Row[];
+
+  // One duel_status call, only when a listed proof belongs to a duel; a failure just hides the badges.
+  const outcomes = new Map<number, DuelOutcome>();
+  if (rows.some((r) => one(r.assignments)?.duel_id != null)) {
+    const { data: duels, error: dErr } = await supabase.rpc("duel_status");
+    if (dErr) console.error("duel_status failed", dErr);
+    for (const d of (duels ?? []) as { assignment_id: number; outcome: DuelOutcome }[]) {
+      outcomes.set(d.assignment_id, d.outcome);
+    }
+  }
 
   const urls = new Map<string, string>();
   if (rows.length) {
@@ -65,17 +78,19 @@ async function PhotosContent({
     const who = a?.group_id
       ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
       : profileLabel(one(a?.profiles ?? null), r.author_label ?? "Invitato");
-    return { r, mission, who };
+    const outcome = a?.duel_id != null ? outcomes.get(a.id) : undefined;
+    return { r, mission, who, duel: outcome ? duelBadge(outcome) : undefined };
   });
   const names = photoFileNames(described.map(({ mission, who }) => ({ mission, who })));
   const photos: GalleryPhoto[] = described
-    .map(({ r, mission, who }, i) => ({
+    .map(({ r, mission, who, duel }, i) => ({
       id: r.id,
       url: urls.get(r.photo_path) ?? "",
       fileName: names[i],
       mission,
       who,
       status: r.status,
+      duel,
     }))
     .filter((p) => p.url);
 

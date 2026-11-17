@@ -11,6 +11,7 @@ export type GalleryPhoto = {
   fileName: string;
   mission: string;
   who: string;
+  duel?: string;
   status: "pending" | "approved" | "rejected";
 };
 
@@ -124,6 +125,11 @@ export function PhotoGallery({ photos: initial, zipName }: { photos: GalleryPhot
             </a>
             <div className="flex flex-1 flex-col gap-1 p-2">
               <p className="line-clamp-2 text-sm font-medium">{p.mission}</p>
+              {p.duel && (
+                <span className="self-start rounded-full border border-zinc-300 px-2 py-0.5 text-xs text-zinc-600">
+                  {p.duel}
+                </span>
+              )}
               <p className="text-xs text-zinc-600">
                 {p.who} · {STATUS[p.status]}
               </p>

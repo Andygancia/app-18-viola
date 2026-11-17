@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
 import { ReviewButtons } from "@/components/host/ReviewButtons";
+import { duelBadge, type DuelOutcome } from "@/lib/missions/duel";
 
 type One<T> = T | T[] | null;
 function profileLabel(p: { display_name: string; nickname: string | null } | null, fallback: string): string {
@@ -19,6 +20,8 @@ type Row = {
   photo_path: string | null;
   note: string | null;
   assignments: One<{
+    id: number;
+    duel_id: number | null;
     user_id: string | null;
     group_id: number | null;
     missions: One<{ title: string | null; points: number }>;
@@ -39,7 +42,7 @@ async function ReviewContent({
   const base = supabase
     .from("submissions")
     .select(
-      "id, status, photo_path, note, assignments(user_id, group_id, missions(title, points), profiles(display_name, nickname), groups(name))",
+      "id, status, photo_path, note, assignments(id, duel_id, user_id, group_id, missions(title, points), profiles(display_name, nickname), groups(name))",
     )
     // Proofs of deleted guests without an assignment score nothing: nothing to review.
     .not("assignment_id", "is", null);
@@ -50,6 +53,16 @@ async function ReviewContent({
         .limit(50)
     : await base.eq("status", "pending").order("created_at", { ascending: true });
   const rows = (data ?? []) as unknown as Row[];
+
+  // One duel_status call, only when a listed proof belongs to a duel; a failure just hides the badges.
+  const outcomes = new Map<number, DuelOutcome>();
+  if (rows.some((r) => one(r.assignments)?.duel_id != null)) {
+    const { data: duels, error: dErr } = await supabase.rpc("duel_status");
+    if (dErr) console.error("duel_status failed", dErr);
+    for (const d of (duels ?? []) as { assignment_id: number; outcome: DuelOutcome }[]) {
+      outcomes.set(d.assignment_id, d.outcome);
+    }
+  }
 
   const paths = rows.map((r) => r.photo_path).filter((p): p is string => !!p);
   const urls = new Map<string, string>();
@@ -79,6 +92,7 @@ async function ReviewContent({
           const who = a?.group_id
             ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
             : profileLabel(one(a?.profiles ?? null), "?");
+          const outcome = a?.duel_id != null ? outcomes.get(a.id) : undefined;
           const url = r.photo_path ? urls.get(r.photo_path) : undefined;
           return (
             <li
@@ -88,6 +102,11 @@ async function ReviewContent({
               <div>
                 <p className="font-medium">
                   {m?.title ?? "Missione"} <span className="font-normal text-zinc-600">· {m?.points ?? 0} punti</span>
+                  {outcome && (
+                    <span className="ml-2 rounded-full border border-zinc-300 px-2 py-0.5 text-xs font-normal text-zinc-600">
+                      {duelBadge(outcome)}
+                    </span>
+                  )}
                 </p>
                 <p className="text-sm text-zinc-600">
                   {who}
