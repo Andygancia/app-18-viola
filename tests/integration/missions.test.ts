@@ -302,6 +302,34 @@ describe("host mission management", () => {
     expect(await upsertMissionCore(admin, { ...base, kind: "specific" })).toEqual({ ok: false, error: "invalid" });
   });
 
+  it("upsert accepts duel missions", async () => {
+    await setup();
+    const duel = {
+      kind: "duel" as const,
+      title: "Sfida",
+      description: "",
+      points: 10,
+      requiresPhoto: false,
+      active: true,
+      recipients: "random" as const,
+      randomCount: 2,
+    };
+    const res = await upsertMissionCore(admin, duel);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const { data: row } = await admin
+      .from("missions")
+      .select("kind, recipients, random_count, target_user_id")
+      .eq("id", res.id)
+      .single();
+    expect(row).toEqual({ kind: "duel", recipients: "random", random_count: 2, target_user_id: null });
+    const { data: u } = await admin.from("profiles").select("id").limit(1).single();
+    expect(await upsertMissionCore(admin, { ...duel, targetUserId: u!.id })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+  });
+
   it("host can read any proof", async () => {
     const [a, b] = await setup();
     const host = await createGuest("host2", { host: true });

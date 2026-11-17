@@ -11,7 +11,7 @@ async function AudienceContent() {
     supabase
       .from("missions")
       .select("id, kind, title, audience, recipients, random_count")
-      .in("kind", ["individual", "group"])
+      .in("kind", ["individual", "group", "duel"])
       .eq("active", true)
       .order("kind")
       .order("id"),
@@ -43,7 +43,7 @@ async function AudienceContent() {
             mission={{
               id: m.id as number,
               title: (m.title as string | null) ?? "",
-              kind: m.kind as "individual" | "group",
+              kind: m.kind as "individual" | "group" | "duel",
               recipients:
                 m.recipients === "all" ? "Tutti" : m.recipients === "random" ? `${m.random_count ?? 1} a caso` : null,
               audience: m.audience as Audience,

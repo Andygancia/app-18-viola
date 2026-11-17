@@ -8,7 +8,7 @@ import { audienceLabel, type Audience } from "@/lib/missions/audience";
 export type AudienceMission = {
   id: number;
   title: string;
-  kind: "individual" | "group";
+  kind: "individual" | "group" | "duel";
   recipients: string | null;
   audience: Audience;
   userIds: string[];
@@ -77,7 +77,7 @@ export function AudienceCard({
     <section className="space-y-2 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900">
       <h2 className="font-semibold">{mission.title}</h2>
       <p className="text-xs text-zinc-600">
-        {mission.kind === "individual" ? "Individuale" : "Di gruppo"}
+        {mission.kind === "individual" ? "Individuale" : mission.kind === "duel" ? "Duello" : "Di gruppo"}
         {mission.recipients ? ` · ${mission.recipients}` : ""}
       </p>
       {label && <p className={`text-sm ${warning ? "text-red-600" : "text-zinc-700"}`}>{label}</p>}

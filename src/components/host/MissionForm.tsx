@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { upsertMission } from "@/app/host/actions";
 
-type Kind = "individual" | "specific" | "group";
+type Kind = "individual" | "specific" | "group" | "duel";
 type Mission = {
   id?: number;
   kind: Kind;
@@ -162,9 +162,9 @@ export function MissionForm({
                 onChange={(e) => setRecipients(e.target.value as "normal" | "all" | "random")}
                 className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
               >
-                <option value="normal">Normale</option>
-                <option value="all">Tutti</option>
-                <option value="random">N persone a caso</option>
+                <option value="normal">{mission.kind === "duel" ? "Una coppia" : "Normale"}</option>
+                <option value="all">{mission.kind === "duel" ? "Tutti, a coppie" : "Tutti"}</option>
+                <option value="random">{mission.kind === "duel" ? "N coppie a caso" : "N persone a caso"}</option>
               </select>
             </label>
             {recipients === "random" && (
@@ -174,7 +174,7 @@ export function MissionForm({
                 min={1}
                 max={1000}
                 required
-                aria-label="Quante persone"
+                aria-label={mission.kind === "duel" ? "Quante coppie" : "Quante persone"}
                 defaultValue={mission.random_count ?? 1}
                 className="w-24 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
               />

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type MissionInput = {
   id?: number;
-  kind: "individual" | "specific" | "group";
+  kind: "individual" | "specific" | "group" | "duel";
   title: string;
   description: string;
   points: number;
@@ -17,7 +17,7 @@ export type MissionInput = {
 
 export type UpsertResult = { ok: true; id: number } | { ok: false; error: "invalid" };
 
-const KINDS = ["individual", "specific", "group"];
+const KINDS = ["individual", "specific", "group", "duel"];
 
 /**
  * Creates or updates a mission. A specific mission never gets an assignment here when a plan
@@ -39,6 +39,7 @@ export async function upsertMissionCore(
   if (input.id !== undefined && !Number.isInteger(input.id)) return invalid;
   const specific = input.kind === "specific";
   if (specific && !input.targetUserId) return invalid;
+  if (input.kind === "duel" && input.targetUserId) return invalid;
 
   const durationMinutes = input.durationMinutes ?? null;
   if (

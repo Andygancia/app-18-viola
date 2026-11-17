@@ -8,6 +8,7 @@ const TABS = [
   { kind: "individual", label: "Individuali" },
   { kind: "specific", label: "Specifiche" },
   { kind: "group", label: "Di gruppo" },
+  { kind: "duel", label: "Duelli" },
 ] as const;
 
 async function MissionsContent({
