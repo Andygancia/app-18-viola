@@ -44,6 +44,7 @@ export function MissionForm({
   const [audience, setAudience] = useState<Audience>(savedAudience.audience);
   const [selected, setSelected] = useState<Set<string>>(new Set(savedAudience.userIds));
   const [audienceError, setAudienceError] = useState(false);
+  const [savedAsNew, setSavedAsNew] = useState(false);
   const pickerGuests = guests.map((g) => ({ id: g.id, name: g.display_name }));
   const savedNames = pickerGuests.filter((g) => savedAudience.userIds.includes(g.id)).map((g) => g.name);
   const savedLabel = isNew ? null : audienceLabel(savedAudience.audience, savedNames);
@@ -101,6 +102,7 @@ export function MissionForm({
         const res = await upsertMission(input);
         setError(null);
         setAudienceError(res.audienceError === true);
+        setSavedAsNew(isNew);
         setSaved(res.audienceError !== true);
         if (isNew) {
           form.reset();
@@ -249,7 +251,9 @@ export function MissionForm({
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {audienceError && (
         <p role="alert" className="text-sm text-red-700">
-          Missione salvata, ma non sono riuscito a salvare chi la riceve. Riprova.
+          {savedAsNew
+            ? "Missione creata, ma chi la riceve non è stato salvato: sistemalo nella sua scheda qui sotto."
+            : "Missione salvata, ma non sono riuscito a salvare chi la riceve. Riprova."}
         </p>
       )}
       {saved && !error && !audienceError && <p role="status" className="text-sm text-green-800">Salvato</p>}

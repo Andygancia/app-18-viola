@@ -70,7 +70,20 @@ export async function upsertMissionCore(
   if (input.autoApprove !== undefined && typeof input.autoApprove !== "boolean") return invalid;
   const isDuel = input.kind === "duel";
 
-  const row: Record<string, unknown> = {
+  const row: {
+    kind: MissionInput["kind"];
+    title: string;
+    description: string;
+    points: number;
+    requires_photo: boolean;
+    target_user_id: string | null;
+    active: boolean;
+    duration_minutes: number | null;
+    deadline_at: string | null;
+    recipients: string;
+    random_count: number | null;
+    auto_approve?: boolean;
+  } = {
     kind: input.kind,
     title,
     description,

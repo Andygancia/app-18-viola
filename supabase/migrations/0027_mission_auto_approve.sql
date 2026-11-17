@@ -5,9 +5,13 @@ alter table public.missions add column auto_approve boolean not null default fal
 
 -- Chi aveva l'approvazione automatica globale la eredita su tutte le missioni esistenti
 -- (i duelli sono sempre approvati dal trigger, quindi restano a false).
+-- Il trigger missions_mark_plan_stale (0020) scatterebbe anche per questo backfill e segnerebbe
+-- il piano come non aggiornato senza che il host abbia cambiato nulla: lo disattivo solo qui.
+alter table public.missions disable trigger missions_mark_plan_stale;
 update public.missions
 set auto_approve = coalesce((select auto_approve from public.event_settings where id = 1), false)
 where kind <> 'duel';
+alter table public.missions enable trigger missions_mark_plan_stale;
 
 -- set_submission_status(): ridefinita da 0023; legge il flag della missione, non quello globale.
 create or replace function public.set_submission_status()

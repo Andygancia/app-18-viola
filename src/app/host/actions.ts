@@ -153,8 +153,12 @@ export async function upsertMission(
   if (audience && mission.kind !== "specific") {
     try {
       const set = await setMissionAudienceCore(supabase, { missionId: res.id, ...audience });
-      if (!set.ok) audienceError = true;
-    } catch {
+      if (!set.ok) {
+        console.error("upsertMission audience", res.id, set);
+        audienceError = true;
+      }
+    } catch (e) {
+      console.error("upsertMission audience", res.id, e);
       audienceError = true;
     }
   }
