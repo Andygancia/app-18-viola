@@ -90,7 +90,7 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
   const [editing, setEditing] = useState(false);
   const [time, setTime] = useState(utcIsoToRomeLocal(row.plannedAt));
   const [recipient, setRecipient] = useState<string>(
-    row.target === "user" ? (row.userId ?? "") : row.target === "group" ? String(row.groupId ?? "") : "",
+    row.target === "user" || row.target === "duel" ? (row.userId ?? "") : row.target === "group" ? String(row.groupId ?? "") : "",
   );
   const [recipient2, setRecipient2] = useState<string>(row.userId2 ?? "");
   const [message, setMessage] = useState<string | null>(null);
