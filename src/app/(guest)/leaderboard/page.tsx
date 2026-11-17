@@ -16,7 +16,7 @@ import {
   getMyProfile,
 } from "@/lib/guest/request-data";
 
-const EMPTY_MISSIONS: MissionData = { individual: [], specific: [], group: [], teammates: [], teamName: null };
+const EMPTY_MISSIONS: MissionData = { individual: [], specific: [], group: [], duel: [], teammates: [], teamName: null };
 
 async function LeaderboardContent() {
   // Private caches only (request-data.ts): the tab bar's prefetch carries this page.

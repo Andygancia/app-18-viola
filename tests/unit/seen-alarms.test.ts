@@ -48,6 +48,7 @@ function card(id: number, over: Partial<MissionCard> = {}): MissionCard {
     durationMinutes: null,
     myPhotoPath: null,
     pointsAwarded: 0,
+    duel: null,
     ...over,
   };
 }

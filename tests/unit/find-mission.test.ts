@@ -15,12 +15,14 @@ const card = (assignmentId: number, kind: MissionCard["kind"]): MissionCard => (
   durationMinutes: null,
   myPhotoPath: null,
   pointsAwarded: 0,
+    duel: null,
 });
 
 const data: MissionData = {
   individual: [card(1, "individual")],
   specific: [card(2, "specific")],
   group: [card(3, "group")],
+  duel: [],
   teammates: ["Ada"],
   teamName: "Beta",
 };

@@ -9,7 +9,7 @@ import { markSeen, readSeen, unseenActive } from "@/lib/vv/seen-alarms";
 import { playSound, vibrateAlarm } from "@/lib/vv/sound";
 import { IconGroup, IconTarget, IconUnlock } from "./icons";
 
-const KIND_ICON = { individual: IconTarget, specific: IconUnlock, group: IconGroup } as const;
+const KIND_ICON = { individual: IconTarget, specific: IconUnlock, group: IconGroup, duel: IconTarget } as const;
 
 /** Countdown digits follow the mini timer stages; the alarm itself is always fuchsia. */
 const DIGITS: Record<ReturnType<typeof timerStage>, string> = {

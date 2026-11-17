@@ -21,6 +21,7 @@ const MESSAGES = {
   phase_closed: "La serata è chiusa",
   expired: "Tempo scaduto",
   inactive: "Missione non più disponibile",
+  duel_lost: "L'avversario è stato più veloce: duello perso.",
   unknown: "Qualcosa è andato storto, riprova",
 } as const;
 

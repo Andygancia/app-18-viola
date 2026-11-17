@@ -6,11 +6,12 @@ export type TimerStage = "normal" | "warn" | "danger" | "final" | "expired";
 export type MissionCounters = { inCorso: number; fatte: number; inRevisione: number };
 
 export function flattenMissions(data: MissionData): MissionCard[] {
-  return [...data.individual, ...data.specific, ...data.group];
+  return [...data.individual, ...data.specific, ...data.group, ...data.duel];
 }
 
 /** Active: mission switched on, still to do (or rejected, so retryable), not expired. */
 function isActive(m: MissionCard, nowMs: number): boolean {
+  if (m.duel?.outcome === "lost") return false;
   return m.active && (m.status === "todo" || m.status === "rejected") && !isMissed(m, nowMs);
 }
 
@@ -48,6 +49,7 @@ export function timerStage(remainingMs: number): TimerStage {
 export function kindLabel(kind: MissionCard["kind"], teamName?: string | null): string {
   if (kind === "individual") return "MISSIONE PERSONALE";
   if (kind === "specific") return "MISSIONE SEGRETA";
+  if (kind === "duel") return "DUELLO";
   return teamName?.trim() || "SQUADRA";
 }
 

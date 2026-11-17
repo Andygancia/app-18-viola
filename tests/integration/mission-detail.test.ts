@@ -18,6 +18,33 @@ async function setPhase(phase: string) {
 describe("loadMission", () => {
   beforeEach(resetDb);
 
+  it("a proof on a lost duel returns duel_lost", async () => {
+    const a = await createGuest("anna");
+    const b = await createGuest("bruno");
+    const m = await insert("missions", { kind: "duel", title: "duello", points: 10, requires_photo: false });
+    const duel = await insert("duels", { mission_id: m.id });
+    const now = new Date().toISOString();
+    const { data: rows, error } = await admin
+      .from("assignments")
+      .insert([
+        { mission_id: m.id, user_id: a.id, duel_id: duel.id, released_at: now },
+        { mission_id: m.id, user_id: b.id, duel_id: duel.id, released_at: now },
+      ])
+      .select("id, user_id");
+    if (error) throw error;
+    await setPhase("missions");
+    const aId = rows!.find((r) => r.user_id === a.id)!.id as number;
+    const bId = rows!.find((r) => r.user_id === b.id)!.id as number;
+    expect(await createSubmissionCore(a.client, a.id, { assignmentId: aId, photoPath: null })).toEqual({
+      ok: true,
+      status: "approved",
+    });
+    expect(await createSubmissionCore(b.client, b.id, { assignmentId: bId, photoPath: null })).toEqual({
+      ok: false,
+      error: "duel_lost",
+    });
+  });
+
   it("returns the guest's own mission with its duration", async () => {
     const g1 = await createGuest("anna");
     const solo = await insert("missions", {

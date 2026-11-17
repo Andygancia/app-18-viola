@@ -12,6 +12,49 @@ async function insert<T = { id: number }>(table: string, row: Record<string, unk
 describe("loadMissions", () => {
   beforeEach(resetDb);
 
+  it("duel cards carry opponent and outcome", async () => {
+    const a = await createGuest("anna");
+    const b = await createGuest("bruno");
+    const m = await insert("missions", { kind: "duel", title: "duello", points: 10, requires_photo: false });
+    const duel = await insert("duels", { mission_id: m.id });
+    const now = new Date().toISOString();
+    const { data: rows, error } = await admin
+      .from("assignments")
+      .insert([
+        { mission_id: m.id, user_id: a.id, duel_id: duel.id, released_at: now },
+        { mission_id: m.id, user_id: b.id, duel_id: duel.id, released_at: now },
+      ])
+      .select("id, user_id");
+    if (error) throw error;
+    const aId = rows!.find((r) => r.user_id === a.id)!.id as number;
+    const bId = rows!.find((r) => r.user_id === b.id)!.id as number;
+    const { error: pErr } = await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    if (pErr) throw pErr;
+
+    const open = await loadMissions(a.client, a.id);
+    expect(open.duel[0].duel?.outcome).toBe("open");
+
+    const { error: sErr } = await a.client
+      .from("submissions")
+      .insert({ assignment_id: aId, submitted_by: a.id, photo_path: null });
+    if (sErr) throw sErr;
+
+    const forA = await loadMissions(a.client, a.id);
+    expect(forA.duel).toHaveLength(1);
+    expect(forA.duel[0].duel!.outcome).toBe("won");
+    expect(forA.duel[0].duel!.opponent).not.toBe("");
+    expect(forA.duel[0].pointsAwarded).toBe(10);
+    const forB = await loadMissions(b.client, b.id);
+    expect(forB.duel[0].assignmentId).toBe(bId);
+    expect(forB.duel[0].duel!.outcome).toBe("lost");
+    expect(forB.duel[0].duel!.opponent).not.toBe("");
+    expect(forB.duel[0].pointsAwarded).toBe(0);
+    // The service role gets every duel_status row but only the loaded user's cards.
+    const forAdmin = await loadMissions(admin, b.id);
+    expect(forAdmin.duel.map((c) => c.assignmentId)).toEqual([bId]);
+    expect(forAdmin.duel[0].duel?.outcome).toBe("lost");
+  });
+
   it("returns only the caller's own and own-team missions, also for a host", async () => {
     const host = await createGuest("host", { host: true });
     const g1 = await createGuest("anna");

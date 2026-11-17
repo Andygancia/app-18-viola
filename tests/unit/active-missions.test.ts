@@ -28,9 +28,29 @@ function card(id: number, over: Partial<MissionCard> = {}): MissionCard {
     durationMinutes: null,
     myPhotoPath: null,
     pointsAwarded: 0,
+    duel: null,
     ...over,
   };
 }
+
+describe("duels", () => {
+  const duelCard = (id: number, outcome: "won" | "lost" | "open") =>
+    card(id, { kind: "duel", duel: { opponent: "Bruno", outcome } });
+
+  it("a lost duel is not active", () => {
+    const cards = [duelCard(1, "open"), duelCard(2, "lost")];
+    expect(activeMissions(cards, now).map((m) => m.assignmentId)).toEqual([1]);
+  });
+
+  it("kindLabel names duels DUELLO", () => {
+    expect(kindLabel("duel")).toBe("DUELLO");
+  });
+
+  it("flattenMissions includes duels", () => {
+    const data: MissionData = { individual: [], specific: [], group: [], duel: [duelCard(9, "open")], teammates: [], teamName: null };
+    expect(flattenMissions(data).map((m) => m.assignmentId)).toEqual([9]);
+  });
+});
 
 describe("flattenMissions", () => {
   it("joins the three sections", () => {
@@ -38,6 +58,7 @@ describe("flattenMissions", () => {
       individual: [card(1)],
       specific: [card(2, { kind: "specific" })],
       group: [card(3, { kind: "group" })],
+      duel: [],
       teammates: [],
       teamName: null,
     };

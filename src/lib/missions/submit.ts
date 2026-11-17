@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type SubmissionError = "already_submitted" | "phase_closed" | "expired" | "inactive" | "unknown";
+export type SubmissionError = "already_submitted" | "phase_closed" | "expired" | "inactive" | "duel_lost" | "unknown";
 export type SubmissionStatus = "approved" | "pending";
 /** On success, `status` is what the database stored (the auto_approve trigger decides it). */
 export type SubmissionResult =
@@ -72,6 +72,7 @@ export async function createSubmissionCore(
     }
     return { ok: false, error: "already_submitted" };
   }
+  if (/duel_lost/.test(error.message)) return { ok: false, error: "duel_lost" };
   if (error.code === "42501" || /row-level security/i.test(error.message)) {
     if (await phaseClosed(client)) return { ok: false, error: "phase_closed" };
     const { data: again } = await client

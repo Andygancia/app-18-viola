@@ -9,7 +9,7 @@ export type MissionCard = {
   points: number;
   requiresPhoto: boolean;
   active: boolean;
-  kind: "individual" | "specific" | "group";
+  kind: "individual" | "specific" | "group" | "duel";
   status: MissionStatus;
   releasedAt: string | null;
   expiresAt: string | null;
@@ -19,16 +19,22 @@ export type MissionCard = {
   myPhotoPath: string | null;
   /** The mission points once approved, else 0. */
   pointsAwarded: number;
+  /** Opponent name and result of a duel (from duel_status); null on every other card. */
+  duel: { opponent: string; outcome: "won" | "lost" | "open" } | null;
 };
 
 export type MissionData = {
   individual: MissionCard[];
   specific: MissionCard[];
   group: MissionCard[];
+  duel: MissionCard[];
   teammates: string[];
   /** Name of the guest's own team (groups.name); null before teams exist or when unnamed. */
   teamName: string | null;
 };
+
+type DuelOutcome = "won" | "lost" | "open";
+type DuelStatusRow = { assignment_id: number; opponent_name: string | null; outcome: DuelOutcome };
 
 type Sub = {
   assignment_id: number;
@@ -50,7 +56,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     client
       .from("assignments")
       .select(
-        "id, user_id, group_id, released_at, expires_at, missions(kind, title, description, points, requires_photo, active, duration_minutes)",
+        "id, user_id, group_id, duel_id, released_at, expires_at, missions(kind, title, description, points, requires_photo, active, duration_minutes)",
       )
       .order("id"),
     client.from("group_members").select("user_id, group_id, profiles(display_name, nickname), groups(name)"),
@@ -67,7 +73,17 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     : { data: [] as Sub[] };
   const subs = (subsRes.data ?? []) as Sub[];
 
-  const data: MissionData = { individual: [], specific: [], group: [], teammates: [], teamName: null };
+  const duels = new Map<number, { opponent: string; outcome: DuelOutcome }>();
+  if (rows.some((r) => r.duel_id != null)) {
+    // duel_status returns every row to the service role (host guest-detail), so map by assignment.
+    const { data: dRows, error: dErr } = await client.rpc("duel_status");
+    if (dErr) console.error("duel_status failed", dErr);
+    for (const d of (dRows ?? []) as DuelStatusRow[]) {
+      duels.set(Number(d.assignment_id), { opponent: d.opponent_name ?? "", outcome: d.outcome });
+    }
+  }
+
+  const data: MissionData = { individual: [], specific: [], group: [], duel: [], teammates: [], teamName: null };
   for (const r of rows) {
     const m = (Array.isArray(r.missions) ? r.missions[0] : r.missions) as
       | {
@@ -86,6 +102,8 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     const myLatest = rowSubs
       .filter((s) => s.submitted_by === userId)
       .reduce<Sub | null>((a, b) => (a === null || createdMs(b) > createdMs(a) ? b : a), null);
+    const duel =
+      m.kind === "duel" ? (duels.get(r.id as number) ?? { opponent: "", outcome: "open" as DuelOutcome }) : null;
     data[m.kind].push({
       assignmentId: r.id as number,
       title: m.title ?? "",
@@ -99,7 +117,8 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
       expiresAt: (r.expires_at as string | null) ?? null,
       durationMinutes: m.duration_minutes ?? null,
       myPhotoPath: myLatest?.photo_path ?? null,
-      pointsAwarded: status === "approved" ? m.points : 0,
+      pointsAwarded: (duel ? duel.outcome === "won" : status === "approved") ? m.points : 0,
+      duel,
     });
   }
   for (const gm of members) {
@@ -134,7 +153,7 @@ export function findMission(
   data: MissionData,
   assignmentId: number,
 ): { card: MissionCard; teamName: string | null; teammates: string[] } | null {
-  const card = [...data.individual, ...data.specific, ...data.group].find((m) => m.assignmentId === assignmentId);
+  const card = [...data.individual, ...data.specific, ...data.group, ...data.duel].find((m) => m.assignmentId === assignmentId);
   if (!card) return null;
   return { card, teamName: data.teamName, teammates: data.teammates };
 }

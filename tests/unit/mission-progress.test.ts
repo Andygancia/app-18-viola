@@ -17,12 +17,20 @@ function card(status: MissionCard["status"], id: number, kind: MissionCard["kind
     durationMinutes: null,
     myPhotoPath: null,
     pointsAwarded: 0,
+    duel: null,
   };
 }
 
 describe("countMissionProgress", () => {
+  it("only won duels count as completed", () => {
+    const won = { ...card("approved", 1, "duel"), duel: { opponent: "Bruno", outcome: "won" as const } };
+    const lost = { ...card("approved", 2, "duel"), duel: { opponent: "Anna", outcome: "lost" as const } };
+    const data: MissionData = { individual: [], specific: [], group: [], duel: [won, lost], teammates: [], teamName: null };
+    expect(countMissionProgress(data)).toEqual({ completed: 1, inReview: 0 });
+  });
+
   it("is zero with no missions", () => {
-    const data: MissionData = { individual: [], specific: [], group: [], teammates: [], teamName: null };
+    const data: MissionData = { individual: [], specific: [], group: [], duel: [], teammates: [], teamName: null };
     expect(countMissionProgress(data)).toEqual({ completed: 0, inReview: 0 });
   });
 
@@ -31,6 +39,7 @@ describe("countMissionProgress", () => {
       individual: [card("approved", 1), card("pending", 2), card("todo", 3)],
       specific: [card("approved", 4, "specific"), card("rejected", 5, "specific")],
       group: [card("approved", 6, "group"), card("pending", 7, "group")],
+      duel: [],
       teammates: ["anna"],
       teamName: "Squadra 1",
     };

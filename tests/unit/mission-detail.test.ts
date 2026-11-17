@@ -21,9 +21,22 @@ function card(over: Partial<MissionCard> = {}): MissionCard {
     durationMinutes: null,
     myPhotoPath: null,
     pointsAwarded: 0,
+    duel: null,
     ...over,
   };
 }
+
+describe("duel outcomes", () => {
+  it("duel outcomes label the archive", () => {
+    const won = card({ kind: "duel", status: "approved", duel: { opponent: "B", outcome: "won" } });
+    const lost = card({ kind: "duel", status: "approved", duel: { opponent: "B", outcome: "lost" } });
+    expect(missionOutcome(won, now)).toBe("duello-vinto");
+    expect(missionOutcome(lost, now)).toBe("duello-perso");
+    expect(OUTCOME_TEXT["duello-vinto"]).toBe("Duello vinto");
+    expect(archiveLabel(won, now)).toBe("DUELLO VINTO");
+    expect(archiveLabel(lost, now)).toBe("DUELLO PERSO");
+  });
+});
 
 describe("missionView", () => {
   it("is active for a todo or rejected mission still open", () => {
@@ -74,6 +87,8 @@ describe("archiveLabel (list) matches the detail outcome", () => {
       scaduta: "Scaduta",
       rifiutata: "Rifiutata",
       "non-disponibile": "Non più disponibile",
+      "duello-vinto": "Duello vinto",
+      "duello-perso": "Duello perso",
     });
   });
 });

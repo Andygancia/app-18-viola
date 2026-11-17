@@ -190,7 +190,7 @@ export async function loadGuestDetail(
     missionTitle: one(one(s.assignments)?.missions)?.title ?? "",
   }));
 
-  const assignmentIds = [...missions.individual, ...missions.specific, ...missions.group].map((m) => m.assignmentId);
+  const assignmentIds = [...missions.individual, ...missions.specific, ...missions.group, ...missions.duel].map((m) => m.assignmentId);
   const pendingSubmissionByAssignment: Record<number, string> = {};
   if (assignmentIds.length > 0) {
     const pendingRows = (ok(

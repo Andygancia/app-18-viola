@@ -34,6 +34,8 @@ const OUTCOME: Record<MissionOutcome, ReactNode> = {
   scaduta: <span className="text-vv-ko/80">{OUTCOME_TEXT.scaduta}</span>,
   rifiutata: <span className="text-vv-ko/80">{OUTCOME_TEXT.rifiutata}</span>,
   "non-disponibile": <span className="text-vv-text2">{OUTCOME_TEXT["non-disponibile"]}</span>,
+  "duello-vinto": <span className="text-vv-ok">{OUTCOME_TEXT["duello-vinto"]}</span>,
+  "duello-perso": <span className="text-vv-ko/80">{OUTCOME_TEXT["duello-perso"]}</span>,
 };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
