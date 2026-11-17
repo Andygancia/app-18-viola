@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Rng } from "@/lib/missions/assign";
 import {
   generatePlan,
+  pickDuelPair,
   planTimesForLateGuest,
   type PlanInput,
   type PlanOutput,
@@ -383,5 +384,81 @@ describe("planTimesForLateGuest", () => {
         mulberry32(1),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("duel missions", () => {
+  const duel = (over: Partial<Mission> = {}) => mission({ kind: "duel", ...over });
+  const duelRows = (out: PlanOutput) => out.rows.filter((r) => r.target === "duel");
+  const pairKey = (r: { userId?: string; userId2?: string }) =>
+    [r.userId, r.userId2].sort().join("|");
+
+  it("a normal duel mission yields one row with two distinct allowed guests", () => {
+    const g = guests(5);
+    const out = generatePlan(input({ guests: g, missions: [duel()] }), mulberry32(1));
+    const rows = duelRows(out);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].userId).not.toBe(rows[0].userId2);
+    expect(g).toContain(rows[0].userId);
+    expect(g).toContain(rows[0].userId2);
+  });
+
+  it("duel pairs do not repeat when guests allow", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const missions = [duel(), duel(), duel()];
+      const out = generatePlan(input({ guests: guests(4), missions }), mulberry32(seed));
+      expect(new Set(duelRows(out).map(pairKey)).size).toBe(3);
+    }
+  });
+
+  it("duel respects only and except audiences", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const only = duel({ audience: "only", audienceUsers: ["g1", "g2", "outsider"] });
+      const except = duel({ audience: "except", audienceUsers: ["g1"] });
+      const out = generatePlan(
+        input({ guests: guests(4), missions: [only, except] }),
+        mulberry32(seed),
+      );
+      const o = duelRows(out).find((r) => r.missionId === only.id)!;
+      expect(new Set([o.userId, o.userId2])).toEqual(new Set(["g1", "g2"]));
+      const e = duelRows(out).find((r) => r.missionId === except.id)!;
+      expect([e.userId, e.userId2]).not.toContain("g1");
+    }
+    const lone = duel({ audience: "only", audienceUsers: ["g1", "outsider"] });
+    const out = generatePlan(input({ guests: guests(4), missions: [lone] }), mulberry32(1));
+    expect(duelRows(out)).toHaveLength(0);
+  });
+
+  it("random and all duel missions yield one row without users", () => {
+    const r = duel({ recipients: "random", randomCount: 2 });
+    const a = duel({ recipients: "all" });
+    const out = generatePlan(input({ guests: guests(4), missions: [r, a] }), mulberry32(1));
+    const rr = out.rows.filter((x) => x.missionId === r.id);
+    const ar = out.rows.filter((x) => x.missionId === a.id);
+    expect(rr).toHaveLength(1);
+    expect(rr[0]).toMatchObject({ target: "random", randomCount: 2 });
+    expect(ar).toHaveLength(1);
+    expect(ar[0]).toMatchObject({ target: "all" });
+    expect(ar[0].userId).toBeUndefined();
+  });
+
+  it("duels do not change the individual quota", () => {
+    const g = guests(4);
+    const missions = [mission(), mission(), mission(), duel()];
+    const out = generatePlan(
+      input({ guests: g, missions, individualPerPlayer: 1 }),
+      mulberry32(3),
+    );
+    for (const id of g) {
+      expect(out.rows.filter((r) => r.target === "user" && r.userId === id)).toHaveLength(1);
+    }
+    expect(duelRows(out)).toHaveLength(1);
+  });
+
+  it("pickDuelPair returns null with fewer than two candidates", () => {
+    expect(pickDuelPair([], new Set(), new Map(), mulberry32(1))).toBeNull();
+    expect(pickDuelPair(["a"], new Set(), new Map(), mulberry32(1))).toBeNull();
+    const p = pickDuelPair(["a", "b"], new Set(), new Map(), mulberry32(1))!;
+    expect([...p].sort()).toEqual(["a", "b"]);
   });
 });

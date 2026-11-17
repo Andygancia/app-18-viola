@@ -10,7 +10,7 @@ import {
 
 export type PlanMission = {
   id: number;
-  kind: "individual" | "specific" | "group";
+  kind: "individual" | "specific" | "group" | "duel";
   recipients: "normal" | "all" | "random";
   randomCount: number | null;
   audience: "all" | "except" | "only";
@@ -34,8 +34,10 @@ export type PlanInput = {
 
 export type PlanRow = {
   missionId: number;
-  target: "user" | "group" | "all" | "random";
+  target: "user" | "group" | "all" | "random" | "duel";
   userId?: string;
+  /** Second duellist; set only for target "duel". */
+  userId2?: string;
   /** Index into `PlanOutput.teams`. */
   teamIndex?: number;
   randomCount?: number;
@@ -299,6 +301,39 @@ function planTeams(input: PlanInput, audiences: Audiences, rng: Rng): string[][]
   return teams;
 }
 
+/**
+ * Two distinct candidates for one duel: first avoiding pairs already in `used`
+ * (key = the two ids sorted, joined with "|"), then the least loaded (sum of
+ * `load`), random among ties. Pure: the caller records the pair in `used`/`load`.
+ */
+export function pickDuelPair(
+  candidates: string[],
+  used: Set<string>,
+  load: Map<string, number>,
+  rng: Rng,
+): [string, string] | null {
+  const ids = [...new Set(candidates)];
+  if (ids.length < 2) return null;
+  let bestCost: [number, number] | null = null;
+  let best: [string, string][] = [];
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const [a, b] = [ids[i], ids[j]];
+      const key = [a, b].sort().join("|");
+      const cost: [number, number] = [used.has(key) ? 1 : 0, (load.get(a) ?? 0) + (load.get(b) ?? 0)];
+      if (
+        bestCost === null ||
+        cost[0] < bestCost[0] ||
+        (cost[0] === bestCost[0] && cost[1] < bestCost[1])
+      ) {
+        bestCost = cost;
+        best = [[a, b]];
+      } else if (cost[0] === bestCost[0] && cost[1] === bestCost[1]) best.push([a, b]);
+    }
+  }
+  return best[Math.floor(rng() * best.length)];
+}
+
 export function generatePlan(input: PlanInput, rng: Rng): PlanOutput {
   const { guests, missions, windowStart, windowEnd } = input;
   const guestSet = new Set(guests);
@@ -329,7 +364,45 @@ export function generatePlan(input: PlanInput, rng: Rng): PlanOutput {
   );
   for (const g of guests) for (const id of picks.get(g) ?? []) userSlot(id, g);
 
+  const duelUsed = new Set<string>();
+  const duelLoad = new Map<string, number>();
+
   for (const m of missions) {
+    if (m.kind === "duel") {
+      if (m.recipients === "all") {
+        slots.push({
+          rows: [{ missionId: m.id, target: "all" }],
+          keys: guests.filter((g) => allows(m.id, [g])).map((g) => `u:${g}`),
+          fixed: fixedOf(m),
+        });
+      } else if (m.recipients === "random") {
+        slots.push({
+          rows: [{ missionId: m.id, target: "random", randomCount: Math.max(1, m.randomCount ?? 1) }],
+          keys: [],
+          fixed: fixedOf(m),
+        });
+      } else {
+        // "only" audiences list the duellists; either way the audience filters the guests.
+        const pair = pickDuelPair(
+          guests.filter((g) => allows(m.id, [g])),
+          duelUsed,
+          duelLoad,
+          rng,
+        );
+        if (pair) {
+          const [a, b] = pair;
+          duelUsed.add([a, b].sort().join("|"));
+          for (const id of pair) duelLoad.set(id, (duelLoad.get(id) ?? 0) + 1);
+          slots.push({
+            rows: [{ missionId: m.id, target: "duel", userId: a, userId2: b }],
+            keys: [`u:${a}`, `u:${b}`],
+            fixed: fixedOf(m),
+          });
+        }
+      }
+      continue;
+    }
+
     if (m.kind === "specific") {
       // `recipients` may hold a legacy wave mode: specific always goes to its target.
       if (m.targetUserId) userSlot(m.id, m.targetUserId, fixedOf(m));
