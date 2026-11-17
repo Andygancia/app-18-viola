@@ -35,3 +35,13 @@ export async function setMissionAudienceCore(
   if (error) throw new Error(error.message);
   return data ? { ok: true } : { ok: false, error: "not_found" };
 }
+
+/** Ticks never carry over between "except" and "only": that would invert their meaning. */
+export function nextAudienceSelection(
+  next: Audience,
+  saved: { audience: Audience; userIds: string[] },
+  current: string[],
+): string[] {
+  if (next === "all") return current;
+  return next === saved.audience ? saved.userIds : [];
+}

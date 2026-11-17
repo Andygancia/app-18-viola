@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
 import { MissionForm } from "@/components/host/MissionForm";
+import type { Audience } from "@/lib/missions/audience";
 
 const TABS = [
   { kind: "individual", label: "Individuali" },
@@ -20,17 +21,24 @@ async function MissionsContent({
   const params = await searchParams;
   const kind = TABS.find((t) => t.kind === params.kind)?.kind ?? "individual";
 
-  const [{ data: missions }, { data: guests }, { data: allSpecific }] = await Promise.all([
+  const [{ data: missions }, { data: guests }, { data: allSpecific }, { data: audienceRows }] = await Promise.all([
     supabase
       .from("missions")
       .select(
-        "id, kind, title, description, points, requires_photo, target_user_id, active, duration_minutes, deadline_at, recipients, random_count",
+        "id, kind, title, description, points, requires_photo, target_user_id, active, duration_minutes, deadline_at, recipients, random_count, auto_approve, audience",
       )
       .eq("kind", kind)
       .order("id"),
     supabase.from("profiles").select("id, display_name, nickname").eq("is_host", false).eq("role", "guest").order("display_name"),
     supabase.from("missions").select("target_user_id").eq("kind", "specific"),
+    supabase.from("mission_audience").select("mission_id, user_id"),
   ]);
+  const audienceIds = new Map<number, string[]>();
+  for (const r of audienceRows ?? []) {
+    const list = audienceIds.get(r.mission_id as number) ?? [];
+    list.push(r.user_id as string);
+    audienceIds.set(r.mission_id as number, list);
+  }
   const guestList = (guests ?? []).map((g) => ({ id: g.id, display_name: guestLabel(g.display_name, g.nickname) }));
   const covered = new Set((allSpecific ?? []).map((m) => m.target_user_id));
   const without = guestList.filter((g) => !covered.has(g.id));
@@ -38,9 +46,6 @@ async function MissionsContent({
   return (
     <>
       <h1 className="text-2xl font-bold">Missioni</h1>
-      <Link href="/host/missions/audience" className="inline-flex min-h-11 items-center text-sm text-zinc-700 underline">
-        Chi riceve cosa →
-      </Link>
       <div className="flex flex-wrap gap-2 text-sm">
         {TABS.map((t) => (
           <Link
@@ -70,12 +75,17 @@ async function MissionsContent({
           requires_photo: true,
           target_user_id: null,
           active: true,
+          auto_approve: false,
+          audience: "all",
+          audience_user_ids: [],
         }}
         guests={guestList}
       />
-      {(missions ?? []).map((m) => (
+      {(missions ?? []).map((m) => {
+        const ids = audienceIds.get(m.id as number) ?? [];
+        return (
         <MissionForm
-          key={`${m.id}-${m.title}-${m.points}-${m.active}-${m.target_user_id}-${m.duration_minutes}-${m.deadline_at}-${m.recipients}-${m.random_count}`}
+          key={`${m.id}-${m.auto_approve}-${m.audience}-${[...ids].sort().join(",")}-${m.title}-${m.points}-${m.active}-${m.target_user_id}-${m.duration_minutes}-${m.deadline_at}-${m.recipients}-${m.random_count}`}
           mission={{
             id: m.id as number,
             kind: m.kind,
@@ -89,10 +99,14 @@ async function MissionsContent({
             deadline_at: m.deadline_at,
             recipients: m.recipients,
             random_count: m.random_count,
+            auto_approve: m.auto_approve,
+            audience: m.audience as Audience,
+            audience_user_ids: ids,
           }}
           guests={guestList}
         />
-      ))}
+        );
+      })}
     </>
   );
 }

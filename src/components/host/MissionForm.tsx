@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { upsertMission } from "@/app/host/actions";
+import { AudiencePicker } from "@/components/host/AudiencePicker";
+import { audienceLabel, nextAudienceSelection, type Audience } from "@/lib/missions/audience";
 
 type Kind = "individual" | "specific" | "group" | "duel";
 type Mission = {
@@ -17,6 +19,9 @@ type Mission = {
   deadline_at?: string | null;
   recipients?: "normal" | "all" | "random";
   random_count?: number | null;
+  auto_approve?: boolean;
+  audience?: Audience;
+  audience_user_ids?: string[];
 };
 
 export function MissionForm({
@@ -32,6 +37,31 @@ export function MissionForm({
   const [pending, start] = useTransition();
   const isNew = mission.id === undefined;
   const [recipients, setRecipients] = useState(mission.recipients ?? "normal");
+  const savedAudience: { audience: Audience; userIds: string[] } = {
+    audience: mission.audience ?? "all",
+    userIds: mission.audience_user_ids ?? [],
+  };
+  const [audience, setAudience] = useState<Audience>(savedAudience.audience);
+  const [selected, setSelected] = useState<Set<string>>(new Set(savedAudience.userIds));
+  const [audienceError, setAudienceError] = useState(false);
+  const pickerGuests = guests.map((g) => ({ id: g.id, name: g.display_name }));
+  const savedNames = pickerGuests.filter((g) => savedAudience.userIds.includes(g.id)).map((g) => g.name);
+  const savedLabel = isNew ? null : audienceLabel(savedAudience.audience, savedNames);
+  const warning = !isNew && savedAudience.audience === "only" && savedNames.length === 0;
+
+  function changeAudience(next: Audience) {
+    setSelected(new Set(nextAudienceSelection(next, savedAudience, [...selected])));
+    setAudience(next);
+  }
+
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   // The stored instant is shown in the phone's own time zone.
   useEffect(() => {
@@ -55,6 +85,11 @@ export function MissionForm({
       requiresPhoto: fd.get("requiresPhoto") === "on",
       targetUserId: mission.kind === "specific" ? String(fd.get("target") ?? "") : undefined,
       active: fd.get("active") === "on",
+      autoApprove: mission.kind === "duel" ? false : fd.get("autoApprove") === "on",
+      audience:
+        mission.kind === "specific"
+          ? undefined
+          : { audience, userIds: audience === "all" ? [] : [...selected] },
       durationMinutes: fd.get("duration") ? Number(fd.get("duration")) : null,
       deadlineAt: fd.get("deadline") ? new Date(String(fd.get("deadline"))).toISOString() : null,
       recipients: mission.kind === "specific" ? ("normal" as const) : recipients,
@@ -63,15 +98,19 @@ export function MissionForm({
     };
     start(async () => {
       try {
-        await upsertMission(input);
+        const res = await upsertMission(input);
         setError(null);
-        setSaved(true);
+        setAudienceError(res.audienceError === true);
+        setSaved(res.audienceError !== true);
         if (isNew) {
           form.reset();
           setRecipients("normal");
+          setAudience("all");
+          setSelected(new Set());
         }
       } catch {
         setSaved(false);
+        setAudienceError(false);
         setError("Salvataggio non riuscito: controlla i campi");
       }
     });
@@ -130,6 +169,12 @@ export function MissionForm({
           <input name="active" type="checkbox" defaultChecked={mission.active} className="size-5" />
           Attiva
         </label>
+        {mission.kind !== "duel" && (
+          <label className="flex items-center gap-2">
+            <input name="autoApprove" type="checkbox" defaultChecked={mission.auto_approve ?? false} className="size-5" />
+            Approva automaticamente
+          </label>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-4 text-zinc-900">
         <label className="flex items-center gap-2">
@@ -182,6 +227,18 @@ export function MissionForm({
           </>
         )}
       </div>
+      {mission.kind !== "specific" && (
+        <AudiencePicker
+          name={String(mission.id ?? `new-${mission.kind}`)}
+          audience={audience}
+          selected={selected}
+          guests={pickerGuests}
+          savedLabel={savedLabel}
+          warning={warning}
+          onAudienceChange={changeAudience}
+          onToggle={toggle}
+        />
+      )}
       <button
         type="submit"
         disabled={pending}
@@ -190,7 +247,12 @@ export function MissionForm({
         {pending ? "Salvo..." : "Salva"}
       </button>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {saved && !error && <p role="status" className="text-sm text-green-800">Salvato</p>}
+      {audienceError && (
+        <p role="alert" className="text-sm text-red-700">
+          Missione salvata, ma non sono riuscito a salvare chi la riceve. Riprova.
+        </p>
+      )}
+      {saved && !error && !audienceError && <p role="status" className="text-sm text-green-800">Salvato</p>}
     </form>
   );
 }

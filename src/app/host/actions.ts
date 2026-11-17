@@ -297,17 +297,6 @@ export async function resetEvening(
   return { ok: true, ...res };
 }
 
-export async function setMissionAudience(input: {
-  missionId: number;
-  audience: Audience;
-  userIds: string[];
-}): Promise<{ ok: true } | { ok: false; error: "invalid" | "not_found" }> {
-  const { supabase } = await requireHostForAction();
-  const result = await setMissionAudienceCore(supabase, input);
-  revalidatePath("/host/missions");
-  return result;
-}
-
 const BONUS_MESSAGES: Record<BonusError, string> = {
   no_guests: "Scegli almeno un invitato.",
   invalid_points: "I punti devono essere un numero intero da 1 a 1000.",
