@@ -53,7 +53,8 @@ describe("loadGuestDetail", () => {
     const d = await loadGuestDetail(admin, host.client, anna.id);
     expect(d).not.toBeNull();
     expect(d!.id).toBe(anna.id);
-    expect(d!.points).toEqual({ total: 15, missions: 10, bonus: 5, rank: 1 });
+    expect(d!.points).toEqual({ total: 15, missions: 10, bonus: 5, malus: 0, rank: 1 });
+    expect(d!.malus).toEqual([]);
     expect(d!.bonuses).toHaveLength(1);
     expect(d!.bonuses[0]).toMatchObject({ points: 5 });
     expect(d!.team?.id).toBe(g1);
@@ -114,7 +115,7 @@ describe("loadGuestDetail", () => {
     const anna = await createGuest("anna");
     const d = await loadGuestDetail(admin, host.client, anna.id);
     expect(d!.team).toBeNull();
-    expect(d!.points).toEqual({ total: 0, missions: 0, bonus: 0, rank: 1 });
+    expect(d!.points).toEqual({ total: 0, missions: 0, bonus: 0, malus: 0, rank: 1 });
   });
 });
 
