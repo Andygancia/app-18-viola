@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { deleteProofCore } from "@/lib/missions/delete-proof";
 import { admin, createGuest, resetDb } from "./helpers";
 
 type Guest = Awaited<ReturnType<typeof createGuest>>;
@@ -169,5 +170,110 @@ describe("duel", () => {
     expect(error).toBeNull();
     const { count } = await admin.from("duels").select("id", { count: "exact", head: true });
     expect(count).toBe(0);
+  });
+});
+
+describe("duel notifications and status", () => {
+  let host: Guest;
+  let a: Guest;
+  let b: Guest;
+  beforeEach(async () => {
+    await resetDb();
+    const { error } = await admin
+      .from("event_settings")
+      .update({ phase: "missions", auto_approve: false })
+      .eq("id", 1);
+    if (error) throw error;
+    host = await createGuest("host", { host: true });
+    a = await createGuest("Anna");
+    b = await createGuest("Bruno");
+  });
+
+  async function sfida(points = 10) {
+    const id = await duelMission(points);
+    const { error } = await admin.from("missions").update({ title: "Sfida" }).eq("id", id);
+    if (error) throw error;
+    return makeDuel(id, a.id, b.id);
+  }
+
+  async function duelNotifs(userId: string) {
+    const { data, error } = await admin
+      .from("notifications")
+      .select("kind, title, body, url")
+      .eq("user_id", userId)
+      .eq("kind", "duel")
+      .order("id");
+    if (error) throw error;
+    return data!;
+  }
+
+  it("first proof notifies winner and loser", async () => {
+    const d = await sfida();
+    expect((await send(a, d.a)).error).toBeNull();
+    expect(await duelNotifs(a.id)).toEqual([
+      { kind: "duel", title: "Hai vinto il duello!", body: "+10 punti · Sfida", url: "/missioni" },
+    ]);
+    expect(await duelNotifs(b.id)).toEqual([
+      { kind: "duel", title: "Duello perso", body: "Anna è stato più veloce · Sfida", url: "/missioni" },
+    ]);
+  });
+
+  it("rejecting the winner tells the other the duel is open again", async () => {
+    const d = await sfida();
+    const first = await send(a, d.a);
+    await setStatus(first.data!.id, "rejected");
+    const reopened = {
+      kind: "duel",
+      title: "Duello riaperto",
+      body: "Puoi ancora vincere · Sfida",
+      url: "/missioni",
+    };
+    expect((await duelNotifs(b.id)).slice(-1)).toEqual([reopened]);
+    expect((await duelNotifs(a.id)).filter((n) => n.title === "Duello riaperto")).toHaveLength(0);
+    expect((await send(b, d.b)).error).toBeNull();
+    expect((await duelNotifs(b.id)).slice(-1)[0].title).toBe("Hai vinto il duello!");
+    expect((await duelNotifs(a.id)).slice(-1)[0].title).toBe("Duello perso");
+  });
+
+  it("deleting the winner's proof reopens the duel", async () => {
+    const d = await sfida();
+    const first = await send(a, d.a);
+    expect((await deleteProofCore(admin, first.data!.id)).ok).toBe(true);
+    expect((await duelNotifs(b.id)).slice(-1)[0].title).toBe("Duello riaperto");
+  });
+
+  it("duel_status shows each guest only their own outcome", async () => {
+    const d = await sfida();
+    expect((await send(a, d.a)).error).toBeNull();
+    const ra = await a.client.rpc("duel_status");
+    expect(ra.error).toBeNull();
+    expect(ra.data).toEqual([
+      { assignment_id: d.a, user_id: a.id, opponent_id: b.id, opponent_name: "Bruno", outcome: "won" },
+    ]);
+    const rb = await b.client.rpc("duel_status");
+    expect(rb.data).toEqual([
+      { assignment_id: d.b, user_id: b.id, opponent_id: a.id, opponent_name: "Anna", outcome: "lost" },
+    ]);
+    const rh = await host.client.rpc("duel_status");
+    expect(rh.data).toHaveLength(2);
+    const rs = await admin.rpc("duel_status");
+    expect(rs.error).toBeNull();
+    expect(rs.data).toHaveLength(2);
+  });
+
+  it("duel_status is open before anyone sends", async () => {
+    const d = await sfida();
+    const ra = await a.client.rpc("duel_status");
+    expect(ra.data).toMatchObject([{ assignment_id: d.a, outcome: "open" }]);
+  });
+
+  it("duel_status is empty for guests in the arrival phase", async () => {
+    const d = await sfida();
+    expect((await send(a, d.a)).error).toBeNull();
+    const { error } = await admin.from("event_settings").update({ phase: "arrival" }).eq("id", 1);
+    if (error) throw error;
+    const ra = await a.client.rpc("duel_status");
+    expect(ra.error).toBeNull();
+    expect(ra.data).toEqual([]);
   });
 });
