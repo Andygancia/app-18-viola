@@ -58,6 +58,8 @@ as $$
 declare
   auto boolean;
 begin
+  -- Ora di invio = ora di salvataggio sul server (decide il vincitore del duello): mai quella del client.
+  new.created_at := now();
   select auto_approve into auto from public.event_settings where id = 1;
   if coalesce(auto, false) then
     new.status := 'approved';
