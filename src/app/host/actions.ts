@@ -21,6 +21,13 @@ import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
 import { setMissionAudienceCore, type Audience } from "@/lib/missions/audience";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { PLAN_NOT_GENERATED, startMissionsPhase } from "@/lib/missions/phase";
+import {
+  deleteMalusTypeCore,
+  hostAssignMalusCore,
+  reviewMalusCore,
+  upsertMalusTypeCore,
+  type MalusError,
+} from "@/lib/malus/manage";
 import { awardBonusCore, revokeBonusCore, type BonusError } from "@/lib/bonus/manage";
 import {
   setBackBoardedCore,
@@ -325,6 +332,75 @@ export async function revokeBonus(id: number): Promise<void> {
   if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) fail("invalid");
   await revokeBonusCore(createAdminClient(), id);
   revalidatePath("/host", "layout");
+}
+
+const MALUS_MESSAGES: Partial<Record<MalusError, string>> = {
+  invalid_state: "Questa segnalazione è già stata gestita. Ricarica la pagina.",
+  invalid_points: "I punti devono essere un numero intero da 1 a 1000.",
+  invalid_title: "Scrivi il nome del malus (max 80 caratteri).",
+  no_guests: "Scegli almeno un invitato.",
+  invalid_guest: "Uno degli invitati scelti non può ricevere malus. Ricarica la pagina.",
+  invalid_malus: "Questo malus non esiste più. Ricarica la pagina.",
+  note_too_long: "La nota è troppo lunga.",
+  not_found: "Segnalazione non trovata. Ricarica la pagina.",
+};
+const malusMessage = (e: MalusError | null): string | null =>
+  e ? (MALUS_MESSAGES[e] ?? "Operazione non riuscita. Ricarica la pagina.") : null;
+
+const isId = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
+
+export async function upsertMalusType(input: {
+  id?: number;
+  title: string;
+  points: number;
+  position: number;
+}): Promise<{ error: string | null }> {
+  await requireHostForAction();
+  if (input.id !== undefined && !isId(input.id)) fail("invalid");
+  if (typeof input.title !== "string" || typeof input.points !== "number" || !Number.isSafeInteger(input.position)) {
+    fail("invalid");
+  }
+  const { error } = await upsertMalusTypeCore(createAdminClient(), input);
+  revalidatePath("/host", "layout");
+  return { error: malusMessage(error) };
+}
+
+export async function deleteMalusType(id: number): Promise<void> {
+  await requireHostForAction();
+  if (!isId(id)) fail("invalid");
+  await deleteMalusTypeCore(createAdminClient(), id);
+  revalidatePath("/host", "layout");
+}
+
+export async function assignMalus(
+  userIds: string[],
+  malusTypeId: number,
+  note: string,
+): Promise<{ error: string | null }> {
+  await requireHostForAction();
+  if (!Array.isArray(userIds) || !userIds.every((u) => typeof u === "string" && UUID_RE.test(u))) {
+    return { error: MALUS_MESSAGES.invalid_guest! };
+  }
+  if (!isId(malusTypeId)) return { error: MALUS_MESSAGES.invalid_malus! };
+  const { error } = await hostAssignMalusCore(
+    createAdminClient(),
+    userIds,
+    malusTypeId,
+    typeof note === "string" ? note : undefined,
+  );
+  revalidatePath("/host", "layout");
+  return { error: malusMessage(error) };
+}
+
+export async function reviewMalus(
+  reportId: number,
+  decision: "annul" | "confirm",
+): Promise<{ error: string | null }> {
+  await requireHostForAction();
+  if (!isId(reportId) || (decision !== "annul" && decision !== "confirm")) fail("invalid");
+  const { error } = await reviewMalusCore(createAdminClient(), reportId, decision);
+  revalidatePath("/host", "layout");
+  return { error: malusMessage(error) };
 }
 
 const MODES: readonly string[] = ["auto", "none", "out", "back"];

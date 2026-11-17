@@ -1,5 +1,8 @@
 import { Suspense } from "react";
 import { requireHost } from "@/lib/auth/require-host";
+import { MalusTypesAdmin } from "@/components/host/MalusTypesAdmin";
+import { listMalusTypesCore } from "@/lib/malus/manage";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { InfoSectionForm } from "@/components/host/InfoSectionForm";
 
 async function InfoPageContent() {
@@ -9,6 +12,7 @@ async function InfoPageContent() {
     .select("id, title, body, position, is_rule")
     .order("position");
   const sections = data ?? [];
+  const malusTypes = await listMalusTypesCore(createAdminClient());
   const nextPosition = sections.reduce((m, s) => Math.max(m, s.position ?? 0), 0) + 1;
 
   return (
@@ -30,6 +34,7 @@ async function InfoPageContent() {
         key={`new-${sections.length}`}
         section={{ title: "", body: "", position: nextPosition, is_rule: false }}
       />
+      <MalusTypesAdmin types={malusTypes} />
     </>
   );
 }

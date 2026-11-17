@@ -16,6 +16,7 @@ import {
 } from "@/components/host/guest-detail/Sections";
 import {
   BonusForm,
+  MalusReviewButtons,
   MoveTeam,
   PhotoActions,
   ProfileActions,
@@ -59,6 +60,9 @@ async function GuestDetailContent({ params }: { params: Promise<{ id: string }> 
         d={detail}
         actions={<BonusForm userId={detail.id} />}
         renderBonusActions={(b) => <RevokeBonusButton id={b.id} />}
+        renderMalusActions={(m) =>
+          m.status === "active" || m.status === "contested" ? <MalusReviewButtons id={m.id} status={m.status} /> : null
+        }
       />
       <TeamSection
         d={detail}

@@ -7,6 +7,7 @@ import {
   deleteProof,
   moveGuestToGroup,
   reviewSubmission,
+  reviewMalus,
   revokeBonus,
   setBackBoardedByHost,
   setCheckedIn,
@@ -96,6 +97,50 @@ export function RevokeBonusButton({ id }: { id: number }) {
       >
         Annulla
       </button>
+      <ErrorLine error={error} />
+    </span>
+  );
+}
+
+/** Annulla / Confermo buttons for an active or contested malus report. */
+export function MalusReviewButtons({ id, status }: { id: number; status: "active" | "contested" }) {
+  const [message, setMessage] = useState<string | null>(null);
+  const { pending, error, run } = useSafeTransition();
+  function decide(decision: "annul" | "confirm", question: string) {
+    if (!window.confirm(question)) return;
+    setMessage(null);
+    run(async () => {
+      const res = await reviewMalus(id, decision);
+      if (res.error) setMessage(res.error);
+    });
+  }
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <span className="flex gap-2">
+        <button
+          type="button"
+          className={btn}
+          disabled={pending}
+          onClick={() => decide("annul", "Annullare questo malus?")}
+        >
+          {status === "contested" ? "Annulla malus" : "Annulla"}
+        </button>
+        {status === "contested" && (
+          <button
+            type="button"
+            className={btn}
+            disabled={pending}
+            onClick={() => decide("confirm", "Confermare questo malus?")}
+          >
+            Confermo
+          </button>
+        )}
+      </span>
+      {message && (
+        <span role="alert" className="text-sm text-red-600">
+          {message}
+        </span>
+      )}
       <ErrorLine error={error} />
     </span>
   );

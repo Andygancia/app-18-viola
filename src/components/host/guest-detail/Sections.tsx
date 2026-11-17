@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { GuestDetail } from "@/lib/guests/detail";
 import { missionCardLabel } from "@/lib/guests/detail";
+import { formatMalusPoints, malusStatusLabel } from "@/lib/malus/notice";
 import { OUTCOME_TEXT } from "@/lib/missions/detail";
 import type { MissionCard } from "@/lib/missions/load";
 import { Empty, Section } from "./Section";
@@ -54,15 +55,15 @@ export function ProfileSection({ d, actions }: { d: GuestDetail } & Slots) {
   );
 }
 
-export function PointsSection({ d, actions, renderBonusActions }: { d: GuestDetail; renderBonusActions?: (b: GuestDetail["bonuses"][number]) => ReactNode } & Slots) {
-  const { total, rank, missions, bonus } = d.points;
+export function PointsSection({ d, actions, renderBonusActions, renderMalusActions }: { d: GuestDetail; renderBonusActions?: (b: GuestDetail["bonuses"][number]) => ReactNode; renderMalusActions?: (m: GuestDetail["malus"][number]) => ReactNode } & Slots) {
+  const { total, rank, missions, bonus, malus } = d.points;
   return (
     <Section title="Punti" actions={actions}>
       <p className="text-lg font-semibold">
         {total} punti{rank !== null ? ` · ${rank}° in classifica` : ""}
       </p>
       <p className="text-sm text-zinc-600">
-        Missioni {missions} · Bonus {bonus}
+        Missioni {missions} · Bonus {bonus} · Malus {malus > 0 ? formatMalusPoints(malus) : 0}
       </p>
       {d.bonuses.length === 0 ? (
         <Empty>Nessun bonus.</Empty>
@@ -74,6 +75,23 @@ export function PointsSection({ d, actions, renderBonusActions }: { d: GuestDeta
                 +{b.points} · {fmt.format(new Date(b.created_at))}
               </span>
               {renderBonusActions?.(b)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3 className="text-sm font-semibold text-zinc-700">Malus</h3>
+      {d.malus.length === 0 ? (
+        <Empty>Nessun malus.</Empty>
+      ) : (
+        <ul className="divide-y divide-zinc-200 text-sm">
+          {d.malus.map((m) => (
+            <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+              <span className="min-w-0 break-words">
+                {formatMalusPoints(m.points)} · {m.title}
+                {m.note ? ` · ${m.note}` : ""} · {fmt.format(new Date(m.created_at))}{" "}
+                <span className="text-zinc-500">({malusStatusLabel(m.status)})</span>
+              </span>
+              {renderMalusActions?.(m)}
             </li>
           ))}
         </ul>
