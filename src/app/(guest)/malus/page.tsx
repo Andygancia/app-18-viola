@@ -11,6 +11,7 @@ import {
   getMalusTargets,
   getMalusTypes,
   getMyMalus,
+  getMyMalusPenalties,
   getMyProfile,
 } from "@/lib/guest/request-data";
 
@@ -36,14 +37,29 @@ async function MalusContent() {
   if (!isHost && !profile.nickname) redirect("/home");
 
   const open = settings.phase === "missions";
-  const [types, targets, mine] = await Promise.all([typesP, getMalusTargets(), getMyMalus()]);
+  const [types, targets, mine, penalties] = await Promise.all([
+    typesP,
+    isHost ? Promise.resolve([]) : getMalusTargets(),
+    getMyMalus(),
+    getMyMalusPenalties(),
+  ]);
 
   return (
     <>
       <h1 className="sr-only">Malus</h1>
       <MalusCatalog types={types} />
-      <MalusReportForm targets={targets} types={types} open={open} />
-      <MalusList items={mine} canContest={open} />
+      {isHost ? (
+        <p className="vv-card text-sm text-vv-text2">
+          Sei l&apos;host: gestisci i malus da{" "}
+          <Link href="/host/malus" className="text-vv-lilac underline">
+            Host · Malus
+          </Link>
+          .
+        </p>
+      ) : (
+        <MalusReportForm targets={targets} types={types} open={open} />
+      )}
+      <MalusList items={mine} penalties={penalties} canContest={open} />
     </>
   );
 }

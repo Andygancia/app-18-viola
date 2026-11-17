@@ -91,9 +91,9 @@ export function MalusTypesAdmin({ types }: { types: MalusType[] }) {
       <h2 className="text-xl font-bold">Malus</h2>
       <p className="text-sm text-zinc-600">I malus che gli invitati possono segnalare. Cambiare o eliminare un malus non tocca le segnalazioni già fatte.</p>
       {types.map((t) => (
-        <TypeForm key={`${t.id}-${t.title}-${t.points}-${t.position}`} type={t} nextPosition={nextPosition} />
+        <TypeForm key={t.id} type={t} nextPosition={nextPosition} />
       ))}
-      <TypeForm key={`new-${types.length}`} nextPosition={nextPosition} />
+      <TypeForm key="new" nextPosition={nextPosition} />
     </section>
   );
 }

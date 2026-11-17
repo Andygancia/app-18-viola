@@ -4,7 +4,14 @@ import { cache } from "react";
 import type { LeaderboardRow } from "@/lib/leaderboard";
 import { guestLabel } from "@/lib/profile/label";
 import { signedAvatarUrls } from "@/lib/profile/signed-avatar";
-import { listMalusTypesCore, myMalusCore, type MalusType, type MyMalusRow } from "@/lib/malus/manage";
+import {
+  listMalusTypesCore,
+  myMalusCore,
+  myMalusPenaltiesCore,
+  type MalusType,
+  type MyMalusPenaltyRow,
+  type MyMalusRow,
+} from "@/lib/malus/manage";
 import { loadMissions, type MissionData } from "@/lib/missions/load";
 import { signAvatarUrls } from "@/lib/profile/avatars";
 import { createClient } from "@/lib/supabase/server";
@@ -185,7 +192,11 @@ export const getServerNow = cache(loadServerNow);
 async function loadMalusTypes(): Promise<MalusType[]> {
   "use cache: private";
   cacheLife({ stale: 60 });
-  return listMalusTypesCore(await createClient());
+  try {
+    return await listMalusTypesCore(await createClient());
+  } catch {
+    return [];
+  }
 }
 
 /** The malus catalog, ordered (Home rules, Malus tab). */
@@ -235,3 +246,12 @@ async function loadMyMalus(): Promise<MyMalusRow[]> {
 
 /** The caller's own malus, newest first (Malus tab). */
 export const getMyMalus = cache(loadMyMalus);
+
+async function loadMyMalusPenalties(): Promise<MyMalusPenaltyRow[]> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  return myMalusPenaltiesCore(await createClient());
+}
+
+/** The caller's own penalties, newest first (Malus tab). */
+export const getMyMalusPenalties = cache(loadMyMalusPenalties);

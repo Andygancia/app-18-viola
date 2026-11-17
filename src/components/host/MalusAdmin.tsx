@@ -18,6 +18,8 @@ export type MalusRowData = {
   status: MalusStatus;
   createdAt: string;
   contestedAt: string | null;
+  /** Penalty this report caused: who pays it and how much (null when none). */
+  penaltyTo: string | null;
 };
 
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
@@ -46,7 +48,10 @@ function Row({ r }: { r: MalusRowData }) {
         {r.status === "contested" || r.status === "active" ? (
           <MalusReviewButtons id={r.id} status={r.status} />
         ) : (
-          <span className="text-zinc-600">{malusStatusLabel(r.status)}</span>
+          <span className="text-zinc-600">
+            {malusStatusLabel(r.status)}
+            {r.penaltyTo ? ` · penalità ${formatMalusPoints(r.points)} a ${r.penaltyTo}` : ""}
+          </span>
         )}
       </div>
     </li>
@@ -65,7 +70,8 @@ export function MalusAdmin({
   warnSavedEvenings: boolean;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [typeId, setTypeId] = useState(String(types[0]?.id ?? ""));
+  const [pickedTypeId, setTypeId] = useState("");
+  const typeId = types.some((t) => String(t.id) === pickedTypeId) ? pickedTypeId : String(types[0]?.id ?? "");
   const [note, setNote] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);

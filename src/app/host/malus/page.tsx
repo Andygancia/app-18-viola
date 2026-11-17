@@ -41,6 +41,12 @@ async function MalusPageContent() {
           status: r.status,
           createdAt: r.created_at,
           contestedAt: r.contested_at,
+          penaltyTo:
+            r.status === "annulled" && r.reporter_name !== null
+              ? guestLabel(r.reporter_name, r.reporter_nickname)
+              : r.status === "confirmed"
+                ? guestLabel(r.target_name, r.target_nickname)
+                : null,
         }))}
         warnSavedEvenings={warnSaved}
       />

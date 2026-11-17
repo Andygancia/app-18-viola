@@ -244,6 +244,25 @@ $$;
 revoke execute on function public.my_malus() from public, anon;
 grant execute on function public.my_malus() to authenticated;
 
+-- my_malus_penalties(): le penalita' dell'invitato (segnalazione respinta / contestazione respinta),
+-- senza mai esporre l'altra parte.
+create function public.my_malus_penalties()
+returns table (id bigint, title text, points int, reason text, created_at timestamptz)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select pe.id, r.title, pe.points, pe.reason, pe.created_at
+  from public.malus_penalties pe
+  join public.malus_reports r on r.id = pe.report_id
+  where pe.user_id = auth.uid()
+  order by pe.created_at desc, pe.id desc;
+$$;
+
+revoke execute on function public.my_malus_penalties() from public, anon;
+grant execute on function public.my_malus_penalties() to authenticated;
+
 -- leaderboard(): ridefinita da 0023, stessa firma; punti = missioni + bonus - malus - penalita'.
 create or replace function public.leaderboard()
 returns table (user_id uuid, display_name text, nickname text, avatar_path text, points int, completed int)

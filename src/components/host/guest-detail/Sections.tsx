@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { GuestDetail } from "@/lib/guests/detail";
 import { missionCardLabel } from "@/lib/guests/detail";
-import { formatMalusPoints, malusStatusLabel } from "@/lib/malus/notice";
+import { formatMalusPoints, malusPenaltyText, malusStatusLabel } from "@/lib/malus/notice";
 import { OUTCOME_TEXT } from "@/lib/missions/detail";
 import type { MissionCard } from "@/lib/missions/load";
 import { Empty, Section } from "./Section";
@@ -80,7 +80,7 @@ export function PointsSection({ d, actions, renderBonusActions, renderMalusActio
         </ul>
       )}
       <h3 className="text-sm font-semibold text-zinc-700">Malus</h3>
-      {d.malus.length === 0 ? (
+      {d.malus.length === 0 && d.malusPenalties.length === 0 ? (
         <Empty>Nessun malus.</Empty>
       ) : (
         <ul className="divide-y divide-zinc-200 text-sm">
@@ -92,6 +92,13 @@ export function PointsSection({ d, actions, renderBonusActions, renderMalusActio
                 <span className="text-zinc-500">({malusStatusLabel(m.status)})</span>
               </span>
               {renderMalusActions?.(m)}
+            </li>
+          ))}
+          {d.malusPenalties.map((p) => (
+            <li key={`p${p.id}`} className="py-1.5">
+              <span className="min-w-0 break-words">
+                {malusPenaltyText(p)} · {fmt.format(new Date(p.created_at))}
+              </span>
             </li>
           ))}
         </ul>

@@ -227,6 +227,28 @@ describe("malus sql", () => {
     expect(await points(anna)).toBe(-20);
   });
 
+  it("my_malus_penalties: each side sees only its own penalty, nothing about the other party", async () => {
+    // false report: anna reports bruno, annulled -> anna penalised
+    await anna.client.rpc("report_malus", { p_target: bruno.id, p_malus_type: t });
+    const first = await firstReportId();
+    await admin.rpc("review_malus", { p_report: first, p_decision: "annul" });
+    // rejected contest: bruno reports carla, carla contests, host confirms -> carla penalised
+    await bruno.client.rpc("report_malus", { p_target: carla.id, p_malus_type: t });
+    const { data: second } = await admin.from("malus_reports").select("id").eq("target_id", carla.id).single();
+    await carla.client.rpc("contest_malus", { p_report: second!.id });
+    await admin.rpc("review_malus", { p_report: second!.id, p_decision: "confirm" });
+
+    const a = await anna.client.rpc("my_malus_penalties");
+    expect(a.error).toBeNull();
+    expect(a.data).toHaveLength(1);
+    expect(a.data[0]).toMatchObject({ title: "Telefono a tavola", points: 10, reason: "false_report" });
+    expect(Object.keys(a.data[0]).sort()).toEqual(["created_at", "id", "points", "reason", "title"]);
+    const c = await carla.client.rpc("my_malus_penalties");
+    expect(c.data).toHaveLength(1);
+    expect(c.data[0]).toMatchObject({ points: 10, reason: "rejected_contest" });
+    expect((await bruno.client.rpc("my_malus_penalties")).data).toEqual([]);
+  });
+
   it("guests can read the catalog but not write it", async () => {
     const { data } = await anna.client.from("malus_types").select("id, title");
     expect(data).toHaveLength(1);

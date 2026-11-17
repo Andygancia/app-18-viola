@@ -2,8 +2,8 @@
 
 import { contestMalus } from "@/app/(guest)/malus/actions";
 import { useSafeTransition } from "@/lib/client/safe-action";
-import type { MyMalusRow } from "@/lib/malus/manage";
-import { formatMalusPoints, malusStatusLabel } from "@/lib/malus/notice";
+import type { MyMalusPenaltyRow, MyMalusRow } from "@/lib/malus/manage";
+import { formatMalusPoints, malusPenaltyText, malusStatusLabel } from "@/lib/malus/notice";
 import { useState } from "react";
 
 const timeFmt = new Intl.DateTimeFormat("it-IT", {
@@ -58,16 +58,32 @@ function Row({ m, canContest }: { m: MyMalusRow; canContest: boolean }) {
 }
 
 /** The caller's own malus, newest first (as returned by my_malus). */
-export function MalusList({ items, canContest }: { items: MyMalusRow[]; canContest: boolean }) {
+export function MalusList({
+  items,
+  penalties = [],
+  canContest,
+}: {
+  items: MyMalusRow[];
+  penalties?: MyMalusPenaltyRow[];
+  canContest: boolean;
+}) {
   return (
     <section className="vv-card flex flex-col gap-1">
       <h2 className="vv-label">I miei malus</h2>
-      {items.length === 0 ? (
+      {items.length === 0 && penalties.length === 0 ? (
         <p className="text-sm text-vv-text2">Nessun malus, bravo!</p>
       ) : (
         <ul className="flex flex-col divide-y divide-[#2c1f3d]">
           {items.map((m) => (
             <Row key={m.id} m={m} canContest={canContest} />
+          ))}
+          {penalties.map((p) => (
+            <li key={`p${p.id}`} className="flex flex-col gap-1 py-3">
+              <span className="break-words text-[15px] font-medium text-vv-ko">{malusPenaltyText(p)}</span>
+              <span className="font-vv-mono text-[11px] tracking-[0.5px] text-vv-text2">
+                {timeFmt.format(new Date(p.created_at))}
+              </span>
+            </li>
           ))}
         </ul>
       )}

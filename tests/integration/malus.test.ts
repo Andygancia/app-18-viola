@@ -8,6 +8,7 @@ import {
   malusTotalsCore,
   mapMalusError,
   myMalusCore,
+  myMalusPenaltiesCore,
   reportMalusCore,
   reviewMalusCore,
   upsertMalusTypeCore,
@@ -145,5 +146,16 @@ describe("malus core", () => {
     await reviewMalusCore(admin, r5.id, "annul");
     expect(await malusTotalsCore(admin, bruno.id)).toEqual({ received: 10, penalties: 10 });
     expect(await malusTotalsCore(admin, anna.id)).toEqual({ received: 0, penalties: 5 });
+  });
+
+  it("myMalusPenaltiesCore lists only the caller's own penalties", async () => {
+    const t = await addType("Dieci", 10);
+    await reportMalusCore(anna.client, bruno.id, t);
+    const [r] = await myMalusCore(bruno.client);
+    await reviewMalusCore(admin, r.id, "annul");
+    expect(await myMalusPenaltiesCore(anna.client)).toMatchObject([
+      { title: "Dieci", points: 10, reason: "false_report" },
+    ]);
+    expect(await myMalusPenaltiesCore(bruno.client)).toEqual([]);
   });
 });

@@ -119,6 +119,25 @@ describe("loadGuestDetail", () => {
   });
 });
 
+describe("loadGuestDetail malus penalties", () => {
+  beforeEach(resetDb);
+
+  it("lists penalties with the report title", async () => {
+    const host = await createGuest("host", { host: true });
+    const anna = await createGuest("anna");
+    const bruno = await createGuest("bruno");
+    await setPhase("missions");
+    const { data: t } = await admin.from("malus_types").insert({ title: "Telefono a tavola", points: 10 }).select("id").single();
+    await anna.client.rpc("report_malus", { p_target: bruno.id, p_malus_type: t!.id });
+    const { data: r } = await admin.from("malus_reports").select("id").single();
+    await admin.rpc("review_malus", { p_report: r!.id, p_decision: "annul" });
+    const d = await loadGuestDetail(admin, host.client, anna.id);
+    expect(d!.malus).toEqual([]);
+    expect(d!.malusPenalties).toMatchObject([{ points: 10, reason: "false_report", title: "Telefono a tavola" }]);
+    expect((await loadGuestDetail(admin, host.client, bruno.id))!.malusPenalties).toEqual([]);
+  });
+});
+
 describe("moveGuestToGroupCore", () => {
   beforeEach(resetDb);
 

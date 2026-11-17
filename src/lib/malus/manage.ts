@@ -42,6 +42,16 @@ export type MyMalusRow = {
   created_at: string;
 };
 
+export type MalusPenaltyReason = "false_report" | "rejected_contest";
+
+export type MyMalusPenaltyRow = {
+  id: number;
+  title: string;
+  points: number;
+  reason: MalusPenaltyReason;
+  created_at: string;
+};
+
 export type MalusReportRow = MyMalusRow & {
   target_id: string;
   target_name: string;
@@ -134,6 +144,12 @@ export async function myMalusCore(client: SupabaseClient): Promise<MyMalusRow[]>
   const { data, error } = await client.rpc("my_malus");
   if (error) throw new Error(error.message);
   return (data ?? []) as MyMalusRow[];
+}
+
+export async function myMalusPenaltiesCore(client: SupabaseClient): Promise<MyMalusPenaltyRow[]> {
+  const { data, error } = await client.rpc("my_malus_penalties");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MyMalusPenaltyRow[];
 }
 
 export async function hostAssignMalusCore(
