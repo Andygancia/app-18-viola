@@ -2,7 +2,9 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { cache } from "react";
 import type { LeaderboardRow } from "@/lib/leaderboard";
-import { listMalusTypesCore, type MalusType } from "@/lib/malus/manage";
+import { guestLabel } from "@/lib/profile/label";
+import { signedAvatarUrls } from "@/lib/profile/signed-avatar";
+import { listMalusTypesCore, myMalusCore, type MalusType, type MyMalusRow } from "@/lib/malus/manage";
 import { loadMissions, type MissionData } from "@/lib/missions/load";
 import { signAvatarUrls } from "@/lib/profile/avatars";
 import { createClient } from "@/lib/supabase/server";
@@ -188,3 +190,48 @@ async function loadMalusTypes(): Promise<MalusType[]> {
 
 /** The malus catalog, ordered (Home rules, Malus tab). */
 export const getMalusTypes = cache(loadMalusTypes);
+
+export type MalusTargetRow = { id: string; label: string; avatarUrl: string | null };
+
+async function loadMalusTargets(): Promise<MalusTargetRow[]> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  const user = await getAuthUser();
+  if (!user) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, display_name, nickname, avatar_path")
+    .eq("role", "guest")
+    .eq("is_host", false)
+    .is("disabled_at", null)
+    .neq("id", user.id)
+    .order("display_name");
+  const guests = (data ?? []) as {
+    id: string;
+    display_name: string;
+    nickname: string | null;
+    avatar_path: string | null;
+  }[];
+  const urls = await signedAvatarUrls(
+    supabase,
+    guests.flatMap((g) => (g.avatar_path ? [g.avatar_path] : [])),
+  );
+  return guests.map((g) => ({
+    id: g.id,
+    label: guestLabel(g.display_name, g.nickname),
+    avatarUrl: g.avatar_path ? (urls.get(g.avatar_path) ?? null) : null,
+  }));
+}
+
+/** Guests the caller may report (Malus tab). */
+export const getMalusTargets = cache(loadMalusTargets);
+
+async function loadMyMalus(): Promise<MyMalusRow[]> {
+  "use cache: private";
+  cacheLife({ stale: 60 });
+  return myMalusCore(await createClient());
+}
+
+/** The caller's own malus, newest first (Malus tab). */
+export const getMyMalus = cache(loadMyMalus);
