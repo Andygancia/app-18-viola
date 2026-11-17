@@ -272,9 +272,8 @@ describe("notifications", () => {
 
   it("auto approve does not notify", async () => {
     const { guests } = await setup(2);
-    await admin.from("event_settings").update({ auto_approve: true }).eq("id", 1);
     await setPhase("missions");
-    const m = await mission({ requires_photo: false });
+    const m = await mission({ requires_photo: false, auto_approve: true });
     const a = await assign({ mission_id: m, user_id: guests[0].id });
     const res = await createSubmissionCore(guests[0].client, guests[0].id, {
       assignmentId: a,

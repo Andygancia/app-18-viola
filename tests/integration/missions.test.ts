@@ -135,11 +135,16 @@ describe("submissions", () => {
     const gb = guests.find((g) => g.id === b)!;
     const { data: asg } = await admin
       .from("assignments")
-      .select("id")
+      .select("id, mission_id")
       .eq("group_id", gid)
       .limit(1)
       .single();
-    return { ga, gb, assignmentId: asg!.id as number };
+    return { ga, gb, assignmentId: asg!.id as number, missionId: asg!.mission_id as number };
+  }
+
+  async function setMissionAutoApprove(missionId: number) {
+    const { error } = await admin.from("missions").update({ auto_approve: true }).eq("id", missionId);
+    if (error) throw error;
   }
 
   it("group submission visible to all members", async () => {
@@ -160,8 +165,8 @@ describe("submissions", () => {
   });
 
   it("auto approve marks submission approved", async () => {
-    const { ga, assignmentId } = await groupAssignment();
-    await admin.from("event_settings").update({ auto_approve: true }).eq("id", 1);
+    const { ga, assignmentId, missionId } = await groupAssignment();
+    await setMissionAutoApprove(missionId);
     const { data, error } = await ga.client
       .from("submissions")
       .insert({ assignment_id: assignmentId, submitted_by: ga.id, status: "rejected" })
@@ -172,9 +177,32 @@ describe("submissions", () => {
     expect(data?.reviewed_at).not.toBeNull();
   });
 
-  it("core returns the stored status: approved with auto approve", async () => {
+  it("global auto approve no longer approves", async () => {
     const { ga, assignmentId } = await groupAssignment();
     await admin.from("event_settings").update({ auto_approve: true }).eq("id", 1);
+    const { data, error } = await ga.client
+      .from("submissions")
+      .insert({ assignment_id: assignmentId, submitted_by: ga.id })
+      .select("status")
+      .single();
+    expect(error).toBeNull();
+    expect(data?.status).toBe("pending");
+  });
+
+  it("turning mission auto approve on leaves pending proofs pending", async () => {
+    const { ga, assignmentId, missionId } = await groupAssignment();
+    const { error } = await ga.client
+      .from("submissions")
+      .insert({ assignment_id: assignmentId, submitted_by: ga.id });
+    expect(error).toBeNull();
+    await setMissionAutoApprove(missionId);
+    const { data } = await admin.from("submissions").select("status").eq("assignment_id", assignmentId);
+    expect(data).toEqual([{ status: "pending" }]);
+  });
+
+  it("core returns the stored status: approved with auto approve", async () => {
+    const { ga, assignmentId, missionId } = await groupAssignment();
+    await setMissionAutoApprove(missionId);
     const id = crypto.randomUUID();
     expect(
       await createSubmissionCore(ga.client, ga.id, { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` }),
@@ -190,8 +218,8 @@ describe("submissions", () => {
   });
 
   it("core treats a retry with the same submission id as success (lost response)", async () => {
-    const { ga, gb, assignmentId } = await groupAssignment();
-    await admin.from("event_settings").update({ auto_approve: true }).eq("id", 1);
+    const { ga, gb, assignmentId, missionId } = await groupAssignment();
+    await setMissionAutoApprove(missionId);
     const id = crypto.randomUUID();
     const input = { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` };
     expect(await createSubmissionCore(ga.client, ga.id, input)).toEqual({ ok: true, status: "approved" });
