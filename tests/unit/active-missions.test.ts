@@ -106,6 +106,14 @@ describe("missionCounters", () => {
     expect(missionCounters(list, now)).toEqual({ inCorso: 2, fatte: 2, inRevisione: 1 });
   });
 
+  it("counts a duel as fatte only when won", () => {
+    const list = [
+      card(1, { status: "approved", kind: "duel", duel: { opponent: "B", outcome: "won" } }),
+      card(2, { status: "approved", kind: "duel", duel: { opponent: "C", outcome: "lost" } }),
+    ];
+    expect(missionCounters(list, now).fatte).toBe(1);
+  });
+
   it("is all zero without missions", () => {
     expect(missionCounters([], now)).toEqual({ inCorso: 0, fatte: 0, inRevisione: 0 });
   });

@@ -32,7 +32,7 @@ export function missionCounters(cards: MissionCard[], nowMs: number): MissionCou
   let fatte = 0;
   let inRevisione = 0;
   for (const m of cards) {
-    if (m.status === "approved") fatte++;
+    if (m.duel ? m.duel.outcome === "won" : m.status === "approved") fatte++;
     else if (m.status === "pending") inRevisione++;
   }
   return { inCorso: activeMissions(cards, nowMs).length, fatte, inRevisione };

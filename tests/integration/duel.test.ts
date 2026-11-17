@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { deleteGuestCore } from "@/lib/guests/manage";
 import { deleteProofCore } from "@/lib/missions/delete-proof";
+import { loadMissions } from "@/lib/missions/load";
 import { admin, createGuest, resetDb } from "./helpers";
 
 type Guest = Awaited<ReturnType<typeof createGuest>>;
@@ -275,5 +277,80 @@ describe("duel notifications and status", () => {
     const ra = await a.client.rpc("duel_status");
     expect(ra.error).toBeNull();
     expect(ra.data).toEqual([]);
+  });
+});
+
+describe("duel final fixes", () => {
+  let a: Guest;
+  let b: Guest;
+  beforeEach(async () => {
+    await resetDb();
+    const { error } = await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    if (error) throw error;
+    await createGuest("host", { host: true });
+    a = await createGuest("anna");
+    b = await createGuest("bruno");
+  });
+
+  async function reminded(userId: string): Promise<number> {
+    const { data, error } = await admin
+      .from("notifications")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("kind", "expiry_reminder");
+    if (error) throw error;
+    return data!.length;
+  }
+
+  async function nearExpiry(d: { a: number; b: number }) {
+    const { error } = await admin
+      .from("assignments")
+      .update({
+        released_at: new Date(Date.now() - 600_000).toISOString(),
+        expires_at: new Date(Date.now() + 180_000).toISOString(),
+      })
+      .in("id", [d.a, d.b]);
+    if (error) throw error;
+  }
+
+  it("the loser of a timed duel gets no expiry reminder", async () => {
+    const d = await makeDuel(await duelMission(), a.id, b.id);
+    expect((await send(a, d.a)).error).toBeNull();
+    await nearExpiry(d);
+    const { error } = await admin.rpc("send_expiry_reminders");
+    expect(error).toBeNull();
+    expect(await reminded(b.id)).toBe(0);
+  });
+
+  it("an open timed duel reminds both duellists", async () => {
+    const d = await makeDuel(await duelMission(), a.id, b.id);
+    await nearExpiry(d);
+    const { error } = await admin.rpc("send_expiry_reminders");
+    expect(error).toBeNull();
+    expect(await reminded(a.id)).toBe(1);
+    expect(await reminded(b.id)).toBe(1);
+  });
+
+  it("the survivor keeps the duel result when the opponent is deleted", async () => {
+    const d = await makeDuel(await duelMission(10), a.id, b.id);
+    expect((await send(a, d.a)).error).toBeNull();
+    await deleteGuestCore(admin, b.id);
+    const ra = await a.client.rpc("duel_status");
+    expect(ra.error).toBeNull();
+    expect(ra.data).toEqual([
+      { assignment_id: d.a, user_id: a.id, opponent_id: null, opponent_name: null, outcome: "won" },
+    ]);
+    const cards = await loadMissions(a.client, a.id);
+    expect(cards.duel[0].duel).toEqual({ opponent: "", outcome: "won" });
+    expect(cards.duel[0].pointsAwarded).toBe(10);
+  });
+
+  it("a foreign insert on a duel assignment is still refused", async () => {
+    const d = await makeDuel(await duelMission(), a.id, b.id);
+    const { error } = await b.client
+      .from("submissions")
+      .insert({ assignment_id: d.a, submitted_by: b.id, photo_path: null });
+    expect(error).not.toBeNull();
+    expect(error?.message ?? "").not.toContain("duel_lost");
   });
 });

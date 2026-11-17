@@ -45,7 +45,13 @@ async function AudienceContent() {
               title: (m.title as string | null) ?? "",
               kind: m.kind as "individual" | "group" | "duel",
               recipients:
-                m.recipients === "all" ? "Tutti" : m.recipients === "random" ? `${m.random_count ?? 1} a caso` : null,
+                m.recipients === "all"
+                  ? m.kind === "duel"
+                    ? "Tutti, a coppie"
+                    : "Tutti"
+                  : m.recipients === "random"
+                    ? `${m.random_count ?? 1} ${m.kind === "duel" ? "coppie " : ""}a caso`
+                    : null,
               audience: m.audience as Audience,
               userIds: ids,
             }}

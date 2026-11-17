@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { setMissionAudienceCore } from "@/lib/missions/audience";
 import { admin, createGuest, releaseWholePlan, resetDb } from "./helpers";
 
 type G = Awaited<ReturnType<typeof createGuest>>;
@@ -165,5 +166,20 @@ describe("duel plan release", () => {
     const id = await planRow({ mission_id: m, user_id: a.id, user2_id: b.id });
     expect(await releaseWholePlan()).toBe(0);
     expect((await row(id)).status).toBe("cancelled");
+  });
+});
+
+describe("duel audience", () => {
+  it("the host can save an audience on a duel mission", async () => {
+    await resetDb();
+    await admin.from("missions").delete().gte("id", 0);
+    const host = await createGuest("host", { host: true });
+    const a = await createGuest("Anna");
+    const b = await createGuest("Bruno");
+    const m = await mission();
+    expect(await setMissionAudienceCore(host.client, { missionId: m, audience: "only", userIds: [a.id, b.id] })).toEqual({ ok: true });
+    const { data, error } = await admin.from("mission_audience").select("user_id").eq("mission_id", m);
+    if (error) throw error;
+    expect(data!.map((r) => r.user_id as string).sort()).toEqual([a.id, b.id].sort());
   });
 });
