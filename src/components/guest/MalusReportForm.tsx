@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { reportMalus } from "@/app/(guest)/malus/actions";
 import { Avatar } from "@/components/Avatar";
+import { IconCheck } from "@/components/vv/icons";
 import { NETWORK_ERROR } from "@/lib/client/safe-action";
 import type { MalusType } from "@/lib/malus/manage";
 import { formatMalusPoints } from "@/lib/malus/notice";
@@ -68,7 +69,9 @@ export function MalusReportForm({
               <label
                 key={t.id}
                 className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 ${
-                  targetId === t.id ? "border-vv-violet bg-vv-card2" : "border-[#2c1f3d]"
+                  targetId === t.id
+                    ? "border-vv-violet bg-vv-violet/20 shadow-[0_0_12px_rgb(168_85_247/0.35)]"
+                    : "border-[#2c1f3d]"
                 }`}
               >
                 <input
@@ -80,7 +83,8 @@ export function MalusReportForm({
                   className="sr-only"
                 />
                 <Avatar url={t.avatarUrl} name={t.label} tone="vv" />
-                <span className="min-w-0 break-words text-[15px] text-vv-text">{t.label}</span>
+                <span className="min-w-0 flex-1 break-words text-[15px] text-vv-text">{t.label}</span>
+                {targetId === t.id && <IconCheck size={18} className="shrink-0 text-vv-violet" />}
               </label>
             ))}
           </div>

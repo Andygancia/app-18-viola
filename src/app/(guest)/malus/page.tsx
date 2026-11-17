@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { MalusCatalog } from "@/components/guest/MalusCatalog";
 import { MalusList } from "@/components/guest/MalusList";
@@ -57,6 +58,8 @@ async function MalusContent() {
     nickname: string | null;
     avatar_path: string | null;
   }[];
+  // signedAvatarUrls reads the clock (URL memo): opt into request-time rendering first.
+  await connection();
   const urls = await signedAvatarUrls(
     supabase,
     guests.flatMap((g) => (g.avatar_path ? [g.avatar_path] : [])),
