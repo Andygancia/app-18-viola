@@ -69,7 +69,8 @@ export async function resetDb(): Promise<void> {
         public.guest_pins, public.login_attempts,
         public.notifications, public.push_subscriptions,
         public.saved_evenings, public.saved_evening_guests, public.mission_audience,
-        public.bonus_points, public.mission_plan, public.duels restart identity cascade`);
+        public.bonus_points, public.mission_plan, public.duels,
+        public.malus_types, public.malus_reports, public.malus_penalties restart identity cascade`);
     await pg.query("delete from auth.users");
     await pg.query(readFileSync(path.resolve("supabase/seed.sql"), "utf8"));
   } finally {
