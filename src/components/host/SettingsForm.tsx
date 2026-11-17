@@ -7,7 +7,6 @@ type Settings = {
   individual_per_player: number;
   group_size: number;
   max_songs_per_guest: number;
-  auto_approve: boolean;
   leaderboard_visible: boolean;
 };
 
@@ -22,7 +21,6 @@ export function SettingsForm({ settings }: { settings: Settings }) {
       individualPerPlayer: Number(fd.get("individualPerPlayer")),
       groupSize: Number(fd.get("groupSize")),
       maxSongsPerGuest: Number(fd.get("maxSongsPerGuest")),
-      autoApprove: fd.get("autoApprove") === "on",
       leaderboardVisible: fd.get("leaderboardVisible") === "on",
     };
     start(async () => {
@@ -54,10 +52,6 @@ export function SettingsForm({ settings }: { settings: Settings }) {
       <label className={label}>
         Canzoni massime per invitato
         <input name="maxSongsPerGuest" type="number" min={1} step={1} defaultValue={settings.max_songs_per_guest} className={field} />
-      </label>
-      <label className="flex items-center gap-2 text-zinc-900">
-        <input name="autoApprove" type="checkbox" defaultChecked={settings.auto_approve} />
-        Approva automaticamente le prove
       </label>
       <label className="flex items-center gap-2 text-zinc-900">
         <input name="leaderboardVisible" type="checkbox" defaultChecked={settings.leaderboard_visible} />

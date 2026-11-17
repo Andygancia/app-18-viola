@@ -89,7 +89,6 @@ export async function updateSettings(
     individualPerPlayer: number;
     groupSize: number;
     maxSongsPerGuest: number;
-    autoApprove: boolean;
     leaderboardVisible: boolean;
   }>,
 ): Promise<void> {
@@ -109,7 +108,6 @@ export async function updateSettings(
     }
     row[column] = value;
   }
-  if (patch.autoApprove !== undefined) row.auto_approve = patch.autoApprove;
   if (patch.leaderboardVisible !== undefined) row.leaderboard_visible = patch.leaderboardVisible;
 
   if (Object.keys(row).length === 0) return;
@@ -144,12 +142,25 @@ export async function setPhase(
   revalidatePath("/home");
 }
 
-export async function upsertMission(input: MissionInput): Promise<void> {
+export async function upsertMission(
+  input: MissionInput & { audience?: { audience: Audience; userIds: string[] } },
+): Promise<{ id: number; audienceError?: true }> {
   const { supabase } = await requireHostForAction();
-  const res = await upsertMissionCore(supabase, input, createAdminClient());
+  const { audience, ...mission } = input;
+  const res = await upsertMissionCore(supabase, mission, createAdminClient());
   if (!res.ok) fail(res.error);
+  let audienceError: true | undefined;
+  if (audience && mission.kind !== "specific") {
+    try {
+      const set = await setMissionAudienceCore(supabase, { missionId: res.id, ...audience });
+      if (!set.ok) audienceError = true;
+    } catch {
+      audienceError = true;
+    }
+  }
   revalidatePath("/host/missions");
   revalidatePath("/home");
+  return audienceError ? { id: res.id, audienceError } : { id: res.id };
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -293,7 +304,7 @@ export async function setMissionAudience(input: {
 }): Promise<{ ok: true } | { ok: false; error: "invalid" | "not_found" }> {
   const { supabase } = await requireHostForAction();
   const result = await setMissionAudienceCore(supabase, input);
-  revalidatePath("/host/missions/audience");
+  revalidatePath("/host/missions");
   return result;
 }
 

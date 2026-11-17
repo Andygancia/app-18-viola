@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type SubmissionError = "already_submitted" | "phase_closed" | "expired" | "inactive" | "duel_lost" | "unknown";
 export type SubmissionStatus = "approved" | "pending";
-/** On success, `status` is what the database stored (the auto_approve trigger decides it). */
+/** On success, `status` is what the database stored (the per-mission auto_approve trigger decides it). */
 export type SubmissionResult =
   | { ok: true; status: SubmissionStatus }
   | { ok: false; error: SubmissionError };

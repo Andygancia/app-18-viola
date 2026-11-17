@@ -13,6 +13,8 @@ export type MissionInput = {
   deadlineAt?: string | null;
   recipients?: "normal" | "all" | "random";
   randomCount?: number | null;
+  /** Per-mission approval; omitted on update keeps the stored value. Duels are always approved. */
+  autoApprove?: boolean;
 };
 
 export type UpsertResult = { ok: true; id: number } | { ok: false; error: "invalid" };
@@ -65,7 +67,10 @@ export async function upsertMissionCore(
     }
   }
 
-  const row = {
+  if (input.autoApprove !== undefined && typeof input.autoApprove !== "boolean") return invalid;
+  const isDuel = input.kind === "duel";
+
+  const row: Record<string, unknown> = {
     kind: input.kind,
     title,
     description,
@@ -78,6 +83,8 @@ export async function upsertMissionCore(
     recipients,
     random_count: randomCount,
   };
+  if (isDuel) row.auto_approve = false;
+  else if (input.autoApprove !== undefined) row.auto_approve = input.autoApprove;
 
   let id: number;
   let previousTarget: string | null = null;
@@ -92,7 +99,7 @@ export async function upsertMissionCore(
     if (error) throw new Error(error.message);
     id = input.id;
   } else {
-    const { data, error } = await client.from("missions").insert(row).select("id").single();
+    const { data, error } = await client.from("missions").insert({ auto_approve: false, ...row }).select("id").single();
     if (error) throw new Error(error.message);
     id = data.id as number;
   }

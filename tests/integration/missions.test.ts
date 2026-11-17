@@ -330,6 +330,68 @@ describe("host mission management", () => {
     expect(await upsertMissionCore(admin, { ...base, kind: "specific" })).toEqual({ ok: false, error: "invalid" });
   });
 
+  describe("auto approve", () => {
+    const individual = {
+      kind: "individual" as const,
+      title: "Auto",
+      description: "",
+      points: 5,
+      requiresPhoto: true,
+      active: true,
+    };
+    async function autoApproveOf(id: number): Promise<boolean> {
+      const { data, error } = await admin.from("missions").select("auto_approve").eq("id", id).single();
+      if (error) throw error;
+      return data.auto_approve as boolean;
+    }
+
+    it("stores auto approve on create and keeps it when omitted on update", async () => {
+      const res = await upsertMissionCore(admin, { ...individual, autoApprove: true });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(await autoApproveOf(res.id)).toBe(true);
+      expect((await upsertMissionCore(admin, { ...individual, id: res.id, title: "Auto 2" })).ok).toBe(true);
+      expect(await autoApproveOf(res.id)).toBe(true);
+      await upsertMissionCore(admin, { ...individual, id: res.id, autoApprove: false });
+      expect(await autoApproveOf(res.id)).toBe(false);
+    });
+
+    it("new mission defaults to manual approval", async () => {
+      const res = await upsertMissionCore(admin, individual);
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(await autoApproveOf(res.id)).toBe(false);
+    });
+
+    it("duel never stores auto approve", async () => {
+      const res = await upsertMissionCore(admin, {
+        ...individual,
+        kind: "duel",
+        requiresPhoto: false,
+        recipients: "all",
+        autoApprove: true,
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(await autoApproveOf(res.id)).toBe(false);
+    });
+
+    it("rejects a non-boolean auto approve", async () => {
+      expect(await upsertMissionCore(admin, { ...individual, autoApprove: "yes" as never })).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    });
+
+    it("a host client can save auto approve", async () => {
+      const host = await createGuest("hostAA", { host: true });
+      const res = await upsertMissionCore(host.client, { ...individual, autoApprove: true });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(await autoApproveOf(res.id)).toBe(true);
+    });
+  });
+
   it("upsert accepts duel missions", async () => {
     await setup();
     const duel = {
