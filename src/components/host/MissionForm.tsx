@@ -42,6 +42,7 @@ export function MissionForm({
   const deadlineRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [pending, start] = useTransition();
   const isNew = mission.id === undefined;
   const [recipients, setRecipients] = useState(mission.recipients ?? "normal");
@@ -112,6 +113,7 @@ export function MissionForm({
         setAudienceError(res.audienceError === true);
         setSavedAsNew(isNew);
         setSaved(res.audienceError !== true);
+        if (res.audienceError !== true) setDirty(false);
         if (isNew && res.audienceError !== true) onCreated?.();
         if (isNew) {
           form.reset();
@@ -133,6 +135,7 @@ export function MissionForm({
     <form
       onSubmit={onSubmit}
       onChange={() => {
+        setDirty(true);
         if (saved) setSaved(false);
         if (audienceError) setAudienceError(false);
       }}
@@ -269,17 +272,19 @@ export function MissionForm({
             Annulla
           </button>
         )}
-        <button
-          type="submit"
-          disabled={pending}
-          className={
-            onCancel
-              ? "flex-1 rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
-              : "self-start rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
-          }
-        >
-          {pending ? "Salvo..." : "Salva"}
-        </button>
+        {(isNew || dirty || pending) && (
+          <button
+            type="submit"
+            disabled={pending}
+            className={
+              onCancel
+                ? "flex-1 rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+                : "self-start rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+            }
+          >
+            {pending ? "Salvo..." : "Salva"}
+          </button>
+        )}
         {extraAction}
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
