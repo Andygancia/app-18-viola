@@ -2,7 +2,7 @@ import { guestLabel } from "@/lib/profile/label";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
-import { MissionForm } from "@/components/host/MissionForm";
+import { NewMissionDialog } from "@/components/host/NewMissionDialog";
 import { MissionsTable } from "@/components/host/MissionsTable";
 import type { Audience } from "@/lib/missions/audience";
 
@@ -66,22 +66,6 @@ async function MissionsContent({
           </p>
         </section>
       )}
-      <MissionForm
-        key={`new-${kind}`}
-        mission={{
-          kind,
-          title: "",
-          description: "",
-          points: 10,
-          requires_photo: true,
-          target_user_id: null,
-          active: true,
-          auto_approve: false,
-          audience: "all",
-          audience_user_ids: [],
-        }}
-        guests={guestList}
-      />
       <MissionsTable
         key={kind}
         missions={(missions ?? []).map((m) => {
@@ -105,6 +89,7 @@ async function MissionsContent({
           };
         })}
         guests={guestList}
+        headerAction={<NewMissionDialog kind={kind} guests={guestList} />}
       />
     </>
   );

@@ -10,9 +10,11 @@ type Guest = { id: string; display_name: string };
 export function MissionsTable({
   missions,
   guests,
+  headerAction,
 }: {
   missions: (Mission & { id: number })[];
   guests: Guest[];
+  headerAction?: React.ReactNode;
 }) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
 
@@ -27,7 +29,10 @@ export function MissionsTable({
 
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3">
-      <h2 className="font-semibold text-zinc-900">Missioni create</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold text-zinc-900">Missioni create</h2>
+        {headerAction}
+      </div>
       {missions.length === 0 ? (
         <p className="text-sm text-zinc-600">Nessuna missione.</p>
       ) : (

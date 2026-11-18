@@ -28,10 +28,14 @@ export function MissionForm({
   mission,
   guests,
   embedded = false,
+  onCreated,
+  onCancel,
 }: {
   mission: Mission;
   guests: { id: string; display_name: string }[];
   embedded?: boolean;
+  onCreated?: () => void;
+  onCancel?: () => void;
 }) {
   const deadlineRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +110,7 @@ export function MissionForm({
         setAudienceError(res.audienceError === true);
         setSavedAsNew(isNew);
         setSaved(res.audienceError !== true);
+        if (isNew && res.audienceError !== true) onCreated?.();
         if (isNew) {
           form.reset();
           setRecipients("normal");
@@ -251,18 +256,34 @@ export function MissionForm({
           onToggle={toggle}
         />
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-start rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
-      >
-        {pending ? "Salvo..." : "Salva"}
-      </button>
+      <div className="flex gap-2">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={pending}
+            className="flex-1 rounded-xl border border-zinc-300 px-4 py-2 disabled:opacity-50"
+          >
+            Annulla
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={pending}
+          className={
+            onCancel
+              ? "flex-1 rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+              : "self-start rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+          }
+        >
+          {pending ? "Salvo..." : "Salva"}
+        </button>
+      </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {audienceError && (
         <p role="alert" className="text-sm text-red-700">
           {savedAsNew
-            ? "Missione creata, ma chi la riceve non è stato salvato: sistemalo nella sua scheda qui sotto."
+            ? "Missione creata, ma chi la riceve non è stato salvato: sistemalo nella sua riga in tabella."
             : "Missione salvata, ma non sono riuscito a salvare chi la riceve. Riprova."}
         </p>
       )}
