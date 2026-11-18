@@ -49,7 +49,7 @@ async function HostLeaderboardContent({
               Esci
             </Link>
           </div>
-          <Podium rows={rows} size="large" animate />
+          <Podium rows={rows} size="large" />
         </div>
       </div>
     );

@@ -50,7 +50,7 @@ async function LeaderboardContent() {
         <p className="text-vv-text2">Nessun invitato in classifica.</p>
       ) : (
         <LeaderboardReveal>
-          <Podium rows={withUrls} currentUserId={user?.id} animate />
+          <Podium rows={withUrls} currentUserId={user?.id} />
         </LeaderboardReveal>
       )}
     </>
