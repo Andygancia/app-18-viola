@@ -105,6 +105,22 @@ export function CommandField({
     syncScroll();
   }
 
+  // The menu is gone after a pointerdown choice, so on iPhone the synthesized click would land on
+  // whatever sits underneath (another field, a checkbox, Salva): drop that one click.
+  function swallowNextClick() {
+    const swallow = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      stop();
+    };
+    const stop = () => {
+      document.removeEventListener("click", swallow, true);
+      clearTimeout(timer);
+    };
+    document.addEventListener("click", swallow, true);
+    const timer = setTimeout(stop, 500);
+  }
+
   function onKeyDown(e: React.KeyboardEvent<Field>) {
     if (!menu || e.nativeEvent.isComposing) return;
     const count = menu.items.length;
@@ -112,7 +128,7 @@ export function CommandField({
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;
       setMenu({ ...menu, active: (menu.active + step + count) % count });
-    } else if (e.key === "Enter" || e.key === "Tab") {
+    } else if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
       e.preventDefault();
       choose(menu.items[menu.active]);
     } else if (e.key === "Escape") {
@@ -142,7 +158,11 @@ export function CommandField({
     onClick: refreshMenu,
     onScroll: syncScroll,
     onKeyDown,
-    onBlur: () => setMenu(null),
+    onBlur: () => {
+      setMenu(null);
+      // Inputs reset their horizontal scroll on blur, and Safari may not fire a scroll event.
+      requestAnimationFrame(syncScroll);
+    },
     role: "combobox",
     "aria-autocomplete": "list" as const,
     "aria-expanded": menu !== null,
@@ -200,7 +220,9 @@ export function CommandField({
               // Chosen on press so the field never loses focus (desktop click and iPhone tap).
               onPointerDown={(e) => {
                 e.preventDefault();
-                if (e.button === 0) choose(c);
+                if (e.button !== 0) return;
+                choose(c);
+                swallowNextClick();
               }}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setMenu({ ...menu, active: i })}

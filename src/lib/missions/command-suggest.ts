@@ -5,7 +5,7 @@ import { MISSION_COMMANDS, type MissionCommand } from "@/lib/missions/commands";
  * whitespace, followed only by `[a-z-]` characters up to the caret. Null when there is none.
  */
 export function findCommandQuery(text: string, caret: number): { start: number; query: string } | null {
-  const match = /(^|\s)\/([a-z-]*)$/.exec(text.slice(0, caret));
+  const match = /(^|\s)\/([a-z-]*)$/i.exec(text.slice(0, caret));
   if (!match) return null;
   return { start: match.index + match[1].length, query: match[2] };
 }

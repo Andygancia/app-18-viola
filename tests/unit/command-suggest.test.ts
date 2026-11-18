@@ -25,6 +25,10 @@ describe("findCommandQuery", () => {
   it("only looks up to the caret", () => {
     expect(findCommandQuery("ciao /persona", 8)).toEqual({ start: 5, query: "pe" });
   });
+  it("accepts uppercase letters (iOS auto-capitalisation)", () => {
+    expect(findCommandQuery("/P", 2)).toEqual({ start: 0, query: "P" });
+    expect(filterCommands("P").map((c) => c.token)).toEqual(["/persona-random"]);
+  });
   it("returns null for characters outside [a-z-]", () => {
     expect(findCommandQuery("/pe1", 4)).toBeNull();
   });
