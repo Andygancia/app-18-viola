@@ -3,8 +3,7 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { IconLock } from "@/components/vv/icons";
-import { LeaderboardReveal } from "@/components/vv/LeaderboardReveal";
-import { Podium } from "@/components/vv/Podium";
+import { GuestLeaderboard } from "@/components/vv/GuestLeaderboard";
 import type { MissionData } from "@/lib/missions/load";
 import { countMissionProgress } from "@/lib/missions/progress";
 import {
@@ -49,9 +48,7 @@ async function LeaderboardContent() {
         // No intro without a podium: it shows once players are in the ranking.
         <p className="text-vv-text2">Nessun invitato in classifica.</p>
       ) : (
-        <LeaderboardReveal>
-          <Podium rows={withUrls} currentUserId={user?.id} />
-        </LeaderboardReveal>
+        <GuestLeaderboard rows={withUrls} currentUserId={user?.id} />
       )}
     </>
   );

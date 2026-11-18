@@ -20,10 +20,12 @@ const DOTS: { left: number; top: number; delay: number }[] = [
 /**
  * One-time "CLASSIFICA SBLOCCATA" intro (per device, `vv18-leaderboard-revealed`), then the
  * children. Already revealed: the children render straight away (server HTML included). The
- * children are not mounted during the intro, so the podium plays its entrance right after it.
+ * children are not mounted during the intro, so they start right after it. `fresh` is true only
+ * once the intro of this mount has closed (the cue for the reveal to run).
  */
-export function LeaderboardReveal({ children }: { children: ReactNode }) {
+export function LeaderboardReveal({ children }: { children: (fresh: boolean) => ReactNode }) {
   const [intro, setIntro] = useState(false);
+  const [fresh, setFresh] = useState(false);
   // Decided once per mount (StrictMode re-runs effects; the key is already set by then).
   const decided = useRef(false);
 
@@ -38,18 +40,23 @@ export function LeaderboardReveal({ children }: { children: ReactNode }) {
     setIntro(true);
   }, []);
 
+  const closeIntro = () => {
+    setIntro(false);
+    setFresh(true);
+  };
+
   useEffect(() => {
     if (!intro) return;
-    const t = setTimeout(() => setIntro(false), REVEAL_MS);
+    const t = setTimeout(closeIntro, REVEAL_MS);
     return () => clearTimeout(t);
   }, [intro]);
 
-  if (!intro) return <>{children}</>;
+  if (!intro) return <>{children(fresh)}</>;
 
   return (
     <button
       type="button"
-      onClick={() => setIntro(false)}
+      onClick={closeIntro}
       aria-label="Classifica sbloccata: tocca per vedere il podio"
       data-testid="leaderboard-reveal"
       className="fixed inset-0 z-40 flex flex-col items-center justify-center overflow-hidden bg-vv-bg bg-[radial-gradient(circle,rgb(168_85_247/0.35),transparent_65%)] px-6 text-center text-vv-text motion-safe:animate-[vv-alarm-dark_400ms_ease-out_both]"
