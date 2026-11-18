@@ -108,18 +108,20 @@ function SheetBody({
     <div className="max-h-[85dvh] overflow-y-auto rounded-t-[22px] border-t border-vv-violet bg-vv-card px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3.5 shadow-[0_-10px_30px_rgb(168_85_247/0.25)]">
       <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#4a3a5f]" />
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <h2 id={titleId} className={view === "profile" ? "sr-only" : "vv-label"}>
-          {view === "bonus" ? "PUNTI BONUS" : "IMPOSTAZIONI"}
-        </h2>
-        {view !== "menu" && (
-          <button
-            type="button"
-            onClick={() => setView("menu")}
-            className="-ml-2 min-h-11 rounded-lg px-2 text-sm text-vv-lilac focus-visible:outline-2 focus-visible:outline-vv-lilac"
-          >
-            ‹ Indietro
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {view !== "menu" && (
+            <button
+              type="button"
+              onClick={() => setView("menu")}
+              className="-ml-2 min-h-11 rounded-lg px-2 text-sm text-vv-lilac focus-visible:outline-2 focus-visible:outline-vv-lilac"
+            >
+              ‹ Indietro
+            </button>
+          )}
+          <h2 id={titleId} className={view === "profile" ? "sr-only" : "vv-label"}>
+            {view === "bonus" ? "PUNTI BONUS" : "IMPOSTAZIONI"}
+          </h2>
+        </div>
         <button
           type="button"
           onClick={onClose}
