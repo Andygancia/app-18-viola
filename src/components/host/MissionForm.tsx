@@ -30,12 +30,14 @@ export function MissionForm({
   embedded = false,
   onCreated,
   onCancel,
+  extraAction,
 }: {
   mission: Mission;
   guests: { id: string; display_name: string }[];
   embedded?: boolean;
   onCreated?: () => void;
   onCancel?: () => void;
+  extraAction?: React.ReactNode;
 }) {
   const deadlineRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -278,6 +280,7 @@ export function MissionForm({
         >
           {pending ? "Salvo..." : "Salva"}
         </button>
+        {extraAction}
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {audienceError && (

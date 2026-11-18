@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Chevron } from "@/components/host/Chevron";
+import { DeleteMissionButton } from "@/components/host/DeleteMissionButton";
 import { MissionForm, type Mission } from "@/components/host/MissionForm";
 import { missionRowSummary } from "@/lib/missions/row-summary";
 
@@ -66,7 +67,13 @@ export function MissionsTable({
                 </button>
                 {open && (
                   <div id={panelId} className="pb-2 pt-1">
-                    <MissionForm key={id} embedded mission={mission} guests={guests} />
+                    <MissionForm
+                      key={id}
+                      embedded
+                      mission={mission}
+                      guests={guests}
+                      extraAction={<DeleteMissionButton id={id} title={mission.title} />}
+                    />
                   </div>
                 )}
               </li>
