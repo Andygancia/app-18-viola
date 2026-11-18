@@ -133,10 +133,10 @@ async function ReviewContent({
               {url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={url} alt={`Prova: ${m?.title ?? "missione"}`} className="max-h-96 w-full rounded-lg object-contain bg-zinc-100" />
-              ) : (
+              ) : r.photo_path || !r.note ? (
                 <p className="text-sm text-zinc-600">{r.photo_path ? "Foto non disponibile" : "Nessuna foto"}</p>
-              )}
-              {r.note && <p className="text-sm">{r.note}</p>}
+              ) : null}
+              {r.note && <p className="whitespace-pre-wrap break-words text-sm">{r.note}</p>}
               <ReviewButtons id={r.id} current={r.status} />
             </li>
           );
