@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
 import { IconLock, IconPodium } from "./icons";
 
 function isActive(pathname: string, href: string): boolean {
@@ -25,6 +25,11 @@ export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boole
       icon: leaderboardLocked ? <IconLock size={18} /> : <IconPodium size={18} />,
     },
   ];
+
+  useSwipeBetweenTabs(
+    pathname,
+    tabs.map((t) => t.href),
+  );
 
   return (
     <nav
@@ -57,4 +62,78 @@ export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boole
       </ul>
     </nav>
   );
+}
+
+/** Horizontal distance (px) a swipe needs, and the screen-edge band left to the system back gesture. */
+const SWIPE_MIN_DX = 70;
+const EDGE_BAND = 24;
+const SWIPE_MAX_MS = 1000;
+
+/** True when the touch starts somewhere a horizontal swipe means something else. */
+function swipeBlocked(target: EventTarget | null): boolean {
+  if (document.querySelector("dialog[open], [aria-modal='true']")) return true;
+  if (!(target instanceof Element)) return false;
+  if (target.closest("input, textarea, select, [contenteditable='true'], [data-no-swipe]")) return true;
+  for (let el: Element | null = target; el && el !== document.body; el = el.parentElement) {
+    const ox = getComputedStyle(el).overflowX;
+    if ((ox === "auto" || ox === "scroll") && el.scrollWidth > el.clientWidth) return true;
+  }
+  return false;
+}
+
+/**
+ * Swipe left / right on a top-level tab page (Home, Missioni, Malus, Classifica) to go to the
+ * next / previous tab. Sub-pages (e.g. a mission's detail) are left alone.
+ */
+function useSwipeBetweenTabs(pathname: string, hrefs: string[]) {
+  const router = useRouter();
+  const index = hrefs.indexOf(pathname);
+  const key = hrefs.join("|");
+
+  useEffect(() => {
+    if (index < 0) return;
+    const order = key.split("|");
+    let start: { x: number; y: number; t: number } | null = null;
+
+    function onStart(e: TouchEvent) {
+      const t = e.touches[0];
+      if (
+        e.touches.length !== 1 ||
+        t.clientX < EDGE_BAND ||
+        t.clientX > window.innerWidth - EDGE_BAND ||
+        swipeBlocked(e.target)
+      ) {
+        start = null;
+        return;
+      }
+      start = { x: t.clientX, y: t.clientY, t: e.timeStamp };
+    }
+
+    function onEnd(e: TouchEvent) {
+      const s = start;
+      start = null;
+      if (!s) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - s.x;
+      const dy = t.clientY - s.y;
+      if (Math.abs(dx) < SWIPE_MIN_DX || Math.abs(dx) < 2 * Math.abs(dy)) return;
+      if (e.timeStamp - s.t > SWIPE_MAX_MS) return;
+      if (window.getSelection()?.toString()) return;
+      const next = order[index + (dx < 0 ? 1 : -1)];
+      if (next) router.push(next);
+    }
+
+    function onCancel() {
+      start = null;
+    }
+
+    document.addEventListener("touchstart", onStart, { passive: true });
+    document.addEventListener("touchend", onEnd, { passive: true });
+    document.addEventListener("touchcancel", onCancel, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchend", onEnd);
+      document.removeEventListener("touchcancel", onCancel);
+    };
+  }, [index, key, router]);
 }
