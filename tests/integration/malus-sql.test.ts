@@ -137,6 +137,33 @@ describe("malus sql", () => {
     expect((await bruno.client.rpc("contest_malus", { p_report: id })).error?.message).toContain("not_missions_phase");
   });
 
+  it("contest stores the trimmed note; blank note is null", async () => {
+    const t2 = await addType("Due", 5);
+    const t3 = await addType("Tre", 5);
+    for (const ty of [t, t2, t3]) {
+      expect((await anna.client.rpc("report_malus", { p_target: bruno.id, p_malus_type: ty })).error).toBeNull();
+    }
+    const { data: rows } = await admin.from("malus_reports").select("id, malus_type_id");
+    const idOf = (ty: number) => rows!.find((r) => r.malus_type_id === ty)!.id as number;
+    const note = async (id: number) =>
+      (await admin.from("malus_reports").select("contest_note").eq("id", id).single()).data!.contest_note;
+    expect((await bruno.client.rpc("contest_malus", { p_report: idOf(t), p_note: "  ero in bagno  " })).error).toBeNull();
+    expect((await bruno.client.rpc("contest_malus", { p_report: idOf(t2), p_note: "   " })).error).toBeNull();
+    expect((await bruno.client.rpc("contest_malus", { p_report: idOf(t3) })).error).toBeNull();
+    expect(await note(idOf(t))).toBe("ero in bagno");
+    expect(await note(idOf(t2))).toBeNull();
+    expect(await note(idOf(t3))).toBeNull();
+  });
+
+  it("contest note over 200 chars is rejected", async () => {
+    await anna.client.rpc("report_malus", { p_target: bruno.id, p_malus_type: t });
+    const id = await firstReportId();
+    const r = await bruno.client.rpc("contest_malus", { p_report: id, p_note: "x".repeat(201) });
+    expect(r.error).not.toBeNull();
+    const { data } = await admin.from("malus_reports").select("status").eq("id", id).single();
+    expect(data!.status).toBe("active");
+  });
+
   it("annul restores target and penalises reporter, once", async () => {
     await anna.client.rpc("report_malus", { p_target: bruno.id, p_malus_type: t });
     const id = await firstReportId();

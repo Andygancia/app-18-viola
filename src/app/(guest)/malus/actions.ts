@@ -36,9 +36,9 @@ export async function reportMalus(input: {
   return { error: null };
 }
 
-export async function contestMalus(reportId: number): Promise<{ error: string | null }> {
+export async function contestMalus(reportId: number, note?: string): Promise<{ error: string | null }> {
   const supabase = await createClient();
-  const { error } = await contestMalusCore(supabase, reportId);
+  const { error } = await contestMalusCore(supabase, reportId, note);
   if (error) return { error: CONTEST_MESSAGES[error] ?? GENERIC };
   refresh();
   return { error: null };

@@ -97,6 +97,15 @@ describe("malus core", () => {
     expect(await contestMalusCore(bruno.client, r.id)).toEqual({ error: "not_contestable" });
   });
 
+  it("listMalusReportsCore exposes contest_note", async () => {
+    const t = await addType("Telefono", 10);
+    await reportMalusCore(anna.client, bruno.id, t);
+    const [r] = await myMalusCore(bruno.client);
+    expect(await contestMalusCore(bruno.client, r.id, "nota")).toEqual({ error: null });
+    const list = await listMalusReportsCore(admin);
+    expect(list[0].contest_note).toBe("nota");
+  });
+
   it("review maps invalid_state; host assign maps no_guests", async () => {
     const t = await addType("Telefono", 10);
     expect(await hostAssignMalusCore(admin, [], t)).toEqual({ error: "no_guests" });

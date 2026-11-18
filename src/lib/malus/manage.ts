@@ -60,6 +60,7 @@ export type MalusReportRow = MyMalusRow & {
   reporter_name: string | null;
   reporter_nickname: string | null;
   contested_at: string | null;
+  contest_note: string | null;
   reviewed_at: string | null;
 };
 
@@ -135,8 +136,9 @@ export async function reportMalusCore(
 export async function contestMalusCore(
   client: SupabaseClient,
   reportId: number,
+  note?: string,
 ): Promise<{ error: MalusError | null }> {
-  const { error } = await client.rpc("contest_malus", { p_report: reportId });
+  const { error } = await client.rpc("contest_malus", { p_report: reportId, p_note: cleanNote(note) });
   return result(error);
 }
 
@@ -187,7 +189,7 @@ export async function listMalusReportsCore(
   let query = admin
     .from("malus_reports")
     .select(
-      "id, title, points, note, status, created_at, target_id, reporter_id, contested_at, reviewed_at, " +
+      "id, title, points, note, status, created_at, target_id, reporter_id, contested_at, contest_note, reviewed_at, " +
         "target:profiles!malus_reports_target_id_fkey(display_name, nickname), " +
         "reporter:profiles!malus_reports_reporter_id_fkey(display_name, nickname)",
     );
@@ -211,6 +213,7 @@ export async function listMalusReportsCore(
       reporter_name: reporter?.display_name ?? null,
       reporter_nickname: reporter?.nickname ?? null,
       contested_at: (r.contested_at as string | null) ?? null,
+      contest_note: (r.contest_note as string | null) ?? null,
       reviewed_at: (r.reviewed_at as string | null) ?? null,
     };
   });
