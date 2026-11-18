@@ -57,7 +57,7 @@ function RevealingPodium({ rows, currentUserId, fresh }: { rows: Rows; currentUs
     <Podium
       rows={shown}
       currentUserId={currentUserId}
-      revealed={revealed === undefined ? undefined : Math.max(revealed, shown.length)}
+      revealed={revealed === undefined ? undefined : revealed < count ? revealed : shown.length}
     />
   );
 }
