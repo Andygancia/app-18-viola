@@ -94,7 +94,7 @@ begin
   where (a.user_id = new.user_id
       or a.group_id in (select gm.group_id from public.group_members gm where gm.user_id = new.user_id))
     and (m.title ~* '/persona-random' or coalesce(m.description, '') ~* '/persona-random')
-  order by (m.title <> '' and position(m.title in new.body) > 0) desc,
+  order by coalesce(m.title <> '' and position(m.title in new.body) > 0, false) desc,
     a.released_at desc nulls last, a.id desc
   limit 1;
   new.body := private.persona_random_text(new.body, v_person);
