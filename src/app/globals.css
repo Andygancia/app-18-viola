@@ -148,6 +148,42 @@ body.vv-body {
     cursor: default;
   }
 
+  /* Secondary action: same size/type as .vv-btn, but outlined and flat so it reads as less important. */
+  .vv-btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid rgb(168 85 247 / 0.35);
+    background: transparent;
+    color: var(--vv-text2);
+    font-family: var(--font-vv-sans);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    transition:
+      border-color 150ms ease,
+      filter 150ms ease,
+      opacity 150ms ease;
+  }
+  .vv-btn-quiet:hover:not(:disabled) {
+    border-color: rgb(168 85 247 / 0.6);
+  }
+  .vv-btn-quiet:active:not(:disabled) {
+    filter: brightness(0.92);
+  }
+  .vv-btn-quiet:focus-visible {
+    outline: 2px solid var(--vv-lilac);
+    outline-offset: 2px;
+  }
+  .vv-btn-quiet:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
   .vv-label {
     font-family: var(--font-vv-mono);
     font-size: 11px;

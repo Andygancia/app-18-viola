@@ -42,7 +42,7 @@ function Row({ m, canContest }: { m: MyMalusRow; canContest: boolean }) {
               }
             })
           }
-          className="vv-btn w-full"
+          className="vv-btn-quiet w-full"
         >
           Contesta
         </button>

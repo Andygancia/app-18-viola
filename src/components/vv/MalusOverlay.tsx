@@ -5,12 +5,10 @@ import { useEffect, useRef } from "react";
 import { formatMalusPoints } from "@/lib/malus/notice";
 import { playSound } from "@/lib/vv/sound";
 
-/** How long the MALUS pop-up stays before it closes by itself. */
-export const MALUS_OVERLAY_MS = 4000;
-
 /**
  * Full-screen red "MALUS" pop-up for a guest who was just reported. Modal <dialog> (top layer),
- * like BonusOverlay. "Contesta" opens /malus and closes it; it also closes after 4 s.
+ * like BonusOverlay. It stays until the guest taps "OK" (or presses Escape); "Contesta" opens /malus
+ * and closes it.
  */
 export function MalusOverlay({
   points,
@@ -24,10 +22,6 @@ export function MalusOverlay({
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const played = useRef(false);
-  const doneRef = useRef(onDone);
-  useEffect(() => {
-    doneRef.current = onDone;
-  });
 
   useEffect(() => {
     const d = ref.current;
@@ -42,8 +36,6 @@ export function MalusOverlay({
       played.current = true;
       playSound("notify");
     }
-    const t = setTimeout(() => doneRef.current(), MALUS_OVERLAY_MS);
-    return () => clearTimeout(t);
   }, []);
 
   return (
@@ -64,16 +56,21 @@ export function MalusOverlay({
         </p>
         <p className="mt-2 break-words text-lg text-vv-text">{title}</p>
       </div>
-      <button
-        type="button"
-        onClick={() => {
-          router.push("/malus");
-          onDone();
-        }}
-        className="vv-btn"
-      >
-        Contesta
-      </button>
+      <div className="flex w-full max-w-xs flex-col gap-3">
+        <button type="button" autoFocus onClick={onDone} className="vv-btn w-full">
+          OK
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            router.push("/malus");
+            onDone();
+          }}
+          className="vv-btn-quiet w-full"
+        >
+          Contesta
+        </button>
+      </div>
     </dialog>
   );
 }
