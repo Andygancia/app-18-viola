@@ -51,7 +51,7 @@ async function MalusContent() {
       {isHost ? (
         <p className="vv-card text-sm text-vv-text2">
           Sei l&apos;host: gestisci i malus da{" "}
-          <Link href="/host/malus" className="text-vv-lilac underline">
+          <Link href="/host/punti" className="text-vv-lilac underline">
             Host · Malus
           </Link>
           .

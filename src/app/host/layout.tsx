@@ -12,8 +12,7 @@ const LINKS = [
   { href: "/host/missions", label: "Missioni" },
   { href: "/host/plan", label: "Piano" },
   { href: "/host/leaderboard", label: "Classifica" },
-  { href: "/host/bonus", label: "Bonus" },
-  { href: "/host/malus", label: "Malus" },
+  { href: "/host/punti", label: "Assegna punti" },
   { href: "/host/evenings", label: "Serate" },
   { href: "/host/review", label: "Prove" },
   { href: "/host/photos", label: "Foto" },
@@ -39,7 +38,7 @@ export default function HostLayout({ children }: LayoutProps<"/host">) {
             className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900"
           >
             {l.label}
-            {l.href === "/host/malus" && (
+            {l.href === "/host/punti" && (
               <Suspense fallback={null}>
                 <MalusContestedCount />
               </Suspense>
