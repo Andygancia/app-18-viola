@@ -1,0 +1,67 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { beforeEach, describe, expect, it } from "vitest";
+import { deleteMissionCore, missionDeleteInfoCore } from "@/lib/missions/delete";
+import { createSubmissionCore } from "@/lib/missions/submit";
+import { admin, createGuest, resetDb, startMissionsNow } from "./helpers";
+
+async function setup() {
+  const host = await createGuest("host", { host: true });
+  const guests = [];
+  for (let i = 0; i < 9; i++) guests.push(await createGuest(`guest${i}`));
+  await startMissionsNow();
+  const { data: members } = await admin.from("group_members").select("user_id, group_id");
+  const gid = members![0].group_id as number;
+  const uid = members!.find((m) => m.group_id === gid)!.user_id as string;
+  const guest = guests.find((g) => g.id === uid)!;
+  const { data: asg } = await admin
+    .from("assignments")
+    .select("id, mission_id")
+    .eq("group_id", gid)
+    .limit(1)
+    .single();
+  return { host, guest, gid, assignmentId: asg!.id as number, missionId: asg!.mission_id as number };
+}
+
+async function submit(guest: { id: string; client: SupabaseClient }, assignmentId: number) {
+  const id = crypto.randomUUID();
+  const res = await createSubmissionCore(guest.client, guest.id, {
+    id,
+    assignmentId,
+    photoPath: `${guest.id}/${id}.jpg`,
+  });
+  expect(res.ok).toBe(true);
+}
+
+describe("delete mission", () => {
+  beforeEach(resetDb);
+
+  it("info counts recipients and proofs", async () => {
+    const { host, guest, assignmentId, missionId } = await setup();
+    const { data: all } = await admin.from("assignments").select("id").eq("mission_id", missionId);
+    await submit(guest, assignmentId);
+    const info = await missionDeleteInfoCore(host.client, missionId);
+    expect(info).toEqual({ recipients: all!.length, proofs: 1 });
+  });
+
+  it("delete keeps proof with mission title and team label", async () => {
+    const { host, guest, gid, assignmentId, missionId } = await setup();
+    await submit(guest, assignmentId);
+    const { data: m } = await admin.from("missions").select("title").eq("id", missionId).single();
+    const { data: g } = await admin.from("groups").select("name").eq("id", gid).single();
+    const res = await deleteMissionCore(host.client, missionId);
+    expect(res).toEqual({ ok: true });
+    const { data: gone } = await admin.from("missions").select("id").eq("id", missionId);
+    expect(gone).toHaveLength(0);
+    const { data: subs } = await admin
+      .from("submissions")
+      .select("assignment_id, mission_title, author_label");
+    expect(subs).toEqual([
+      { assignment_id: null, mission_title: m!.title, author_label: g!.name ?? `Squadra ${gid}` },
+    ]);
+  });
+
+  it("delete returns not_found for missing id", async () => {
+    const { host } = await setup();
+    expect(await deleteMissionCore(host.client, 999999)).toEqual({ ok: false, error: "not_found" });
+  });
+});

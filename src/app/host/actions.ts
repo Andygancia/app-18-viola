@@ -20,6 +20,7 @@ import { deleteProofCore } from "@/lib/missions/delete-proof";
 import { removeEveningPhotos } from "@/lib/evenings/photos";
 import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
 import { setMissionAudienceCore, type Audience } from "@/lib/missions/audience";
+import { deleteMissionCore, missionDeleteInfoCore } from "@/lib/missions/delete";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
 import { PLAN_NOT_GENERATED, startMissionsPhase } from "@/lib/missions/phase";
 import {
@@ -200,6 +201,24 @@ export async function deleteProof(id: string): Promise<{ ok: true } | { ok: fals
   const result = await deleteProofCore(createAdminClient(), id);
   revalidatePath("/host", "layout");
   revalidatePath("/home");
+  return result;
+}
+
+/** Recipients and proofs a mission delete would touch (for the confirm dialog). */
+export async function missionDeleteInfo(id: number): Promise<{ recipients: number; proofs: number }> {
+  const { supabase } = await requireHostForAction();
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) fail("invalid");
+  return missionDeleteInfoCore(supabase, id);
+}
+
+/** Deletes a mission and its assignments; proofs stay, labelled with the mission title. */
+export async function deleteMission(id: number): Promise<{ ok: true } | { ok: false; error: "not_found" }> {
+  const { supabase } = await requireHostForAction();
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) fail("invalid");
+  const result = await deleteMissionCore(supabase, id);
+  for (const p of ["/host/missions", "/home", "/host/photos", "/host/leaderboard", "/host/plan"]) {
+    revalidatePath(p);
+  }
   return result;
 }
 
