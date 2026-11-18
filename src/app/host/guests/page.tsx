@@ -9,7 +9,7 @@ import { loadShuttleCore } from "@/lib/access/shuttle";
 import { ShuttleAdmin } from "@/components/host/ShuttleAdmin";
 import Link from "next/link";
 import { ClickableRow } from "@/components/host/ClickableRow";
-import { AddGuestForm, DisabledBadge, GuestActions } from "@/components/host/GuestAdmin";
+import { AddGuestButton, DisabledBadge, GuestActions } from "@/components/host/GuestAdmin";
 
 const fmt = new Intl.DateTimeFormat("it-IT", {
   dateStyle: "short",
@@ -68,7 +68,6 @@ async function GuestsPageContent() {
     <>
       <h1 className="text-2xl font-bold">Invitati ({guests.filter((g) => !g.is_host).length})</h1>
       <ShuttleAdmin mode={shuttle.mode} returnAt={shuttle.returnAt} trip={shuttle.trip} guests={shuttleGuests} />
-      <AddGuestForm initialPin={initialPin} />
       <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
         <table className="w-full text-left text-sm text-zinc-900">
           <thead className="bg-zinc-100 text-zinc-700">
@@ -79,7 +78,12 @@ async function GuestsPageContent() {
               <th className="p-2">Presenza</th>
               <th className="p-2">Regole</th>
               <th className="p-2">Punti</th>
-              <th className="p-2">Azioni</th>
+              <th className="p-2">
+                <div className="flex items-center justify-between gap-2">
+                  Azioni
+                  <AddGuestButton role="guest" initialPin={initialPin} />
+                </div>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -130,46 +134,54 @@ async function GuestsPageContent() {
           </tbody>
         </table>
       </div>
-      {accessUsers.length > 0 && (
-        <>
-          <h2 className="text-xl font-bold">Accessi ({accessUsers.length})</h2>
-          <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-            <table className="w-full text-left text-sm text-zinc-900">
-              <thead className="bg-zinc-100 text-zinc-700">
-                <tr>
-                  <th className="p-2">Nome</th>
-                  <th className="p-2">PIN</th>
-                  <th className="p-2">Azioni</th>
-                </tr>
-              </thead>
-              <tbody>
-                {accessUsers.map((g) => (
-                  <tr key={g.id} className="border-t border-zinc-200 align-top">
-                    <td className="p-2">
-                      {g.display_name}
-                      {g.disabled_at && <DisabledBadge />}
-                    </td>
-                    <td className="p-2 font-mono">{pins.get(g.id) ?? "—"}</td>
-                    <td className="p-2">
-                      <GuestActions
-                        guest={{
-                          id: g.id,
-                          displayName: g.display_name,
-                          hasNickname: false,
-                          hasAvatar: false,
-                          pin: pins.get(g.id) ?? "",
-                          isHost: false,
-                          disabled: !!g.disabled_at,
-                        }}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+      <h2 className="text-xl font-bold">Accessi ({accessUsers.length})</h2>
+      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+        <table className="w-full text-left text-sm text-zinc-900">
+          <thead className="bg-zinc-100 text-zinc-700">
+            <tr>
+              <th className="p-2">Nome</th>
+              <th className="p-2">PIN</th>
+              <th className="p-2">
+                <div className="flex items-center justify-between gap-2">
+                  Azioni
+                  <AddGuestButton role="access" initialPin={initialPin} />
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {accessUsers.length === 0 && (
+              <tr className="border-t border-zinc-200">
+                <td colSpan={3} className="p-2 text-zinc-600">
+                  Nessun accesso
+                </td>
+              </tr>
+            )}
+            {accessUsers.map((g) => (
+              <tr key={g.id} className="border-t border-zinc-200 align-top">
+                <td className="p-2">
+                  {g.display_name}
+                  {g.disabled_at && <DisabledBadge />}
+                </td>
+                <td className="p-2 font-mono">{pins.get(g.id) ?? "—"}</td>
+                <td className="p-2">
+                  <GuestActions
+                    guest={{
+                      id: g.id,
+                      displayName: g.display_name,
+                      hasNickname: false,
+                      hasAvatar: false,
+                      pin: pins.get(g.id) ?? "",
+                      isHost: false,
+                      disabled: !!g.disabled_at,
+                    }}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

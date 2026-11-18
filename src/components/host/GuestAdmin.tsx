@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   clearGuestAvatar,
   clearGuestNickname,
@@ -25,12 +25,29 @@ function ErrorLine({ error }: { error: string | null }) {
   ) : null;
 }
 
-export function AddGuestForm({ initialPin }: { initialPin: string }) {
+export function AddGuestButton({ role, initialPin }: { role: GuestRole; initialPin: string }) {
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [pin, setPin] = useState(initialPin);
-  const [role, setRole] = useState<GuestRole>("guest");
   const [message, setMessage] = useState<string | null>(null);
   const { pending, error, run } = useSafeTransition();
+  const title = role === "access" ? "Aggiungi accesso" : "Aggiungi invitato";
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  function openDialog() {
+    setName("");
+    setMessage(null);
+    setOpen(true);
+    run(async () => setPin(await suggestPin()));
+  }
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -39,8 +56,7 @@ export function AddGuestForm({ initialPin }: { initialPin: string }) {
       const res = await createGuest({ name, pin, role });
       if (res.ok) {
         setName("");
-        setRole("guest");
-        setPin(await suggestPin());
+        setOpen(false);
       } else {
         setMessage(GUEST_MESSAGES[res.error]);
       }
@@ -48,50 +64,85 @@ export function AddGuestForm({ initialPin }: { initialPin: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3">
-      <h2 className="font-semibold text-zinc-900">Aggiungi invitato</h2>
-      <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
-        Nome
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} className={field} />
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
-        Tipo
-        <select value={role} onChange={(e) => setRole(e.target.value as GuestRole)} className={field}>
-          <option value="guest">Invitato</option>
-          <option value="access">Accesso</option>
-        </select>
-      </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
-        PIN
-        <span className="flex gap-2">
-          <input
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            required
-            inputMode="numeric"
-            pattern="\d{4}"
-            maxLength={4}
-            className={`${field} w-24`}
-          />
-          <button
-            type="button"
-            className={btn}
-            disabled={pending}
-            onClick={() => run(async () => setPin(await suggestPin()))}
-          >
-            Nuovo PIN
-          </button>
-        </span>
-      </label>
+    <>
       <button
-        type="submit"
-        disabled={pending}
-        className="rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+        type="button"
+        aria-label={title}
+        onClick={openDialog}
+        className="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300 bg-white text-base leading-none text-zinc-900"
       >
-        Aggiungi
+        +
       </button>
-      <ErrorLine error={message ?? error} />
-    </form>
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <form
+            onSubmit={onSubmit}
+            className="flex w-full max-w-sm flex-col gap-3 rounded-xl bg-white p-4 text-left font-normal text-zinc-900"
+          >
+            <h2 className="text-lg font-bold">{title}</h2>
+            <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+              Nome
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                maxLength={40}
+                autoFocus
+                className={field}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+              PIN
+              <span className="flex gap-2">
+                <input
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  required
+                  inputMode="numeric"
+                  pattern="\d{4}"
+                  maxLength={4}
+                  className={`${field} w-24`}
+                />
+                <button
+                  type="button"
+                  className={btn}
+                  disabled={pending}
+                  onClick={() => run(async () => setPin(await suggestPin()))}
+                >
+                  Nuovo PIN
+                </button>
+              </span>
+            </label>
+            <ErrorLine error={message ?? error} />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                disabled={pending}
+                className="flex-1 rounded-xl border border-zinc-300 px-4 py-2 disabled:opacity-50"
+              >
+                Annulla
+              </button>
+              <button
+                type="submit"
+                disabled={pending}
+                className="flex-1 rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+              >
+                Aggiungi
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
   );
 }
 
