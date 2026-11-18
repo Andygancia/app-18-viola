@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconBell } from "@/components/vv/icons";
 import { markNotificationsRead } from "@/lib/push/actions";
 
@@ -16,6 +16,24 @@ export function NotificationBell({ items }: { items: NotificationItem[] }) {
   const [open, setOpen] = useState(false);
   const [clearedUpTo, setClearedUpTo] = useState(0);
   const unread = items.filter((n) => !n.read_at && n.id > clearedUpTo).length;
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // While open, a tap anywhere outside the bell and its panel (or Escape) closes it.
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(e: PointerEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   function toggle() {
     const next = !open;
@@ -27,7 +45,7 @@ export function NotificationBell({ items }: { items: NotificationItem[] }) {
   }
 
   return (
-    <div className="relative shrink-0">
+    <div ref={rootRef} className="relative shrink-0">
       <button
         type="button"
         onClick={toggle}
