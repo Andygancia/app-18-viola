@@ -55,6 +55,29 @@ describe("loadMissions", () => {
     expect(forAdmin.duel[0].duel?.outcome).toBe("lost");
   });
 
+  it("resolves /persona-random to the drawn person's public name, readable by a guest", async () => {
+    const a = await createGuest("anna");
+    const b = await createGuest("bruno");
+    await admin.from("profiles").update({ nickname: "Brunetto" }).eq("id", b.id);
+    const m = await insert("missions", {
+      kind: "individual",
+      title: "Selfie con /persona-random",
+      description: "Trova /Persona-Random",
+      points: 5,
+      requires_photo: false,
+    });
+    const now = new Date().toISOString();
+    const { error } = await admin.from("assignments").insert({ mission_id: m.id, user_id: a.id, released_at: now });
+    if (error) throw error;
+    const { error: pErr } = await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    if (pErr) throw pErr;
+
+    const card = (await loadMissions(a.client, a.id)).individual[0];
+    expect(card.title).toBe("Selfie con Brunetto");
+    expect(card.description).toBe("Trova Brunetto");
+    expect(card.title).not.toContain("/persona-random");
+  });
+
   it("returns only the caller's own and own-team missions, also for a host", async () => {
     const host = await createGuest("host", { host: true });
     const g1 = await createGuest("anna");

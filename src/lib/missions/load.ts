@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { publicName } from "@/lib/leaderboard";
+import { resolvePersonaRandom } from "./persona-random";
 import { deriveMissionStatus, type MissionStatus } from "./status";
 
 export type MissionCard = {
@@ -56,7 +57,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     client
       .from("assignments")
       .select(
-        "id, user_id, group_id, duel_id, released_at, expires_at, missions(kind, title, description, points, requires_photo, active, duration_minutes)",
+        "id, user_id, group_id, duel_id, released_at, expires_at, random_person_id, random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), missions(kind, title, description, points, requires_photo, active, duration_minutes)",
       )
       .order("id"),
     client.from("group_members").select("user_id, group_id, profiles(display_name, nickname), groups(name)"),
@@ -104,10 +105,14 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
       .reduce<Sub | null>((a, b) => (a === null || createdMs(b) > createdMs(a) ? b : a), null);
     const duel =
       m.kind === "duel" ? (duels.get(r.id as number) ?? { opponent: "", outcome: "open" as DuelOutcome }) : null;
+    const drawn = (Array.isArray(r.random_person) ? r.random_person[0] : r.random_person) as
+      | { display_name: string; nickname: string | null }
+      | null;
+    const drawnName = drawn ? publicName(drawn) : null;
     data[m.kind].push({
       assignmentId: r.id as number,
-      title: m.title ?? "",
-      description: m.description,
+      title: resolvePersonaRandom(m.title ?? "", drawnName) ?? "",
+      description: resolvePersonaRandom(m.description, drawnName),
       points: m.points,
       requiresPhoto: m.requires_photo,
       active: m.active,
