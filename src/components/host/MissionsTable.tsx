@@ -11,7 +11,7 @@ export function MissionsTable({
   missions,
   guests,
 }: {
-  missions: { mission: Mission }[];
+  missions: (Mission & { id: number })[];
   guests: Guest[];
 }) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -32,8 +32,8 @@ export function MissionsTable({
         <p className="text-sm text-zinc-600">Nessuna missione.</p>
       ) : (
         <ul className="flex flex-col divide-y divide-zinc-200">
-          {missions.map(({ mission }) => {
-            const id = mission.id as number;
+          {missions.map((mission) => {
+            const id = mission.id;
             const open = expanded.has(id);
             const panelId = `panel-mission-${id}`;
             const s = missionRowSummary(mission, guests);
@@ -55,7 +55,7 @@ export function MissionsTable({
                       <span className="font-semibold">{s.title}</span>
                     )}
                   </span>
-                  {s.inactive && <span className="shrink-0 text-zinc-500">disattivata</span>}
+                  {s.inactive && <span className="shrink-0 text-zinc-600">disattivata</span>}
                   <span className="shrink-0 font-semibold">{s.points}</span>
                   <Chevron open={open} />
                 </button>

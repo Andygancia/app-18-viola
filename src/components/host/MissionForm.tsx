@@ -125,6 +125,10 @@ export function MissionForm({
   return (
     <form
       onSubmit={onSubmit}
+      onChange={() => {
+        if (saved) setSaved(false);
+        if (audienceError) setAudienceError(false);
+      }}
       className={
         embedded ? "flex flex-col gap-2" : "flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3"
       }
