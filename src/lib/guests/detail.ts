@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { effectiveTrip, type ShuttleMode, type ShuttleTrip } from "@/lib/access/shuttle";
 import { listMalusReportsCore, malusTotalsCore, type MalusPenaltyReason, type MalusReportRow } from "@/lib/malus/manage";
 import { publicName } from "@/lib/leaderboard";
-import { resolvePersonaRandom } from "@/lib/missions/persona-random";
+import { resolveMissionCommands, teamLabel } from "@/lib/missions/commands";
 import { loadMissions, type MissionData } from "@/lib/missions/load";
 import type { MissionStatus } from "@/lib/missions/status";
 import { guestLabel } from "@/lib/profile/label";
@@ -145,7 +145,7 @@ export async function loadGuestDetail(
     admin.from("song_requests").select("id, title, artist, played").eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }),
     admin
       .from("submissions")
-      .select("id, status, created_at, photo_path, assignments(random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), missions(title))")
+      .select("id, status, created_at, photo_path, assignments(random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), missions(title))")
       .eq("submitted_by", userId)
       .not("photo_path", "is", null)
       .order("created_at", { ascending: false })
@@ -190,7 +190,7 @@ export async function loadGuestDetail(
 
   const groups = ((ok(allGroups) ?? []) as { id: number; name: string | null }[]).map((g) => ({
     id: g.id,
-    name: g.name?.trim() || `Squadra ${g.id}`,
+    name: teamLabel(g),
   }));
   const myGroupId = (ok(member) as { group_id: number } | null)?.group_id ?? null;
   let team: GuestDetail["team"] = null;
@@ -210,6 +210,7 @@ export async function loadGuestDetail(
   type SubAssignment = {
     missions: { title: string | null } | { title: string | null }[] | null;
     random_person: PersonName | PersonName[] | null;
+    random_group: { id: number; name: string | null } | { id: number; name: string | null }[] | null;
   };
   const subRows = (ok(subs) ?? []) as {
     id: string;
@@ -220,7 +221,13 @@ export async function loadGuestDetail(
   }[];
   const photoTitle = (a: SubAssignment | null): string => {
     const drawn = one(a?.random_person);
-    return resolvePersonaRandom(one(a?.missions)?.title ?? "", drawn ? publicName(drawn) : null) ?? "";
+    const drawnGroup = one(a?.random_group);
+    return (
+      resolveMissionCommands(one(a?.missions)?.title ?? "", {
+        person: drawn ? publicName(drawn) : null,
+        team: drawnGroup ? teamLabel(drawnGroup) : null,
+      }) ?? ""
+    );
   };
   const urlByPath = new Map<string, string>();
   if (subRows.length > 0) {

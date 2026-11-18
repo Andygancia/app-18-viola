@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { publicName } from "@/lib/leaderboard";
-import { resolvePersonaRandom } from "@/lib/missions/persona-random";
+import { resolveMissionCommands, teamLabel } from "@/lib/missions/commands";
 import { duelBadge, type DuelOutcome } from "@/lib/missions/duel";
 import { guestLabel } from "@/lib/profile/label";
 
@@ -39,6 +39,7 @@ type Row = {
     group_id: number | null;
     missions: One<{ title: string | null }>;
     random_person: One<{ display_name: string; nickname: string | null }>;
+    random_group: One<{ id: number; name: string | null }>;
     profiles: One<{ display_name: string; nickname: string | null }>;
     groups: One<{ name: string | null }>;
   }>;
@@ -49,7 +50,7 @@ export async function loadProofPhotos(client: SupabaseClient, filter: ProofFilte
   let query = client
     .from("submissions")
     .select(
-      "id, status, photo_path, created_at, mission_title, author_label, assignments(id, duel_id, group_id, missions(title), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), profiles!assignments_user_id_fkey(display_name, nickname), groups!assignments_group_id_fkey(name))",
+      "id, status, photo_path, created_at, mission_title, author_label, assignments(id, duel_id, group_id, missions(title), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), profiles!assignments_user_id_fkey(display_name, nickname), groups!assignments_group_id_fkey(name))",
     )
     .not("photo_path", "is", null)
     .order("created_at", { ascending: false });
@@ -74,10 +75,15 @@ export async function loadProofPhotos(client: SupabaseClient, filter: ProofFilte
     const a = one(r.assignments);
     const rawTitle = one(a?.missions ?? null)?.title ?? r.mission_title ?? "Missione";
     const drawn = one(a?.random_person ?? null);
-    const mission = resolvePersonaRandom(rawTitle, drawn ? publicName(drawn) : null) ?? rawTitle;
+    const drawnGroup = one(a?.random_group ?? null);
+    const mission =
+      resolveMissionCommands(rawTitle, {
+        person: drawn ? publicName(drawn) : null,
+        team: drawnGroup ? teamLabel(drawnGroup) : null,
+      }) ?? rawTitle;
     const profile = one(a?.profiles ?? null);
     const who = a?.group_id
-      ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
+      ? teamLabel({ id: a.group_id, name: one(a.groups)?.name ?? null })
       : profile
         ? guestLabel(profile.display_name, profile.nickname)
         : (r.author_label ?? "Invitato");

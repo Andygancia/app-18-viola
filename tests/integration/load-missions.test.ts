@@ -78,6 +78,39 @@ describe("loadMissions", () => {
     expect(card.title).not.toContain("/persona-random");
   });
 
+  it("resolves /squadra-random to the drawn team's name (or Squadra <id> when unnamed)", async () => {
+    const a = await createGuest("anna");
+    const named = await insert("groups", { name: "Alfa" });
+    const unnamed = await insert("groups", { name: null });
+    // RLS lets a guest read only their own team, so the guest is a member of the drawn one.
+    const { error: gmErr } = await admin.from("group_members").insert({ user_id: a.id, group_id: named.id });
+    if (gmErr) throw gmErr;
+    const m = await insert("missions", {
+      kind: "individual",
+      title: "Sfida /squadra-random",
+      description: "Batti /Squadra-Random",
+      points: 5,
+      requires_photo: false,
+    });
+    const now = new Date().toISOString();
+    const rows = [
+      { mission_id: m.id, user_id: a.id, released_at: now, random_group_id: named.id },
+    ];
+    const { error } = await admin.from("assignments").insert(rows);
+    if (error) throw error;
+    const { error: pErr } = await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    if (pErr) throw pErr;
+
+    let card = (await loadMissions(a.client, a.id)).individual[0];
+    expect(card.title).toBe("Sfida Alfa");
+    expect(card.description).toBe("Batti Alfa");
+
+    const { error: uErr } = await admin.from("assignments").update({ random_group_id: unnamed.id }).eq("mission_id", m.id);
+    if (uErr) throw uErr;
+    card = (await loadMissions(admin, a.id)).individual[0];
+    expect(card.title).toBe(`Sfida Squadra ${unnamed.id}`);
+  });
+
   it("returns only the caller's own and own-team missions, also for a host", async () => {
     const host = await createGuest("host", { host: true });
     const g1 = await createGuest("anna");

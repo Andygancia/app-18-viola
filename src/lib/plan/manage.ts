@@ -6,6 +6,7 @@ import {
   type Audiences,
   type Rng,
 } from "@/lib/missions/assign";
+import { teamLabel } from "@/lib/missions/commands";
 import { guestLabel } from "@/lib/profile/label";
 import { generatePlan, planTimesForLateGuest, type PlanMission } from "./generate";
 
@@ -532,7 +533,7 @@ export async function loadPlanCore(admin: SupabaseClient, now: Date = new Date()
   const members = check<{ group_id: number; user_id: string }[]>(
     await admin.from("group_members").select("group_id, user_id"),
   );
-  const teamName = new Map(groups.map((g) => [g.id, g.name ?? `Squadra ${g.id}`]));
+  const teamName = new Map(groups.map((g) => [g.id, teamLabel(g)]));
 
   const eligible = (await eligibleGuests(admin))
     .map((g) => ({ id: g.id, label: guestLabel(g.display_name, g.nickname) }))

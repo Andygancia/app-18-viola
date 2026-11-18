@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { teamLabel } from "./commands";
 import { guestLabel } from "@/lib/profile/label";
 
 export type DeleteMissionResult = { ok: true } | { ok: false; error: "not_found" };
@@ -56,7 +57,7 @@ export async function deleteMissionCore(client: SupabaseClient, id: number): Pro
   for (const a of (data ?? []) as unknown as AssignmentRow[]) {
     const profile = one(a.profiles);
     const label = a.group_id
-      ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
+      ? teamLabel({ id: a.group_id, name: one(a.groups)?.name ?? null })
       : profile
         ? guestLabel(profile.display_name, profile.nickname)
         : null;

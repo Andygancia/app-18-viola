@@ -8,7 +8,7 @@ import { ContestCard } from "@/components/host/ContestCard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { contestQueues } from "@/lib/malus/contests";
 import { listMalusReportsCore } from "@/lib/malus/manage";
-import { resolvePersonaRandom } from "@/lib/missions/persona-random";
+import { resolveMissionCommands, teamLabel } from "@/lib/missions/commands";
 import { duelBadge, type DuelOutcome } from "@/lib/missions/duel";
 
 type One<T> = T | T[] | null;
@@ -33,6 +33,7 @@ type Row = {
     missions: One<{ title: string | null; points: number }>;
     profiles: One<{ display_name: string; nickname: string | null }>;
     random_person: One<{ display_name: string; nickname: string | null }>;
+    random_group: One<{ id: number; name: string | null }>;
     groups: One<{ name: string | null }>;
   }>;
 };
@@ -49,7 +50,7 @@ async function ReviewContent({
   const base = supabase
     .from("submissions")
     .select(
-      "id, status, photo_path, note, assignments(id, duel_id, user_id, group_id, missions(title, points), profiles!assignments_user_id_fkey(display_name, nickname), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), groups!assignments_group_id_fkey(name))",
+      "id, status, photo_path, note, assignments(id, duel_id, user_id, group_id, missions(title, points), profiles!assignments_user_id_fkey(display_name, nickname), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), groups!assignments_group_id_fkey(name))",
     )
     // Proofs of deleted guests without an assignment score nothing: nothing to review.
     .not("assignment_id", "is", null);
@@ -100,10 +101,14 @@ async function ReviewContent({
           const a = one(r.assignments);
           const m = one(a?.missions ?? null);
           const who = a?.group_id
-            ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
+            ? teamLabel({ id: a.group_id, name: one(a.groups)?.name ?? null })
             : profileLabel(one(a?.profiles ?? null), "?");
           const drawn = one(a?.random_person ?? null);
-          const title = resolvePersonaRandom(m?.title ?? null, drawn ? publicName(drawn) : null);
+          const drawnGroup = one(a?.random_group ?? null);
+          const title = resolveMissionCommands(m?.title ?? null, {
+            person: drawn ? publicName(drawn) : null,
+            team: drawnGroup ? teamLabel(drawnGroup) : null,
+          });
           const outcome = a?.duel_id != null ? outcomes.get(a.id) : undefined;
           const url = r.photo_path ? urls.get(r.photo_path) : undefined;
           return (
