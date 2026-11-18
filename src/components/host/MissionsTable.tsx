@@ -47,8 +47,13 @@ export function MissionsTable({
                   className={`flex w-full min-w-0 items-center gap-2 py-1 text-left ${s.inactive ? "opacity-60" : ""}`}
                 >
                   <span className="min-w-0 flex-1 truncate">
-                    <span className="font-semibold">{s.title}</span>
-                    {s.target && <span className="text-zinc-600"> · {s.target}</span>}
+                    {s.target ? (
+                      <>
+                        <span className="font-semibold">{s.target}</span> <span>{s.title}</span>
+                      </>
+                    ) : (
+                      <span className="font-semibold">{s.title}</span>
+                    )}
                   </span>
                   {s.inactive && <span className="shrink-0 text-zinc-500">disattivata</span>}
                   <span className="shrink-0 font-semibold">{s.points}</span>
