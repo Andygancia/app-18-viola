@@ -9,6 +9,7 @@ import { PROOF_SUCCESS_MS, ProofSuccess } from "@/components/vv/ProofSuccess";
 import { useServerNow } from "@/lib/client/use-server-now";
 import { compressImage } from "@/lib/images/compress";
 import { formatClock } from "@/lib/missions/active";
+import { normalizeTextProof, TEXT_PROOF_MAX } from "@/lib/missions/text-proof";
 import { proofFlowOpen } from "@/lib/missions/proof-flow";
 import { sendProof } from "@/lib/missions/send-proof";
 import type { SubmissionError, SubmissionStatus } from "@/lib/missions/submit";
@@ -35,6 +36,7 @@ type Prepared = { submissionId: string; blob: Blob; url: string; uploaded: boole
 export type ProofActionProps = {
   assignmentId: number;
   requiresPhoto: boolean;
+  requiresText: boolean;
   title: string;
   expiresAt: string | null;
   serverNow: string;
@@ -57,6 +59,7 @@ export type ProofActionProps = {
 export function ProofAction({
   assignmentId,
   requiresPhoto,
+  requiresText,
   title,
   expiresAt,
   serverNow,
@@ -74,6 +77,7 @@ export function ProofAction({
   const [finalError, setFinalError] = useState<FinalError | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [text, setText] = useState("");
   const [success, setSuccess] = useState<SubmissionStatus | null>(null);
   /** No session in the browser: retrying cannot help, the guest has to log in again. */
   const [signedOut, setSignedOut] = useState(false);
@@ -172,14 +176,14 @@ export function ProofAction({
     }
   }
 
-  async function sendWithoutPhoto() {
+  async function sendWithoutPhoto(note?: string) {
     if (busyRef.current) return;
     busyRef.current = true;
     setConfirming(false);
     setInlineError(null);
     setSending(true);
     try {
-      const res = await createSubmission({ assignmentId, photoPath: null });
+      const res = await createSubmission({ assignmentId, photoPath: null, ...(note !== undefined ? { note } : {}) });
       if (res.ok) setSuccess(res.status);
       else if (isFinal(res.error)) showFinal(res.error);
       else setInlineError(MESSAGES.unknown);
@@ -231,7 +235,34 @@ export function ProofAction({
 
   return (
     <div className="flex flex-col gap-2">
-      {requiresPhoto ? (
+      {requiresText ? (
+        finalError ? null : (
+          <>
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={TEXT_PROOF_MAX}
+              rows={5}
+              placeholder="Scrivi la tua prova"
+              aria-label="Scrivi la tua prova"
+              data-testid="proof-text"
+              disabled={sending}
+              className="w-full resize-none rounded-xl border border-vv-violet/35 bg-vv-card2 p-3 text-sm text-vv-text placeholder:text-vv-text2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vv-lilac disabled:opacity-60"
+            />
+            <p className="text-right font-vv-mono text-[11px] text-vv-text2">
+              {text.length}/{TEXT_PROOF_MAX}
+            </p>
+            <button
+              type="button"
+              disabled={sending || normalizeTextProof(text) === null}
+              onClick={() => sendWithoutPhoto(text)}
+              className="vv-btn w-full tracking-[1px]"
+            >
+              {sending ? "Invio in corso..." : "INVIA PROVA"}
+            </button>
+          </>
+        )
+      ) : requiresPhoto ? (
         <>
           {fileInput}
           <button type="button" disabled={reading} onClick={pickPhoto} className="vv-btn w-full tracking-[1px]">
@@ -242,7 +273,7 @@ export function ProofAction({
         <ConfirmBox
           text="Confermi di aver completato la missione?"
           busy={sending}
-          onConfirm={sendWithoutPhoto}
+          onConfirm={() => sendWithoutPhoto()}
           onCancel={() => setConfirming(false)}
         />
       ) : (

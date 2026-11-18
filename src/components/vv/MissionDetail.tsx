@@ -161,7 +161,11 @@ export function MissionDetail({
       {description}
       <p className="mb-1 mt-3.5 font-vv-mono text-xs tracking-[1.5px] text-vv-lilac">RICOMPENSA: +{card.points} PT</p>
       <p className="text-xs text-vv-text2">
-        {card.requiresPhoto ? "Prova richiesta: una foto" : "Prova richiesta: conferma di averla completata"}
+        {card.requiresText
+          ? "Prova richiesta: un testo"
+          : card.requiresPhoto
+            ? "Prova richiesta: una foto"
+            : "Prova richiesta: conferma di averla completata"}
       </p>
       {group && <TeamBox teamName={teamName} teammates={teammates} />}
       {view === "pending" ? (
@@ -177,6 +181,7 @@ export function MissionDetail({
           <ProofAction
             assignmentId={card.assignmentId}
             requiresPhoto={card.requiresPhoto}
+            requiresText={card.requiresText}
             title={card.title}
             expiresAt={card.expiresAt}
             serverNow={serverNow}

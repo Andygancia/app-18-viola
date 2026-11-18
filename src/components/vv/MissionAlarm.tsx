@@ -175,7 +175,7 @@ function AlarmBody({
             {m.description && <p className="text-[13px] text-vv-text2">{m.description}</p>}
             <div className="mt-2.5 flex items-center justify-between gap-3 text-[13px]">
               <span className="font-display font-bold text-vv-fuchsia">+{m.points} PT</span>
-              <span className="text-vv-text2">{m.requiresPhoto ? "Prova: foto" : "Prova: nessuna foto"}</span>
+              <span className="text-vv-text2">{m.requiresText ? "Prova: testo" : m.requiresPhoto ? "Prova: foto" : "Prova: nessuna foto"}</span>
             </div>
           </div>
 
