@@ -52,7 +52,7 @@ async function MalusContent() {
         <p className="vv-card text-sm text-vv-text2">
           Sei l&apos;host: gestisci i malus da{" "}
           <Link href="/host/punti" className="text-vv-lilac underline">
-            Host · Malus
+            Host · Assegna punti
           </Link>
           .
         </p>
