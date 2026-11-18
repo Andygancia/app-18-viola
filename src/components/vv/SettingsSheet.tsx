@@ -9,6 +9,7 @@ import { ProfileSetup } from "@/components/guest/ProfileSetup";
 import { usePushToggle, type PushToggle } from "@/components/guest/PushOptIn";
 import { getAudioPref, setAudioPref, type AudioPref } from "@/lib/vv/audio";
 import { isReducedMotion, setMotionPref } from "@/lib/vv/motion";
+import { createClient } from "@/lib/supabase/browser";
 import { IconBell, IconChevron, IconFace, IconMotion, IconPhoto, IconSound } from "./icons";
 
 type Props = {
@@ -79,7 +80,7 @@ function SheetBody({
   passkey: PasskeyToggle;
 }) {
   // Mounted only while open, on the client: reading localStorage here is safe.
-  const [view, setView] = useState<"menu" | "profile">("menu");
+  const [view, setView] = useState<"menu" | "profile" | "bonus">("menu");
   const [audio, setAudio] = useState<AudioPref>(getAudioPref);
   // What <html data-motion> says now: the saved choice, or the phone's setting.
   const [reduced, setReduced] = useState(isReducedMotion);
@@ -108,9 +109,9 @@ function SheetBody({
       <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#4a3a5f]" />
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <h2 id={titleId} className={view === "profile" ? "sr-only" : "vv-label"}>
-          IMPOSTAZIONI
+          {view === "bonus" ? "PUNTI BONUS" : "IMPOSTAZIONI"}
         </h2>
-        {view === "profile" && (
+        {view !== "menu" && (
           <button
             type="button"
             onClick={() => setView("menu")}
@@ -132,6 +133,8 @@ function SheetBody({
         <div className="pb-2 pt-2">
           <ProfileSetup mode="edit" initialNickname={nickname} avatarUrl={avatarUrl} />
         </div>
+      ) : view === "bonus" ? (
+        <BonusPointsView />
       ) : (
         <ul className="text-[15px]">
           <li>
@@ -142,6 +145,11 @@ function SheetBody({
           <li>
             <LinkRow onClick={() => setView("profile")} icon={<IconPhoto size={18} />} label="Foto profilo">
               Cambia
+            </LinkRow>
+          </li>
+          <li>
+            <LinkRow onClick={() => setView("bonus")} icon={<Glyph>★</Glyph>} label="Punti bonus">
+              Leggi
             </LinkRow>
           </li>
 
@@ -226,6 +234,43 @@ function SheetBody({
       )}
     </div>
   );
+}
+
+/** The host's "Punti bonus" text (Host → Info e regole), read when the view opens. */
+function BonusPointsView() {
+  const [state, setState] = useState<{ status: "loading" } | { status: "error" } | { status: "ready"; text: string }>({
+    status: "loading",
+  });
+
+  useEffect(() => {
+    let alive = true;
+    createClient()
+      .from("event_settings")
+      .select("bonus_points_text")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(
+        ({ data, error }) => {
+          if (!alive) return;
+          if (error) setState({ status: "error" });
+          else setState({ status: "ready", text: (data?.bonus_points_text as string | undefined)?.trim() ?? "" });
+        },
+        () => alive && setState({ status: "error" }),
+      );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (state.status === "loading") return <p className="py-4 text-sm text-vv-text2">Caricamento...</p>;
+  if (state.status === "error")
+    return (
+      <p role="alert" className="py-4 text-sm text-vv-ko">
+        Non è stato possibile caricare il testo.
+      </p>
+    );
+  if (!state.text) return <p className="py-4 text-[15px] text-vv-text2">Nessuna informazione per ora.</p>;
+  return <p className="whitespace-pre-line break-words py-3 text-[15px] leading-relaxed">{state.text}</p>;
 }
 
 function Glyph({ children, className = "text-vv-lilac" }: { children: ReactNode; className?: string }) {

@@ -4,6 +4,7 @@ import { MalusTypesAdmin } from "@/components/host/MalusTypesAdmin";
 import { listMalusTypesCore } from "@/lib/malus/manage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { InfoSectionForm } from "@/components/host/InfoSectionForm";
+import { BonusPointsTextForm } from "@/components/host/BonusPointsTextForm";
 
 async function InfoPageContent() {
   const { supabase } = await requireHost();
@@ -12,12 +13,18 @@ async function InfoPageContent() {
     .select("id, title, body, position, is_rule")
     .order("position");
   const sections = data ?? [];
+  const { data: settings } = await supabase
+    .from("event_settings")
+    .select("bonus_points_text")
+    .eq("id", 1)
+    .maybeSingle();
   const malusTypes = await listMalusTypesCore(createAdminClient());
   const nextPosition = sections.reduce((m, s) => Math.max(m, s.position ?? 0), 0) + 1;
 
   return (
     <>
       <h1 className="text-2xl font-bold">Info e regole</h1>
+      <BonusPointsTextForm text={settings?.bonus_points_text ?? ""} />
       {sections.map((s) => (
         <InfoSectionForm
           key={s.id}
