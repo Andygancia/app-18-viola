@@ -43,6 +43,7 @@ export function MissionForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const editCount = useRef(0);
   const [pending, start] = useTransition();
   const isNew = mission.id === undefined;
   const [recipients, setRecipients] = useState(mission.recipients ?? "normal");
@@ -106,6 +107,7 @@ export function MissionForm({
       randomCount:
         mission.kind !== "specific" && recipients === "random" ? Number(fd.get("randomCount") ?? 0) : null,
     };
+    const editsAtSubmit = editCount.current;
     start(async () => {
       try {
         const res = await upsertMission(input);
@@ -113,7 +115,7 @@ export function MissionForm({
         setAudienceError(res.audienceError === true);
         setSavedAsNew(isNew);
         setSaved(res.audienceError !== true);
-        if (res.audienceError !== true) setDirty(false);
+        if (res.audienceError !== true && editCount.current === editsAtSubmit) setDirty(false);
         if (isNew && res.audienceError !== true) onCreated?.();
         if (isNew) {
           form.reset();
@@ -135,6 +137,7 @@ export function MissionForm({
     <form
       onSubmit={onSubmit}
       onChange={() => {
+        editCount.current += 1;
         setDirty(true);
         if (saved) setSaved(false);
         if (audienceError) setAudienceError(false);
