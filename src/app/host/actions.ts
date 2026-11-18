@@ -93,6 +93,15 @@ export async function deleteInfoSection(id: number): Promise<void> {
   revalidatePath("/home");
 }
 
+export async function updateBonusPointsText(text: string): Promise<void> {
+  const { supabase } = await requireHostForAction();
+  const value = text.trim();
+  if (value.length > 4000) fail("Testo troppo lungo");
+  const { error } = await supabase.from("event_settings").update({ bonus_points_text: value }).eq("id", 1);
+  if (error) fail(error.message);
+  revalidatePath("/host/info");
+}
+
 export async function updateSettings(
   patch: Partial<{
     individualPerPlayer: number;
