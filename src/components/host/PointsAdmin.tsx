@@ -4,6 +4,7 @@ import { useState } from "react";
 import { assignMalus, awardBonus, revokeBonus } from "@/app/host/actions";
 import { Chevron } from "@/components/host/Chevron";
 import { MalusReviewButtons } from "@/components/host/guest-detail/Actions";
+import { formatTime } from "@/lib/format/time";
 import { useSafeTransition } from "@/lib/client/safe-action";
 import type { MalusType } from "@/lib/malus/manage";
 import { formatMalusPoints, malusStatusLabel } from "@/lib/malus/notice";
@@ -15,12 +16,7 @@ type Mode = "bonus" | "malus";
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
 const btn = "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 disabled:opacity-50";
 
-const timeFmt = new Intl.DateTimeFormat("it-IT", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Europe/Rome",
-});
-const time = (iso: string) => timeFmt.format(new Date(iso));
+const time = formatTime;
 
 function Triangle({ r }: { r: MalusRowData }) {
   const flag = contestFlag(r);

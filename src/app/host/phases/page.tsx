@@ -161,7 +161,7 @@ async function PhasesContent() {
           />
         )}
         <div className="flex flex-wrap gap-3 text-sm">
-          <Link href="/host/review" className="underline">Revisione prove</Link>
+          <Link href="/host/review" className="underline">Revisione</Link>
           <Link href="/host/plan" className="underline">Piano</Link>
           <Link href="/host/missions" className="underline">Missioni</Link>
         </div>

@@ -3,6 +3,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
 import { ReviewButtons } from "@/components/host/ReviewButtons";
+import { ContestCard } from "@/components/host/ContestCard";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { contestQueues } from "@/lib/malus/contests";
+import { listMalusReportsCore } from "@/lib/malus/manage";
 import { duelBadge, type DuelOutcome } from "@/lib/missions/duel";
 
 type One<T> = T | T[] | null;
@@ -46,12 +50,14 @@ async function ReviewContent({
     )
     // Proofs of deleted guests without an assignment score nothing: nothing to review.
     .not("assignment_id", "is", null);
-  const { data } = done
-    ? await base
-        .in("status", ["approved", "rejected"])
-        .order("reviewed_at", { ascending: false })
-        .limit(50)
-    : await base.eq("status", "pending").order("created_at", { ascending: true });
+  const [{ data }, malusRows] = await Promise.all([
+    done
+      ? base.in("status", ["approved", "rejected"]).order("reviewed_at", { ascending: false }).limit(50)
+      : base.eq("status", "pending").order("created_at", { ascending: true }),
+    listMalusReportsCore(createAdminClient()),
+  ]);
+  const queues = contestQueues(malusRows);
+  const contests = done ? queues.decided : queues.open;
   const rows = (data ?? []) as unknown as Row[];
 
   // One duel_status call, only when a listed proof belongs to a duel; a failure just hides the badges.
@@ -76,7 +82,7 @@ async function ReviewContent({
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Revisione prove</h1>
+      <h1 className="text-2xl font-bold">Revisione</h1>
       <div className="flex gap-2 text-sm">
         <Link href="/host/review" className={tab(!done)}>
           Da revisionare
@@ -85,6 +91,7 @@ async function ReviewContent({
           Già revisionate
         </Link>
       </div>
+      <h2 className="text-lg font-semibold">{done ? "Missioni" : "Missioni da approvare"}</h2>
       <ul className="flex flex-col gap-3">
         {rows.map((r) => {
           const a = one(r.assignments);
@@ -126,6 +133,15 @@ async function ReviewContent({
         })}
         {rows.length === 0 && (
           <li className="text-zinc-600">{done ? "Nessuna prova revisionata." : "Nessuna prova da revisionare."}</li>
+        )}
+      </ul>
+      <h2 className="text-lg font-semibold">Contestazioni malus</h2>
+      <ul className="flex flex-col gap-3">
+        {contests.map((c) => (
+          <ContestCard key={c.id} row={c} decided={done} />
+        ))}
+        {contests.length === 0 && (
+          <li className="text-zinc-600">{done ? "Nessuna contestazione decisa." : "Nessuna contestazione da decidere."}</li>
         )}
       </ul>
     </>
