@@ -46,7 +46,7 @@ const LOOK: Record<
 
 /** Lower bars for the projector layout, so 20 guests fit in 1080p with the header. */
 const PROJECTOR_BAR: Record<Place, string> = { 1: "h-[200px]", 2: "h-[140px]", 3: "h-[110px]" };
-const PROJECTOR_ROW = "gap-4 rounded-xl px-5 py-2 text-2xl";
+const PROJECTOR_ROW = "gap-4 rounded-xl px-5 py-1.5 text-2xl";
 
 const BAR_BORDER: Record<Place, string> = {
   1: "border-vv-violet shadow-[0_0_18px_rgb(168_85_247/0.4)]",
@@ -116,7 +116,7 @@ export function Podium({
       <Avatar
         url={r.avatar_url ?? null}
         name={publicName(r)}
-        size={projector ? "md" : look.rowAvatar}
+        size={projector ? "sm" : look.rowAvatar}
         tone="vv"
       />
       <span className="min-w-0 flex-1 truncate text-vv-text">
