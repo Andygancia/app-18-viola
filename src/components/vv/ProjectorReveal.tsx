@@ -20,6 +20,7 @@ export function ProjectorReveal({ rows }: { rows: LeaderboardRow[] }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTextField(e.target)) return;
+      if (e.repeat) return;
       if (e.key === "Enter") {
         e.preventDefault(); // a focused "Esci" link must not navigate
         setRevealed((r) => stepRevealed(r, count, 1));
