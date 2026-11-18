@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { assignMalus, awardBonus, revokeBonus } from "@/app/host/actions";
+import { Chevron } from "@/components/host/Chevron";
 import { MalusReviewButtons } from "@/components/host/guest-detail/Actions";
 import { useSafeTransition } from "@/lib/client/safe-action";
 import type { MalusType } from "@/lib/malus/manage";
@@ -34,23 +35,6 @@ function Triangle({ r }: { r: MalusRowData }) {
       <path d="M12 2.5 22.5 21h-21z" fill="currentColor" />
       <path d="M12 9v5" stroke="white" strokeWidth="2" strokeLinecap="round" />
       <circle cx="12" cy="17.4" r="1.2" fill="white" />
-    </svg>
-  );
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      className={`h-4 w-4 shrink-0 text-zinc-500 transition-transform ${open ? "rotate-180" : ""}`}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m6 9 6 6 6-6" />
     </svg>
   );
 }

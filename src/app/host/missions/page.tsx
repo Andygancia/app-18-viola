@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
 import { MissionForm } from "@/components/host/MissionForm";
+import { MissionsTable } from "@/components/host/MissionsTable";
 import type { Audience } from "@/lib/missions/audience";
 
 const TABS = [
@@ -81,32 +82,33 @@ async function MissionsContent({
         }}
         guests={guestList}
       />
-      {(missions ?? []).map((m) => {
-        const ids = audienceIds.get(m.id as number) ?? [];
-        return (
-        <MissionForm
-          key={`${m.id}-${m.auto_approve}-${m.audience}-${[...ids].sort().join(",")}-${m.title}-${m.points}-${m.active}-${m.target_user_id}-${m.duration_minutes}-${m.deadline_at}-${m.recipients}-${m.random_count}`}
-          mission={{
-            id: m.id as number,
-            kind: m.kind,
-            title: m.title ?? "",
-            description: m.description ?? "",
-            points: m.points,
-            requires_photo: m.requires_photo,
-            target_user_id: m.target_user_id,
-            active: m.active,
-            duration_minutes: m.duration_minutes,
-            deadline_at: m.deadline_at,
-            recipients: m.recipients,
-            random_count: m.random_count,
-            auto_approve: m.auto_approve,
-            audience: m.audience as Audience,
-            audience_user_ids: ids,
-          }}
-          guests={guestList}
-        />
-        );
-      })}
+      <MissionsTable
+        key={kind}
+        missions={(missions ?? []).map((m) => {
+          const ids = audienceIds.get(m.id as number) ?? [];
+          return {
+            formKey: `${m.id}-${m.auto_approve}-${m.audience}-${[...ids].sort().join(",")}-${m.title}-${m.points}-${m.active}-${m.target_user_id}-${m.duration_minutes}-${m.deadline_at}-${m.recipients}-${m.random_count}`,
+            mission: {
+              id: m.id as number,
+              kind: m.kind,
+              title: m.title ?? "",
+              description: m.description ?? "",
+              points: m.points,
+              requires_photo: m.requires_photo,
+              target_user_id: m.target_user_id,
+              active: m.active,
+              duration_minutes: m.duration_minutes,
+              deadline_at: m.deadline_at,
+              recipients: m.recipients,
+              random_count: m.random_count,
+              auto_approve: m.auto_approve,
+              audience: m.audience as Audience,
+              audience_user_ids: ids,
+            },
+          };
+        })}
+        guests={guestList}
+      />
     </>
   );
 }

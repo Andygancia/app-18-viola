@@ -1,0 +1,69 @@
+"use client";
+
+import { useState } from "react";
+import { Chevron } from "@/components/host/Chevron";
+import { MissionForm, type Mission } from "@/components/host/MissionForm";
+import { missionRowSummary } from "@/lib/missions/row-summary";
+
+type Guest = { id: string; display_name: string };
+
+export function MissionsTable({
+  missions,
+  guests,
+}: {
+  missions: { formKey: string; mission: Mission }[];
+  guests: Guest[];
+}) {
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+
+  function toggle(id: number) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  return (
+    <section className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3">
+      <h2 className="font-semibold text-zinc-900">Missioni create</h2>
+      {missions.length === 0 ? (
+        <p className="text-sm text-zinc-600">Nessuna missione.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-zinc-200">
+          {missions.map(({ formKey, mission }) => {
+            const id = mission.id as number;
+            const open = expanded.has(id);
+            const panelId = `panel-mission-${id}`;
+            const s = missionRowSummary(mission, guests);
+            return (
+              <li key={id} className="py-1 text-sm text-zinc-900">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={open ? panelId : undefined}
+                  onClick={() => toggle(id)}
+                  className={`flex w-full min-w-0 items-center gap-2 py-1 text-left ${s.inactive ? "opacity-60" : ""}`}
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-semibold">{s.title}</span>
+                    {s.target && <span className="text-zinc-600"> · {s.target}</span>}
+                  </span>
+                  {s.inactive && <span className="shrink-0 text-zinc-500">disattivata</span>}
+                  <span className="shrink-0 font-semibold">{s.points}</span>
+                  <Chevron open={open} />
+                </button>
+                {open && (
+                  <div id={panelId} className="pb-2 pt-1">
+                    <MissionForm key={formKey} embedded mission={mission} guests={guests} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

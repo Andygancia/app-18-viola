@@ -6,7 +6,7 @@ import { AudiencePicker } from "@/components/host/AudiencePicker";
 import { audienceLabel, nextAudienceSelection, type Audience } from "@/lib/missions/audience";
 
 type Kind = "individual" | "specific" | "group" | "duel";
-type Mission = {
+export type Mission = {
   id?: number;
   kind: Kind;
   title: string;
@@ -27,9 +27,11 @@ type Mission = {
 export function MissionForm({
   mission,
   guests,
+  embedded = false,
 }: {
   mission: Mission;
   guests: { id: string; display_name: string }[];
+  embedded?: boolean;
 }) {
   const deadlineRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -123,12 +125,16 @@ export function MissionForm({
   return (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3"
+      className={
+        embedded ? "flex flex-col gap-2" : "flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3"
+      }
     >
-      <h2 className="font-semibold text-zinc-900">
-        {isNew ? "Nuova missione" : mission.title || "Missione"}
-        {!isNew && !mission.active && <span className="ml-2 text-sm font-normal text-zinc-600">(disattivata)</span>}
-      </h2>
+      {!embedded && (
+        <h2 className="font-semibold text-zinc-900">
+          {isNew ? "Nuova missione" : mission.title || "Missione"}
+          {!isNew && !mission.active && <span className="ml-2 text-sm font-normal text-zinc-600">(disattivata)</span>}
+        </h2>
+      )}
       <input name="title" defaultValue={mission.title} placeholder="Titolo" required maxLength={120} className={field} />
       <textarea
         name="description"
