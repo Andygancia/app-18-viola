@@ -7,6 +7,7 @@ import { PhaseListener } from "@/components/guest/PhaseListener";
 import { GuestHeader } from "@/components/vv/GuestHeader";
 import { MissionAlarm } from "@/components/vv/MissionAlarm";
 import { PageSkeleton } from "@/components/vv/PageSkeleton";
+import { SwipeTabs } from "@/components/vv/SwipeTabs";
 import { TabBar } from "@/components/vv/TabBar";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { isPasskeyConfigured } from "@/lib/auth/passkey";
@@ -95,7 +96,9 @@ async function Shell({ children }: { children: ReactNode }) {
         hasPasskey={(passkeysRes.count ?? 0) > 0}
       />
       {/* Clears the fixed tab bar (64 px) plus the phone's home-indicator area. */}
-      <div className="flex flex-1 flex-col pb-[calc(80px+env(safe-area-inset-bottom))]">{children}</div>
+      <SwipeTabs leaderboardLocked={leaderboardLocked}>
+        <div className="flex flex-1 flex-col pb-[calc(80px+env(safe-area-inset-bottom))]">{children}</div>
+      </SwipeTabs>
       <TabBar leaderboardLocked={leaderboardLocked} />
       {missions && (
         <MissionAlarm

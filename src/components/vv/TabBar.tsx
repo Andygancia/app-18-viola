@@ -1,21 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { IconLock, IconPodium } from "./icons";
 
 function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/**
- * Fixed bottom navigation of the guest shell: Home / Missioni / Malus / Classifica.
- * Every `router.refresh()` clears the prefetched tabs and these links fetch them again.
- */
-export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boolean }) {
-  const pathname = usePathname();
-  const tabs: { href: string; label: string; icon: ReactNode }[] = [
+export type GuestTab = { href: string; label: string; icon: ReactNode };
+
+/** The guest tabs, in order (the tab bar and the swipe between tabs share it). */
+export function guestTabs(leaderboardLocked: boolean): GuestTab[] {
+  return [
     { href: "/home", label: "Home", icon: <span className="text-[17px] leading-none">⌂</span> },
     { href: "/missioni", label: "Missioni", icon: <span className="text-[17px] leading-none">◎</span> },
     { href: "/malus", label: "Malus", icon: <span className="text-[17px] leading-none">⚠</span> },
@@ -25,11 +23,15 @@ export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boole
       icon: leaderboardLocked ? <IconLock size={18} /> : <IconPodium size={18} />,
     },
   ];
+}
 
-  useSwipeBetweenTabs(
-    pathname,
-    tabs.map((t) => t.href),
-  );
+/**
+ * Fixed bottom navigation of the guest shell: Home / Missioni / Malus / Classifica.
+ * Every `router.refresh()` clears the prefetched tabs and these links fetch them again.
+ */
+export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boolean }) {
+  const pathname = usePathname();
+  const tabs = guestTabs(leaderboardLocked);
 
   return (
     <nav
@@ -62,73 +64,4 @@ export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boole
       </ul>
     </nav>
   );
-}
-
-/** Horizontal distance (px) a swipe needs. */
-const SWIPE_MIN_DX = 60;
-const SWIPE_MAX_MS = 1000;
-
-/** True when the touch starts somewhere a horizontal swipe means something else. */
-function swipeBlocked(target: EventTarget | null): boolean {
-  if (document.querySelector("dialog[open], [aria-modal='true']")) return true;
-  if (!(target instanceof Element)) return false;
-  if (target.closest("input, textarea, select, [contenteditable='true'], [data-no-swipe]")) return true;
-  for (let el: Element | null = target; el && el !== document.body; el = el.parentElement) {
-    const ox = getComputedStyle(el).overflowX;
-    if ((ox === "auto" || ox === "scroll") && el.scrollWidth > el.clientWidth) return true;
-  }
-  return false;
-}
-
-/**
- * Swipe anywhere on a top-level tab page (Home, Missioni, Malus, Classifica), edges included:
- * leftwards goes to the next tab, rightwards to the previous one. Sub-pages (e.g. a mission's
- * detail) are left alone.
- */
-function useSwipeBetweenTabs(pathname: string, hrefs: string[]) {
-  const router = useRouter();
-  const index = hrefs.indexOf(pathname);
-  const key = hrefs.join("|");
-
-  useEffect(() => {
-    if (index < 0) return;
-    const order = key.split("|");
-    let start: { x: number; y: number; t: number } | null = null;
-
-    function onStart(e: TouchEvent) {
-      const t = e.touches[0];
-      if (e.touches.length !== 1 || swipeBlocked(e.target)) {
-        start = null;
-        return;
-      }
-      start = { x: t.clientX, y: t.clientY, t: e.timeStamp };
-    }
-
-    function onEnd(e: TouchEvent) {
-      const s = start;
-      start = null;
-      if (!s) return;
-      const t = e.changedTouches[0];
-      const dx = t.clientX - s.x;
-      const dy = t.clientY - s.y;
-      if (Math.abs(dx) < SWIPE_MIN_DX || Math.abs(dx) < 2 * Math.abs(dy)) return;
-      if (e.timeStamp - s.t > SWIPE_MAX_MS) return;
-      if (window.getSelection()?.toString()) return;
-      const next = order[index + (dx < 0 ? 1 : -1)];
-      if (next) router.push(next);
-    }
-
-    function onCancel() {
-      start = null;
-    }
-
-    document.addEventListener("touchstart", onStart, { passive: true });
-    document.addEventListener("touchend", onEnd, { passive: true });
-    document.addEventListener("touchcancel", onCancel, { passive: true });
-    return () => {
-      document.removeEventListener("touchstart", onStart);
-      document.removeEventListener("touchend", onEnd);
-      document.removeEventListener("touchcancel", onCancel);
-    };
-  }, [index, key, router]);
 }
