@@ -11,8 +11,8 @@ import { BonusOverlay } from "@/components/vv/BonusOverlay";
 import { MalusOverlay } from "@/components/vv/MalusOverlay";
 import { parseMalusNotice } from "@/lib/malus/notice";
 import { enqueueBonus, parseBonusPoints, type BonusItem } from "@/lib/vv/bonus-queue";
+import type { MalusItem } from "@/lib/vv/seen-malus";
 
-type MalusItem = { id: number; points: number; title: string };
 type Toast = { id: number; title: string; body: string };
 
 export function NotificationListener() {
