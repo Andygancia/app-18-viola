@@ -90,7 +90,10 @@ function MalusDetails({ r }: { r: MalusRowData }) {
       {r.contestNote && <p className="break-words text-zinc-700">Nota della contestazione: {r.contestNote}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {r.status === "contested" || r.status === "active" ? (
-          <MalusReviewButtons id={r.id} status={r.status} />
+          <>
+            <span className="text-zinc-600">{malusStatusLabel(r.status)}</span>
+            <MalusReviewButtons id={r.id} status={r.status} />
+          </>
         ) : (
           <span className="text-zinc-600">
             {malusStatusLabel(r.status)}
@@ -112,7 +115,7 @@ function HistoryRow({ item, open, onToggle }: { item: PointsHistoryItem; open: b
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={panelId}
+        aria-controls={open ? panelId : undefined}
         onClick={onToggle}
         className="flex w-full min-w-0 items-center gap-2 py-1 text-left"
       >
@@ -209,7 +212,7 @@ export function PointsAdmin({
       type="button"
       aria-pressed={mode === m}
       onClick={() => switchMode(m)}
-      className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${
+      className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-medium ${
         mode === m ? "bg-zinc-900 text-white" : "bg-white text-zinc-900"
       }`}
     >
