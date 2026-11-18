@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { publicName } from "@/lib/leaderboard";
+import { resolvePersonaRandom } from "@/lib/missions/persona-random";
 import { duelBadge, type DuelOutcome } from "@/lib/missions/duel";
 import { guestLabel } from "@/lib/profile/label";
 
@@ -36,6 +38,7 @@ type Row = {
     duel_id: number | null;
     group_id: number | null;
     missions: One<{ title: string | null }>;
+    random_person: One<{ display_name: string; nickname: string | null }>;
     profiles: One<{ display_name: string; nickname: string | null }>;
     groups: One<{ name: string | null }>;
   }>;
@@ -46,7 +49,7 @@ export async function loadProofPhotos(client: SupabaseClient, filter: ProofFilte
   let query = client
     .from("submissions")
     .select(
-      "id, status, photo_path, created_at, mission_title, author_label, assignments(id, duel_id, group_id, missions(title), profiles!assignments_user_id_fkey(display_name, nickname), groups(name))",
+      "id, status, photo_path, created_at, mission_title, author_label, assignments(id, duel_id, group_id, missions(title), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), profiles!assignments_user_id_fkey(display_name, nickname), groups(name))",
     )
     .not("photo_path", "is", null)
     .order("created_at", { ascending: false });
@@ -69,7 +72,9 @@ export async function loadProofPhotos(client: SupabaseClient, filter: ProofFilte
   // Embeds are left joins: proofs of deleted guests (no assignment or profile) are listed too.
   return rows.map((r) => {
     const a = one(r.assignments);
-    const mission = one(a?.missions ?? null)?.title ?? r.mission_title ?? "Missione";
+    const rawTitle = one(a?.missions ?? null)?.title ?? r.mission_title ?? "Missione";
+    const drawn = one(a?.random_person ?? null);
+    const mission = resolvePersonaRandom(rawTitle, drawn ? publicName(drawn) : null) ?? rawTitle;
     const profile = one(a?.profiles ?? null);
     const who = a?.group_id
       ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)

@@ -208,4 +208,24 @@ describe("/persona-random", () => {
     if (error) throw error;
     expect(await drawn(id)).toBeNull();
   });
+
+  it("a later notification for an older persona mission keeps its own drawn person", async () => {
+    b = await createGuest("Bruno");
+    const mA = await mission({ title: "Selfie A /persona-random" });
+    await assign({ mission_id: mA, user_id: a.id });
+    c = await createGuest("Carla");
+    const mB = await mission({ title: "Abbraccia /persona-random" });
+    await assign({ mission_id: mB, user_id: a.id });
+    // Force different draws: A drew Bruno, B drew Carla.
+    await admin.from("assignments").update({ random_person_id: b.id }).eq("mission_id", mA);
+    await admin.from("assignments").update({ random_person_id: c.id }).eq("mission_id", mB);
+    const { error } = await admin.rpc("notify_users", {
+      p_user_ids: [a.id],
+      p_kind: "wave_released",
+      p_title: "Mancano 5 minuti",
+      p_body: "Selfie A /persona-random",
+    });
+    if (error) throw error;
+    expect(await bodies(a.id)).toEqual(["Selfie A Bruno"]);
+  });
 });
