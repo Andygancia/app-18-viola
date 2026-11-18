@@ -100,7 +100,7 @@ Fattibile e gratuita:
 
 *(Aggiunto il 2026-11-13.)*
 
-- **Salva serata:** l'host dà un nome e una data alla serata; l'app salva un'istantanea con, per ogni invitato, nome, orario di arrivo (o "non arrivato"), punti, missioni completate e posizione in classifica. Le serate salvate si consultano in una pagina "Serate salvate" della dashboard (elenco + dettaglio). Il salvataggio non cambia nulla della serata in corso.
+- **Salva serata:** l'host dà un nome e una data alla serata; l'app salva un'istantanea con, per ogni invitato, nome, orario di arrivo (o "non arrivato"), punti, missioni completate e posizione in classifica, più una copia di tutte le foto delle prove (anche le rifiutate) in un bucket a parte che il Reset serata non tocca; il dettaglio della serata le mostra in una galleria con download zip, ed eliminare la serata elimina anche le sue foto. Le serate salvate si consultano in una pagina "Serate salvate" della dashboard (elenco + dettaglio). Il salvataggio non cambia nulla della serata in corso.
 - **Reset serata:** azzera la serata per ripartire da capo. Cancella invitati e i loro account (tranne gli host), PIN, canzoni, foto e prove, squadre, assegnazioni, punti, notifiche, passkey e iscrizioni push degli invitati, e le missioni specifiche (sono legate a invitati che non esistono più). Riporta la fase ad "arrivo", nasconde la classifica, rimette le ondate "da lanciare" (senza orario). Tiene missioni individuali e di gruppo, ondate, regole/spiegazioni, impostazioni e le serate salvate.
 - Il reset chiede una doppia conferma: l'host deve scrivere `RESET`; la finestra ricorda di salvare prima la serata.
 

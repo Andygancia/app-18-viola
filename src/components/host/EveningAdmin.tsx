@@ -35,7 +35,8 @@ export function SaveEveningForm() {
       const res = await saveEvening({ name, eventDate: date });
       if (res.ok) {
         setName("");
-        setMessage(`Serata salvata (${res.guests} invitati).`);
+        const missing = res.photosMissing > 0 ? `, ${res.photosMissing} non trovate` : "";
+        setMessage(`Serata salvata (${res.guests} invitati, ${res.photos} foto${missing}).`);
       } else {
         setMessage("Controlla nome (1-80 caratteri) e data.");
       }

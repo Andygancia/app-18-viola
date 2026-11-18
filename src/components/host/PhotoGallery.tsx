@@ -38,7 +38,16 @@ async function fetchPhoto(url: string): Promise<Uint8Array> {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-export function PhotoGallery({ photos: initial, zipName }: { photos: GalleryPhoto[]; zipName: string }) {
+export function PhotoGallery({
+  photos: initial,
+  zipName,
+  allowDelete = true,
+}: {
+  photos: GalleryPhoto[];
+  zipName: string;
+  /** Off for an archived evening: its photos are copies, not live proofs. */
+  allowDelete?: boolean;
+}) {
   const router = useRouter();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const photos = initial.filter((p) => !removed.has(p.id));
@@ -142,18 +151,20 @@ export function PhotoGallery({ photos: initial, zipName }: { photos: GalleryPhot
                 >
                   Scarica
                 </button>
-                <button
-                  type="button"
-                  onClick={() => remove(p)}
-                  disabled={busy}
-                  aria-label={`Elimina la foto di ${p.mission} (${p.who})`}
-                  title="Elimina foto"
-                  className="flex min-h-9 w-10 items-center justify-center rounded-lg border border-red-200 text-red-600 disabled:opacity-50"
-                >
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
-                  </svg>
-                </button>
+                {allowDelete && (
+                  <button
+                    type="button"
+                    onClick={() => remove(p)}
+                    disabled={busy}
+                    aria-label={`Elimina la foto di ${p.mission} (${p.who})`}
+                    title="Elimina foto"
+                    className="flex min-h-9 w-10 items-center justify-center rounded-lg border border-red-200 text-red-600 disabled:opacity-50"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                    </svg>
+                  </button>
+                )}
               </div>
             </div>
           </li>

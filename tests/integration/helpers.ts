@@ -68,7 +68,8 @@ export async function resetDb(): Promise<void> {
         public.passkeys, public.webauthn_challenges,
         public.guest_pins, public.login_attempts,
         public.notifications, public.push_subscriptions,
-        public.saved_evenings, public.saved_evening_guests, public.mission_audience,
+        public.saved_evenings, public.saved_evening_guests, public.saved_evening_photos,
+        public.mission_audience,
         public.bonus_points, public.mission_plan, public.duels,
         public.malus_types, public.malus_reports, public.malus_penalties restart identity cascade`);
     await pg.query("delete from auth.users");

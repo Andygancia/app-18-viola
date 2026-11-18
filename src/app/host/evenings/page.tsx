@@ -3,6 +3,9 @@ import { Suspense } from "react";
 import { DeleteEveningButton, SaveEveningForm } from "@/components/host/EveningAdmin";
 import { requireHost } from "@/lib/auth/require-host";
 
+// Salva serata copies every proof photo inside its server action: give it room on Vercel.
+export const maxDuration = 300;
+
 const dateFmt = new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeZone: "UTC" });
 
 async function EveningsContent() {

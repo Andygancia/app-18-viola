@@ -17,6 +17,7 @@ import { moveGuestToGroupCore } from "@/lib/guests/move-group";
 import { setUserDisabledCore, type DisableError } from "@/lib/guests/disable";
 import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
 import { deleteProofCore } from "@/lib/missions/delete-proof";
+import { removeEveningPhotos } from "@/lib/evenings/photos";
 import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
 import { setMissionAudienceCore, type Audience } from "@/lib/missions/audience";
 import { upsertMissionCore, type MissionInput } from "@/lib/missions/manage";
@@ -290,6 +291,8 @@ export async function saveEvening(input: {
 export async function deleteSavedEvening(id: number): Promise<void> {
   const { supabase } = await requireHostForAction();
   if (!Number.isInteger(id)) fail("invalid");
+  // Files first: if their removal fails the evening stays, so they are never orphaned.
+  await removeEveningPhotos(supabase, id);
   const { error } = await supabase.from("saved_evenings").delete().eq("id", id);
   if (error) fail(error.message);
   revalidatePath("/host/evenings");

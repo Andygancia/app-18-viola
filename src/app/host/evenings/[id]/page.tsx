@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { DeleteEveningButton } from "@/components/host/EveningAdmin";
+import { PhotoGallery, type GalleryPhoto } from "@/components/host/PhotoGallery";
+import { EVENING_PHOTOS_BUCKET } from "@/lib/evenings/photos";
+import { photoFileNames } from "@/lib/zip";
 import { requireHost } from "@/lib/auth/require-host";
 
 const timeFmt = new Intl.DateTimeFormat("it-IT", { timeStyle: "short", timeZone: "Europe/Rome" });
@@ -25,6 +28,34 @@ async function EveningContent({ params }: { params: Promise<{ id: string }> }) {
     .order("rank")
     .order("display_name");
   const rows = data ?? [];
+
+  const { data: photoRows } = await supabase
+    .from("saved_evening_photos")
+    .select("id, photo_path, mission, who, status, duel")
+    .eq("evening_id", evening.id)
+    .order("taken_at", { ascending: false });
+  const archived = photoRows ?? [];
+  const urls = new Map<string, string>();
+  if (archived.length) {
+    // 2 hours: enough to browse and download everything from this page.
+    const { data: signed } = await supabase.storage
+      .from(EVENING_PHOTOS_BUCKET)
+      .createSignedUrls(archived.map((p) => p.photo_path), 7200);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
+  }
+  const names = photoFileNames(archived);
+  const photos: GalleryPhoto[] = archived
+    .map((p, i) => ({
+      id: String(p.id),
+      url: urls.get(p.photo_path) ?? "",
+      fileName: names[i],
+      mission: p.mission,
+      who: p.who,
+      status: p.status as GalleryPhoto["status"],
+      duel: p.duel ?? undefined,
+    }))
+    .filter((p) => p.url);
+  const zipName = `foto-${evening.event_date}-${evening.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").toLowerCase() || "serata"}.zip`;
 
   return (
     <>
@@ -59,6 +90,8 @@ async function EveningContent({ params }: { params: Promise<{ id: string }> }) {
           </tbody>
         </table>
       </div>
+      <h2 className="text-xl font-semibold">Foto ({photos.length})</h2>
+      <PhotoGallery photos={photos} zipName={zipName} allowDelete={false} />
       <div>
         <DeleteEveningButton id={evening.id} redirectTo="/host/evenings" />
       </div>

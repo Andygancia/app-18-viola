@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { archiveEveningPhotos } from "@/lib/evenings/photos";
 
 /** Competition ranking ("a pari merito"): 30,20,20,10 -> 1,2,2,4. Input sorted by points desc. */
 export function rankRows(rows: { points: number }[]): number[] {
@@ -9,7 +10,9 @@ export function rankRows(rows: { points: number }[]): number[] {
   return ranks;
 }
 
-export type SaveEveningResult = { ok: true; id: number; guests: number } | { ok: false; error: "invalid" };
+export type SaveEveningResult =
+  | { ok: true; id: number; guests: number; photos: number; photosMissing: number }
+  | { ok: false; error: "invalid" };
 
 function isRealDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -18,7 +21,10 @@ function isRealDate(value: string): boolean {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
-/** Saves a snapshot of the current evening. `client` must be a host session client. */
+/**
+ * Saves a snapshot of the current evening, proof photos included (copied to the archive bucket).
+ * On any failure nothing is kept. `client` must be a host session client.
+ */
 export async function saveEveningCore(
   client: SupabaseClient,
   input: { name: string; eventDate: string },
@@ -72,5 +78,12 @@ export async function saveEveningCore(
       throw new Error(gErr.message);
     }
   }
-  return { ok: true, id, guests: rows.length };
+  let photos: { saved: number; missing: number };
+  try {
+    photos = await archiveEveningPhotos(client, id);
+  } catch (e) {
+    await client.from("saved_evenings").delete().eq("id", id);
+    throw e;
+  }
+  return { ok: true, id, guests: rows.length, photos: photos.saved, photosMissing: photos.missing };
 }

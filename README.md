@@ -351,7 +351,9 @@ Supabase, seleziona tutto e **Delete**; poi ripremi **Reset serata**.
 5. **Svela la classifica** da `/host/leaderboard` quando vuoi il momento della verità.
 6. **Chiudi la serata:** **Fasi** → **Chiudi la serata**. Gli invii di prove si bloccano (da lì puoi anche **Riaprire le missioni**).
 7. **Dopo la festa:** salva la serata da **Serate** → **Salva serata** prima di fare il reset: l'archivio
-   conserva per ogni invitato arrivo, punti, missioni completate e posizione.
+   conserva per ogni invitato arrivo, punti, missioni completate e posizione, e una copia di tutte le
+   foto delle prove (anche quelle rifiutate), che restano visibili e scaricabili in zip dal dettaglio
+   della serata anche dopo il reset. Eliminando una serata salvata si eliminano anche le sue foto.
 
 Suggerimenti:
 
