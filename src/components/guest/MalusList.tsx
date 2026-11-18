@@ -4,7 +4,7 @@ import { contestMalus } from "@/app/(guest)/malus/actions";
 import { useSafeTransition } from "@/lib/client/safe-action";
 import type { MyMalusPenaltyRow, MyMalusRow } from "@/lib/malus/manage";
 import { formatMalusPoints, malusPenaltyText, malusStatusLabel } from "@/lib/malus/notice";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const timeFmt = new Intl.DateTimeFormat("it-IT", {
   hour: "2-digit",
@@ -15,12 +15,22 @@ const timeFmt = new Intl.DateTimeFormat("it-IT", {
 const LINK =
   "-my-1 self-start py-2 text-sm text-vv-lilac/80 underline underline-offset-4 decoration-vv-lilac/40 hover:text-vv-lilac focus-visible:outline-2 focus-visible:outline-vv-lilac disabled:opacity-50";
 
+const LINK_INLINE = LINK.replace("-my-1 self-start ", "");
+
 function Row({ m, canContest }: { m: MyMalusRow; canContest: boolean }) {
   const { pending, error, run } = useSafeTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const contestRef = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!open && refocus.current) {
+      refocus.current = false;
+      contestRef.current?.focus();
+    }
+  }, [open]);
   return (
     <li className="flex flex-col gap-1.5 py-3">
       <div className="flex items-baseline justify-between gap-3">
@@ -35,6 +45,7 @@ function Row({ m, canContest }: { m: MyMalusRow; canContest: boolean }) {
       </p>
       {canContest && m.status === "active" && !done && !open && (
         <button
+          ref={contestRef}
           type="button"
           onClick={() => setOpen(true)}
           className={LINK}
@@ -47,6 +58,8 @@ function Row({ m, canContest }: { m: MyMalusRow; canContest: boolean }) {
           <textarea
             aria-label="Perché lo contesti? (facoltativo)"
             placeholder="Perché lo contesti? (facoltativo)"
+            autoFocus
+            disabled={pending}
             maxLength={200}
             rows={2}
             value={text}
@@ -73,11 +86,14 @@ function Row({ m, canContest }: { m: MyMalusRow; canContest: boolean }) {
             </button>
             <button
               type="button"
+              disabled={pending}
               onClick={() => {
+                refocus.current = true;
                 setOpen(false);
                 setText("");
+                setMessage(null);
               }}
-              className={LINK}
+              className={LINK_INLINE}
             >
               Annulla
             </button>

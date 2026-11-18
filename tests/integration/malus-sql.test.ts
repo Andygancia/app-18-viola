@@ -159,7 +159,7 @@ describe("malus sql", () => {
     await anna.client.rpc("report_malus", { p_target: bruno.id, p_malus_type: t });
     const id = await firstReportId();
     const r = await bruno.client.rpc("contest_malus", { p_report: id, p_note: "x".repeat(201) });
-    expect(r.error).not.toBeNull();
+    expect(r.error?.message).toContain("note_too_long");
     const { data } = await admin.from("malus_reports").select("status").eq("id", id).single();
     expect(data!.status).toBe("active");
   });
