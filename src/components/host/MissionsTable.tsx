@@ -11,7 +11,7 @@ export function MissionsTable({
   missions,
   guests,
 }: {
-  missions: { formKey: string; mission: Mission }[];
+  missions: { mission: Mission }[];
   guests: Guest[];
 }) {
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -32,7 +32,7 @@ export function MissionsTable({
         <p className="text-sm text-zinc-600">Nessuna missione.</p>
       ) : (
         <ul className="flex flex-col divide-y divide-zinc-200">
-          {missions.map(({ formKey, mission }) => {
+          {missions.map(({ mission }) => {
             const id = mission.id as number;
             const open = expanded.has(id);
             const panelId = `panel-mission-${id}`;
@@ -56,7 +56,7 @@ export function MissionsTable({
                 </button>
                 {open && (
                   <div id={panelId} className="pb-2 pt-1">
-                    <MissionForm key={formKey} embedded mission={mission} guests={guests} />
+                    <MissionForm key={id} embedded mission={mission} guests={guests} />
                   </div>
                 )}
               </li>

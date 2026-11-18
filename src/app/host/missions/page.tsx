@@ -87,7 +87,6 @@ async function MissionsContent({
         missions={(missions ?? []).map((m) => {
           const ids = audienceIds.get(m.id as number) ?? [];
           return {
-            formKey: `${m.id}-${m.auto_approve}-${m.audience}-${[...ids].sort().join(",")}-${m.title}-${m.points}-${m.active}-${m.target_user_id}-${m.duration_minutes}-${m.deadline_at}-${m.recipients}-${m.random_count}`,
             mission: {
               id: m.id as number,
               kind: m.kind,
