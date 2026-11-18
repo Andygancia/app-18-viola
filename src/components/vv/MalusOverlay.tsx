@@ -5,6 +5,9 @@ import { useEffect, useRef } from "react";
 import { formatMalusPoints } from "@/lib/malus/notice";
 import { playSound } from "@/lib/vv/sound";
 
+// Ignore OK/Contesta taps right after mount: a double-tap on OK would otherwise dismiss the next queued malus unseen.
+export const MALUS_CLICK_GUARD_MS = 500;
+
 /**
  * Full-screen red "MALUS" pop-up for a guest who was just reported. Modal <dialog> (top layer),
  * like BonusOverlay. It stays until the guest taps "OK" (or presses Escape); "Contesta" opens /malus
@@ -22,8 +25,10 @@ export function MalusOverlay({
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const played = useRef(false);
+  const readyAt = useRef(0);
 
   useEffect(() => {
+    readyAt.current = Date.now() + MALUS_CLICK_GUARD_MS;
     const d = ref.current;
     if (d && !d.open) {
       try {
@@ -37,6 +42,11 @@ export function MalusOverlay({
       playSound("notify");
     }
   }, []);
+
+  const guarded = (fn: () => void) => () => {
+    if (Date.now() < readyAt.current) return;
+    fn();
+  };
 
   return (
     <dialog
@@ -57,15 +67,15 @@ export function MalusOverlay({
         <p className="mt-2 break-words text-lg text-vv-text">{title}</p>
       </div>
       <div className="flex w-full max-w-xs flex-col gap-3">
-        <button type="button" autoFocus onClick={onDone} className="vv-btn w-full">
+        <button type="button" autoFocus onClick={guarded(onDone)} className="vv-btn w-full">
           OK
         </button>
         <button
           type="button"
-          onClick={() => {
+          onClick={guarded(() => {
             router.push("/malus");
             onDone();
-          }}
+          })}
           className="vv-btn-quiet w-full"
         >
           Contesta
