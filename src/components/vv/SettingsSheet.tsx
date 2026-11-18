@@ -85,6 +85,7 @@ function SheetBody({
   // What <html data-motion> says now: the saved choice, or the phone's setting.
   const [reduced, setReduced] = useState(isReducedMotion);
   const [showGuide, setShowGuide] = useState(false);
+  const drag = useDragToClose(onClose);
 
   function toggleAudio() {
     const next = audio === "on" ? "off" : "on";
@@ -105,8 +106,24 @@ function SheetBody({
   }
 
   return (
-    <div className="max-h-[85dvh] overflow-y-auto rounded-t-[22px] border-t border-vv-violet bg-vv-card px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3.5 shadow-[0_-10px_30px_rgb(168_85_247/0.25)]">
-      <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#4a3a5f]" />
+    <div
+      style={{
+        transform: drag.y ? `translateY(${drag.y}px)` : undefined,
+        transition: drag.active ? "none" : "transform 200ms ease-out",
+      }}
+      className="max-h-[85dvh] overflow-y-auto rounded-t-[22px] border-t border-vv-violet bg-vv-card px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3.5 shadow-[0_-10px_30px_rgb(168_85_247/0.25)]"
+    >
+      {/* Drag handle: pull it down to lower the sheet; past the threshold the sheet closes. */}
+      <div
+        aria-hidden="true"
+        onPointerDown={drag.onPointerDown}
+        onPointerMove={drag.onPointerMove}
+        onPointerUp={drag.onPointerUp}
+        onPointerCancel={drag.onPointerUp}
+        className="-mx-4 -mt-3.5 flex cursor-grab touch-none select-none justify-center pb-3 pt-3.5 active:cursor-grabbing"
+      >
+        <div className="h-1 w-10 rounded-full bg-[#4a3a5f]" />
+      </div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {view !== "menu" && (
@@ -236,6 +253,53 @@ function SheetBody({
       )}
     </div>
   );
+}
+
+/** Distance (px) or downward speed (px/ms) past which letting go of the handle closes the sheet. */
+const CLOSE_DISTANCE = 110;
+const CLOSE_SPEED = 0.6;
+
+/**
+ * Drag-down-to-close for the sheet's handle: the panel follows the finger downwards; on release
+ * it slides out and closes if pulled far or fast enough, otherwise it springs back.
+ */
+function useDragToClose(onClose: () => void) {
+  const start = useRef<{ y: number; lastY: number; lastT: number; speed: number } | null>(null);
+  const [y, setY] = useState(0);
+  const [active, setActive] = useState(false);
+
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = { y: e.clientY, lastY: e.clientY, lastT: e.timeStamp, speed: 0 };
+    setActive(true);
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const s = start.current;
+    if (!s) return;
+    const dt = e.timeStamp - s.lastT;
+    if (dt > 0) s.speed = (e.clientY - s.lastY) / dt;
+    s.lastY = e.clientY;
+    s.lastT = e.timeStamp;
+    setY(Math.max(0, e.clientY - s.y));
+  }
+
+  function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    const s = start.current;
+    start.current = null;
+    setActive(false);
+    if (!s) return;
+    const dy = Math.max(0, e.clientY - s.y);
+    if (dy > CLOSE_DISTANCE || (dy > 20 && s.speed > CLOSE_SPEED)) {
+      setY(window.innerHeight);
+      window.setTimeout(onClose, 200);
+    } else {
+      setY(0);
+    }
+  }
+
+  return { y, active, onPointerDown, onPointerMove, onPointerUp };
 }
 
 /** The host's "Punti bonus" text (Host → Info e regole), read when the view opens. */
