@@ -126,3 +126,26 @@ end;
 $$;
 
 revoke execute on function private.resolve_persona_random() from public, anon, authenticated;
+
+-- Un ospite deve poter leggere il nome della squadra estratta per una sua assegnazione
+-- (non e' la sua: groups_guest_select non basta). Helper security definer per evitare ricorsioni RLS.
+create or replace function private.is_my_random_group(p_group bigint)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.assignments a
+    where a.random_group_id = p_group
+      and (a.user_id = auth.uid()
+           or (a.group_id is not null and a.group_id = private.my_group_id()))
+  );
+$$;
+
+revoke all on function private.is_my_random_group(bigint) from public, anon;
+grant execute on function private.is_my_random_group(bigint) to authenticated;
+
+create policy groups_guest_select_random on public.groups for select to authenticated
+  using (public.current_phase() <> 'arrival' and private.is_my_random_group(id));

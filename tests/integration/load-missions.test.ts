@@ -82,9 +82,7 @@ describe("loadMissions", () => {
     const a = await createGuest("anna");
     const named = await insert("groups", { name: "Alfa" });
     const unnamed = await insert("groups", { name: null });
-    // RLS lets a guest read only their own team, so the guest is a member of the drawn one.
-    const { error: gmErr } = await admin.from("group_members").insert({ user_id: a.id, group_id: named.id });
-    if (gmErr) throw gmErr;
+    // The guest is NOT a member of the drawn teams: RLS must still expose the drawn team's name.
     const m = await insert("missions", {
       kind: "individual",
       title: "Sfida /squadra-random",
@@ -107,8 +105,23 @@ describe("loadMissions", () => {
 
     const { error: uErr } = await admin.from("assignments").update({ random_group_id: unnamed.id }).eq("mission_id", m.id);
     if (uErr) throw uErr;
-    card = (await loadMissions(admin, a.id)).individual[0];
+    card = (await loadMissions(a.client, a.id)).individual[0];
     expect(card.title).toBe(`Sfida Squadra ${unnamed.id}`);
+  });
+
+  it("a guest cannot read a team that is not drawn for them", async () => {
+    const a = await createGuest("anna");
+    const drawn = await insert("groups", { name: "Alfa" });
+    const other = await insert("groups", { name: "Omega" });
+    const m = await insert("missions", { kind: "individual", title: "Sfida /squadra-random", points: 5, requires_photo: false });
+    const { error } = await admin
+      .from("assignments")
+      .insert({ mission_id: m.id, user_id: a.id, released_at: new Date().toISOString(), random_group_id: drawn.id });
+    if (error) throw error;
+    const { error: pErr } = await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    if (pErr) throw pErr;
+    const { data } = await a.client.from("groups").select("id").in("id", [drawn.id, other.id]);
+    expect(data!.map((r) => r.id)).toEqual([drawn.id]);
   });
 
   it("returns only the caller's own and own-team missions, also for a host", async () => {
