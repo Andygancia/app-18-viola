@@ -75,13 +75,13 @@
 - Consumes: Task 1 (`readSeenMalus`, `markSeenMalus`, `unseenMalus`, `MalusItem`, `setMalusPending`, `getMalusPending`, `subscribeMalusPending`), Task 2 (`MalusOverlay`).
 - Produces: `NotificationListener({ initialNotifications }: { initialNotifications: { id: number; kind: string | null; body: string; created_at: string }[] })`.
 
-- [ ] **Step 1:** Layout: aggiungere `kind` alla select notifiche; passare `initialNotifications={notifRes.data ?? []}` a `NotificationListener` (il bell riceve gli stessi dati, tipo compatibile).
+- [ ] **Step 1:** Layout: nuova query separata in parallelo alle altre (non filtrare le 20 del bell, un malus può uscire dal limite): `notifications` `select("id, kind, body, created_at")` `.eq("kind", "malus")` newest first `.limit(20)`; passare `initialNotifications={malusNotifRes.data ?? []}` a `NotificationListener`.
 - [ ] **Step 2:** `NotificationListener`:
-  - al mount (effect, perché legge localStorage) accodare `unseenMalus(initialNotifications, readSeenMalus())` con `enqueueBonus` (dedupe con realtime).
-  - `popMalus`: oltre a `seenMalus.current.add`, chiamare `markSeenMalus([id])`.
-  - effect su `malusQueue.length > 0` → `setMalusPending(...)`; al unmount `setMalusPending(false)`.
+  - effect con dipendenza `initialNotifications` (non solo mount: una PWA che torna dal background non rimonta; il rejoin fa `router.refresh()` e arriva un nuovo prop): accodare `unseenMalus(initialNotifications, readSeenMalus())` con `enqueueBonus` (dedupe con realtime e con i già mostrati).
+  - `setMalusPending(true)` **sincrono** in ogni punto in cui si accoda (effect iniziale e handler realtime), non in un effect separato: NotificationListener è renderizzato prima di MissionAlarm, quindi il suo effect gira prima e l'allarme non fa in tempo ad aprirsi/suonare.
+  - `popMalus`: oltre a `seenMalus.current.add`, chiamare `markSeenMalus([id])`; se la coda resta vuota `setMalusPending(false)`. Al unmount `setMalusPending(false)`.
   - toast: se arrivano mentre c'è un malus in coda, metterli in uno stato `heldToasts`; quando la coda malus si svuota spostarli in `toasts` e far partire allora il timer di 5 s (suono `notify` all'arrivo resta com'è).
-- [ ] **Step 3:** `MissionAlarm`: `const malusPending = useSyncExternalStore(subscribeMalusPending, getMalusPending, () => false)`; `open = shown.length > 0 && !malusPending`. Gli id restano annunciati: dopo OK sul malus l'allarme si apre.
+- [ ] **Step 3:** `MissionAlarm`: `const malusPending = useSyncExternalStore(subscribeMalusPending, getMalusPending, () => false)`. Il gate blocca solo l'**apertura**: `open = shown.length > 0 && (!malusPending || ref.current?.open)` (o equivalente con uno stato). Mai chiamare `dialog.close()` per colpa del gate: `onClose={dismiss}` segnerebbe le missioni come viste. Se un malus arriva con l'allarme già aperto, il `showModal()` di MalusOverlay si impila sopra. Dopo OK sul malus l'allarme si apre.
 - [ ] **Step 4:** `npm test`, `npm run lint`, `npx tsc --noEmit` → PASS.
 - [ ] **Step 5:** Commit `feat(malus): unseen malus on app open, ahead of other alerts`.
 
