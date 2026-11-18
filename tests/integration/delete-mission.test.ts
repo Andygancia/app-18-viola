@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deleteMissionCore, missionDeleteInfoCore } from "@/lib/missions/delete";
+import { guestLabel } from "@/lib/profile/label";
 import { createSubmissionCore } from "@/lib/missions/submit";
 import { admin, createGuest, resetDb, startMissionsNow } from "./helpers";
 
@@ -57,6 +58,36 @@ describe("delete mission", () => {
       .select("assignment_id, mission_title, author_label");
     expect(subs).toEqual([
       { assignment_id: null, mission_title: m!.title, author_label: g!.name ?? `Squadra ${gid}` },
+    ]);
+  });
+
+  it("delete keeps individual proof with guest label", async () => {
+    const host = await createGuest("host", { host: true });
+    const g = await createGuest("gina solo");
+    await admin.from("profiles").update({ nickname: "Gigi" }).eq("id", g.id);
+    await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    const { data: m } = await admin
+      .from("missions")
+      .insert({ kind: "individual", title: "Foto rossa", points: 10 })
+      .select("id")
+      .single();
+    const { data: asg } = await admin
+      .from("assignments")
+      .insert({ mission_id: m!.id, user_id: g.id })
+      .select("id")
+      .single();
+    await submit(g, asg!.id as number);
+    const { data: prof } = await admin.from("profiles").select("display_name, nickname").eq("id", g.id).single();
+    expect(await deleteMissionCore(host.client, m!.id as number)).toEqual({ ok: true });
+    const { data: subs } = await admin
+      .from("submissions")
+      .select("assignment_id, mission_title, author_label");
+    expect(subs).toEqual([
+      {
+        assignment_id: null,
+        mission_title: "Foto rossa",
+        author_label: guestLabel(prof!.display_name, prof!.nickname),
+      },
     ]);
   });
 

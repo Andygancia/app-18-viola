@@ -84,6 +84,12 @@ export function DeleteMissionButton({ id, title }: { id: number; title: string }
                 eliminarla.
               </p>
             )}
+            {info === "failed" && (
+              <p className="mb-2 text-sm text-red-700">
+                Non riesco a contare le prove: se qualcuno l&apos;ha già completata, i punti guadagnati verranno
+                tolti.
+              </p>
+            )}
             <p className="mb-3 text-sm">L&apos;operazione non si può annullare.</p>
             {error && (
               <p role="alert" className="mb-3 text-sm text-red-700">
