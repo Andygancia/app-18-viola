@@ -21,7 +21,7 @@ begin
     return p_text;
   end if;
   select coalesce(nickname, display_name) into v_name from public.profiles where id = p_person;
-  return regexp_replace(p_text, '/persona-random', coalesce(v_name, 'una persona a caso'), 'gi');
+  return regexp_replace(p_text, '/persona-random', replace(coalesce(v_name, 'una persona a caso'), '\', '\\'), 'gi');
 end;
 $$;
 

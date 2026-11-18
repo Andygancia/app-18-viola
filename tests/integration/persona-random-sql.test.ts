@@ -170,4 +170,42 @@ describe("/persona-random", () => {
     await releaseWholePlan();
     expect(await bodies(a.id)).toEqual(["Balla"]);
   });
+
+  it("shows backslashes in a nickname literally", async () => {
+    b = await createGuest("Bruno");
+    await admin.from("profiles").update({ nickname: "Ann\\1" }).eq("id", b.id);
+    await startPhase();
+    const m = await mission();
+    await admin.from("mission_plan").insert({
+      mission_id: m,
+      target: "user",
+      user_id: a.id,
+      planned_at: new Date(Date.now() - 60_000).toISOString(),
+    });
+    await releaseWholePlan();
+    expect(await bodies(a.id)).toEqual(["Selfie con Ann\\1"]);
+  });
+
+  it("specific mission notification carries the drawn name", async () => {
+    b = await createGuest("Bruno");
+    await startPhase();
+    const m = await mission({ kind: "specific", target_user_id: a.id, title: "Bacia /persona-random" });
+    await assign({ mission_id: m, user_id: a.id });
+    const { data } = await admin
+      .from("notifications")
+      .select("body")
+      .eq("user_id", a.id)
+      .eq("kind", "specific_mission");
+    expect(data!.map((r) => r.body)).toEqual(["Bacia Bruno"]);
+  });
+
+  it("deleting the drawn profile leaves random_person_id null", async () => {
+    b = await createGuest("Bruno");
+    const m = await mission();
+    const id = await assign({ mission_id: m, user_id: a.id });
+    expect(await drawn(id)).toBe(b.id);
+    const { error } = await admin.from("profiles").delete().eq("id", b.id);
+    if (error) throw error;
+    expect(await drawn(id)).toBeNull();
+  });
 });
