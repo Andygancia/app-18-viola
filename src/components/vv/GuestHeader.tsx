@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { NotificationBell, type NotificationItem } from "@/components/guest/NotificationBell";
+import { AvatarZoom } from "./AvatarZoom";
 import { IconGear } from "./icons";
 import { SettingsSheet } from "./SettingsSheet";
 
@@ -30,6 +31,7 @@ export function GuestHeader({
   hasPasskey: boolean;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [zoomOpen, setZoomOpen] = useState(false);
   const name = nickname ?? displayName;
 
   return (
@@ -38,7 +40,21 @@ export function GuestHeader({
         VV18
       </Link>
       <div className="flex min-w-0 items-center gap-2">
-        <Avatar url={avatarUrl} name={name} tone="vv" />
+        {avatarUrl ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setZoomOpen(true)}
+              aria-label="Ingrandisci foto profilo"
+              className="shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vv-lilac"
+            >
+              <Avatar url={avatarUrl} name={name} tone="vv" />
+            </button>
+            <AvatarZoom url={avatarUrl} open={zoomOpen} onClose={() => setZoomOpen(false)} />
+          </>
+        ) : (
+          <Avatar url={avatarUrl} name={name} tone="vv" />
+        )}
         <p className="min-w-0 truncate text-[13px] text-vv-text2">
           {points === null ? (
             name
