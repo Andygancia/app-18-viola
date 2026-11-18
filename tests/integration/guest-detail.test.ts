@@ -182,4 +182,27 @@ describe("moveGuestToGroupCore", () => {
       expect(await memberships(id)).toEqual([]);
     }
   });
+
+  it("resolves /persona-random in the missions and photo captions", async () => {
+    const host = await createGuest("host", { host: true });
+    const anna = await createGuest("anna");
+    const bruno = await createGuest("bruno");
+    await setPhase("missions");
+    const { data: m } = await admin
+      .from("missions")
+      .insert({ kind: "individual", title: "Selfie con /persona-random", points: 5 })
+      .select("id")
+      .single();
+    const { data: a } = await admin
+      .from("assignments")
+      .insert({ mission_id: m!.id, user_id: anna.id, released_at: new Date().toISOString() })
+      .select("id")
+      .single();
+    await admin.from("submissions").insert({ assignment_id: a!.id, submitted_by: anna.id, photo_path: `${anna.id}/x.jpg` });
+    const d = await loadGuestDetail(admin, host.client, anna.id);
+    const { data: p } = await admin.from("profiles").select("display_name, nickname").eq("id", bruno.id).single();
+    const name = p!.nickname ?? p!.display_name;
+    expect(d!.missions.individual[0].title).toBe(`Selfie con ${name}`);
+    expect(d!.photos[0].missionTitle).toBe(`Selfie con ${name}`);
+  });
 });

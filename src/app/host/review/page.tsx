@@ -1,3 +1,4 @@
+import { publicName } from "@/lib/leaderboard";
 import { guestLabel } from "@/lib/profile/label";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import { ContestCard } from "@/components/host/ContestCard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { contestQueues } from "@/lib/malus/contests";
 import { listMalusReportsCore } from "@/lib/malus/manage";
+import { resolvePersonaRandom } from "@/lib/missions/persona-random";
 import { duelBadge, type DuelOutcome } from "@/lib/missions/duel";
 
 type One<T> = T | T[] | null;
@@ -30,6 +32,7 @@ type Row = {
     group_id: number | null;
     missions: One<{ title: string | null; points: number }>;
     profiles: One<{ display_name: string; nickname: string | null }>;
+    random_person: One<{ display_name: string; nickname: string | null }>;
     groups: One<{ name: string | null }>;
   }>;
 };
@@ -46,7 +49,7 @@ async function ReviewContent({
   const base = supabase
     .from("submissions")
     .select(
-      "id, status, photo_path, note, assignments(id, duel_id, user_id, group_id, missions(title, points), profiles!assignments_user_id_fkey(display_name, nickname), groups(name))",
+      "id, status, photo_path, note, assignments(id, duel_id, user_id, group_id, missions(title, points), profiles!assignments_user_id_fkey(display_name, nickname), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), groups(name))",
     )
     // Proofs of deleted guests without an assignment score nothing: nothing to review.
     .not("assignment_id", "is", null);
@@ -99,6 +102,8 @@ async function ReviewContent({
           const who = a?.group_id
             ? (one(a.groups)?.name ?? `Squadra ${a.group_id}`)
             : profileLabel(one(a?.profiles ?? null), "?");
+          const drawn = one(a?.random_person ?? null);
+          const title = resolvePersonaRandom(m?.title ?? null, drawn ? publicName(drawn) : null);
           const outcome = a?.duel_id != null ? outcomes.get(a.id) : undefined;
           const url = r.photo_path ? urls.get(r.photo_path) : undefined;
           return (
@@ -108,7 +113,7 @@ async function ReviewContent({
             >
               <div>
                 <p className="font-medium">
-                  {m?.title ?? "Missione"} <span className="font-normal text-zinc-600">· {m?.points ?? 0} punti</span>
+                  {title ?? "Missione"} <span className="font-normal text-zinc-600">· {m?.points ?? 0} punti</span>
                   {outcome && (
                     <span className="ml-2 rounded-full border border-zinc-300 px-2 py-0.5 text-xs font-normal text-zinc-600">
                       {duelBadge(outcome)}

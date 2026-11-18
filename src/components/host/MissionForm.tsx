@@ -161,6 +161,10 @@ export function MissionForm({
         maxLength={1000}
         className={field}
       />
+      <p className="text-xs text-zinc-600">
+        Scrivi /persona-random nel nome o nella descrizione: chi riceve la missione vedrà al suo posto un invitato
+        estratto a caso.
+      </p>
       {mission.kind === "specific" && (
         <select name="target" defaultValue={mission.target_user_id ?? ""} required className={field}>
           <option value="" disabled>

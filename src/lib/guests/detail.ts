@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { effectiveTrip, type ShuttleMode, type ShuttleTrip } from "@/lib/access/shuttle";
 import { listMalusReportsCore, malusTotalsCore, type MalusPenaltyReason, type MalusReportRow } from "@/lib/malus/manage";
+import { publicName } from "@/lib/leaderboard";
+import { resolvePersonaRandom } from "@/lib/missions/persona-random";
 import { loadMissions, type MissionData } from "@/lib/missions/load";
 import type { MissionStatus } from "@/lib/missions/status";
 import { guestLabel } from "@/lib/profile/label";
@@ -89,6 +91,8 @@ export type GuestDetail = {
   songs: { id: number; title: string; artist: string; played: boolean }[];
 };
 
+type PersonName = { display_name: string; nickname: string | null };
+
 function one<T>(v: T | T[] | null | undefined): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
 }
@@ -141,7 +145,7 @@ export async function loadGuestDetail(
     admin.from("song_requests").select("id, title, artist, played").eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }),
     admin
       .from("submissions")
-      .select("id, status, created_at, photo_path, assignments(missions(title))")
+      .select("id, status, created_at, photo_path, assignments(random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), missions(title))")
       .eq("submitted_by", userId)
       .not("photo_path", "is", null)
       .order("created_at", { ascending: false })
@@ -203,13 +207,21 @@ export async function loadGuestDetail(
     team = { id: myGroup.id, name: myGroup.name, teammates };
   }
 
+  type SubAssignment = {
+    missions: { title: string | null } | { title: string | null }[] | null;
+    random_person: PersonName | PersonName[] | null;
+  };
   const subRows = (ok(subs) ?? []) as {
     id: string;
     status: "pending" | "approved" | "rejected";
     created_at: string | null;
     photo_path: string;
-    assignments: { missions: { title: string | null } | { title: string | null }[] | null } | { missions: { title: string | null } | { title: string | null }[] | null }[] | null;
+    assignments: SubAssignment | SubAssignment[] | null;
   }[];
+  const photoTitle = (a: SubAssignment | null): string => {
+    const drawn = one(a?.random_person);
+    return resolvePersonaRandom(one(a?.missions)?.title ?? "", drawn ? publicName(drawn) : null) ?? "";
+  };
   const urlByPath = new Map<string, string>();
   if (subRows.length > 0) {
     const { data: signed } = await admin.storage.from("proofs").createSignedUrls(subRows.map((s) => s.photo_path), 3600);
@@ -220,7 +232,7 @@ export async function loadGuestDetail(
     url: urlByPath.get(s.photo_path) ?? null,
     status: s.status,
     created_at: s.created_at ?? "",
-    missionTitle: one(one(s.assignments)?.missions)?.title ?? "",
+    missionTitle: photoTitle(one(s.assignments)),
   }));
 
   const assignmentIds = [...missions.individual, ...missions.specific, ...missions.group, ...missions.duel].map((m) => m.assignmentId);
