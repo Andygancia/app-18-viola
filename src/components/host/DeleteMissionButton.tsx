@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { deleteMission, missionDeleteInfo } from "@/app/host/actions";
 
 type Info = { recipients: number; proofs: number };
@@ -10,21 +10,30 @@ export function DeleteMissionButton({ id, title }: { id: number; title: string }
   const [info, setInfo] = useState<Info | "loading" | "failed">("loading");
   const [error, setError] = useState(false);
   const [pending, start] = useTransition();
+  const reqRef = useRef(0);
 
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape" && !pending) setOpen(false);
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, pending]);
 
   function openDialog() {
     setError(false);
     setInfo("loading");
     setOpen(true);
-    missionDeleteInfo(id).then(setInfo, () => setInfo("failed"));
+    const req = ++reqRef.current;
+    missionDeleteInfo(id).then(
+      (r) => {
+        if (req === reqRef.current) setInfo(r);
+      },
+      () => {
+        if (req === reqRef.current) setInfo("failed");
+      },
+    );
   }
 
   function confirm() {
