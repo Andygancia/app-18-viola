@@ -64,9 +64,9 @@ export function TabBar({ leaderboardLocked = true }: { leaderboardLocked?: boole
   );
 }
 
-/** Horizontal distance (px) a swipe needs, and the screen-edge band left to the system back gesture. */
-const SWIPE_MIN_DX = 70;
-const EDGE_BAND = 24;
+/** Horizontal distance (px) a swipe needs, and the width of the screen-edge band it must start in. */
+const SWIPE_MIN_DX = 60;
+const EDGE_BAND = 40;
 const SWIPE_MAX_MS = 1000;
 
 /** True when the touch starts somewhere a horizontal swipe means something else. */
@@ -82,8 +82,9 @@ function swipeBlocked(target: EventTarget | null): boolean {
 }
 
 /**
- * Swipe left / right on a top-level tab page (Home, Missioni, Malus, Classifica) to go to the
- * next / previous tab. Sub-pages (e.g. a mission's detail) are left alone.
+ * Edge swipe on a top-level tab page (Home, Missioni, Malus, Classifica): from the right edge
+ * towards the centre goes to the next tab, from the left edge to the previous one. Swipes that
+ * start away from the edges do nothing. Sub-pages (e.g. a mission's detail) are left alone.
  */
 function useSwipeBetweenTabs(pathname: string, hrefs: string[]) {
   const router = useRouter();
@@ -93,20 +94,17 @@ function useSwipeBetweenTabs(pathname: string, hrefs: string[]) {
   useEffect(() => {
     if (index < 0) return;
     const order = key.split("|");
-    let start: { x: number; y: number; t: number } | null = null;
+    let start: { x: number; y: number; t: number; side: "left" | "right" } | null = null;
 
     function onStart(e: TouchEvent) {
       const t = e.touches[0];
-      if (
-        e.touches.length !== 1 ||
-        t.clientX < EDGE_BAND ||
-        t.clientX > window.innerWidth - EDGE_BAND ||
-        swipeBlocked(e.target)
-      ) {
+      const side =
+        t.clientX <= EDGE_BAND ? "left" : t.clientX >= window.innerWidth - EDGE_BAND ? "right" : null;
+      if (e.touches.length !== 1 || !side || swipeBlocked(e.target)) {
         start = null;
         return;
       }
-      start = { x: t.clientX, y: t.clientY, t: e.timeStamp };
+      start = { x: t.clientX, y: t.clientY, t: e.timeStamp, side };
     }
 
     function onEnd(e: TouchEvent) {
@@ -119,6 +117,8 @@ function useSwipeBetweenTabs(pathname: string, hrefs: string[]) {
       if (Math.abs(dx) < SWIPE_MIN_DX || Math.abs(dx) < 2 * Math.abs(dy)) return;
       if (e.timeStamp - s.t > SWIPE_MAX_MS) return;
       if (window.getSelection()?.toString()) return;
+      // Only a swipe away from its starting edge counts: right edge → leftwards, left edge → rightwards.
+      if ((s.side === "right") !== (dx < 0)) return;
       const next = order[index + (dx < 0 ? 1 : -1)];
       if (next) router.push(next);
     }
