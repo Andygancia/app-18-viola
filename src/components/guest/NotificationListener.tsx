@@ -11,16 +11,24 @@ import { BonusOverlay } from "@/components/vv/BonusOverlay";
 import { MalusOverlay } from "@/components/vv/MalusOverlay";
 import { parseMalusNotice } from "@/lib/malus/notice";
 import { enqueueBonus, parseBonusPoints, type BonusItem } from "@/lib/vv/bonus-queue";
-import type { MalusItem } from "@/lib/vv/seen-malus";
+import { setMalusPending } from "@/lib/vv/malus-gate";
+import { markSeenMalus, readSeenMalus, unseenMalus, type MalusItem } from "@/lib/vv/seen-malus";
 
 type Toast = { id: number; title: string; body: string };
+type MalusNotif = { id: number; kind: string | null; body: string; created_at: string };
 
-export function NotificationListener() {
+export function NotificationListener({ initialNotifications }: { initialNotifications: MalusNotif[] }) {
   const router = useRouter();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [bonusQueue, setBonusQueue] = useState<BonusItem[]>([]);
   const [malusQueue, setMalusQueue] = useState<MalusItem[]>([]);
   const seenMalus = useRef<Set<number>>(new Set());
+  // Mirror of the malus queue's ids, read and written synchronously: the gate and the toast
+  // holding must not wait for a render (the realtime handler's closure never sees new state).
+  const queuedMalus = useRef<Set<number>>(new Set());
+  // Toasts that arrived while a malus was queued: shown, with their 5 s timer, once it empties.
+  const heldToasts = useRef<Toast[]>([]);
+  const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   // Ids already queued or shown: a repeated realtime event never replays a pop-up.
   const seenBonus = useRef<Set<number>>(new Set());
   const subscribedOnce = useRef(false);
@@ -32,17 +40,64 @@ export function NotificationListener() {
     });
   }, []);
 
-  const malusHead = malusQueue[0];
-  const popMalus = useCallback(() => {
-    setMalusQueue((q) => {
-      if (q[0]) seenMalus.current.add(q[0].id);
-      return q.slice(1);
-    });
+  const showToasts = useCallback((list: Toast[]) => {
+    if (list.length === 0) return;
+    setToasts((t) => [...t, ...list]);
+    for (const toast of list) {
+      const timer = setTimeout(() => {
+        timers.current.delete(timer);
+        setToasts((t) => t.filter((x) => x.id !== toast.id));
+      }, 5000);
+      timers.current.add(timer);
+    }
   }, []);
+
+  /** Queues a malus not shown yet and raises the gate at once, ahead of MissionAlarm's effects. */
+  const enqueueMalus = useCallback((item: MalusItem) => {
+    if (seenMalus.current.has(item.id) || queuedMalus.current.has(item.id)) return;
+    queuedMalus.current.add(item.id);
+    setMalusPending(true);
+    setMalusQueue((q) => enqueueBonus(q, item, seenMalus.current));
+  }, []);
+
+  const malusHead = malusQueue[0];
+  // By id and idempotent: OK and the dialog's cancel event may both land here.
+  const popMalus = useCallback(
+    (id: number) => {
+      if (!queuedMalus.current.delete(id)) return;
+      seenMalus.current.add(id);
+      markSeenMalus([id]);
+      setMalusQueue((q) => q.filter((m) => m.id !== id));
+      if (queuedMalus.current.size === 0) {
+        setMalusPending(false);
+        const held = heldToasts.current;
+        heldToasts.current = [];
+        showToasts(held);
+      }
+    },
+    [showToasts],
+  );
+
+  // Unmount: lower the gate and drop pending toast timers.
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      setMalusPending(false);
+      pending.forEach(clearTimeout);
+      pending.clear();
+    };
+  }, []);
+
+  // Malus that arrived while the app was closed. Re-run on every new prop, not only on mount:
+  // a PWA back from the background does not remount, its rejoin refresh brings new props.
+  useEffect(() => {
+    for (const item of unseenMalus(initialNotifications, readSeenMalus())) enqueueMalus(item);
+    // Unconditional: on a StrictMode remount every item is already queued.
+    setMalusPending(queuedMalus.current.size > 0);
+  }, [initialNotifications, enqueueMalus]);
 
   useEffect(() => {
     const supabase = createClient();
-    const timers: ReturnType<typeof setTimeout>[] = [];
     const debounced = createDebouncedRefresh(() => router.refresh());
     let channel: RealtimeChannel | null = null;
     let cancelled = false;
@@ -73,16 +128,16 @@ export function NotificationListener() {
             if (n.kind === "malus") {
               const parsed = parseMalusNotice(n.body);
               if (parsed) {
-                setMalusQueue((q) =>
-                  enqueueBonus(q, { id: n.id, ...parsed }, seenMalus.current),
-                );
+                enqueueMalus({ id: n.id, ...parsed });
                 navigator.vibrate?.(200);
                 debounced.trigger();
                 return;
               }
             }
-            setToasts((t) => [...t, { id: n.id, title: n.title, body: n.body }]);
-            timers.push(setTimeout(() => setToasts((t) => t.filter((x) => x.id !== n.id)), 5000));
+            const toast = { id: n.id, title: n.title, body: n.body };
+            // Held behind a queued malus; toasts already on screen stay.
+            if (queuedMalus.current.size > 0) heldToasts.current.push(toast);
+            else showToasts([toast]);
             // Shared sound engine: silent with Audio off or before the first tap.
             playSound("notify");
             navigator.vibrate?.(200);
@@ -94,11 +149,10 @@ export function NotificationListener() {
 
     return () => {
       cancelled = true;
-      timers.forEach(clearTimeout);
       debounced.cancel();
       if (channel) supabase.removeChannel(channel);
     };
-  }, [router]);
+  }, [router, enqueueMalus, showToasts]);
 
   // A malus pop-up goes first; the bonus queue waits behind it.
   const overlay = malusHead ? (
@@ -106,7 +160,7 @@ export function NotificationListener() {
       key={malusHead.id}
       points={malusHead.points}
       title={malusHead.title}
-      onDone={popMalus}
+      onDone={() => popMalus(malusHead.id)}
     />
   ) : head ? (
     <BonusOverlay key={head.id} points={head.points} onDone={popBonus} />

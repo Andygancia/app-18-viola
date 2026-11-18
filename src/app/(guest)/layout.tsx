@@ -39,6 +39,16 @@ async function Shell({ children }: { children: ReactNode }) {
       .order("created_at", { ascending: false })
       .limit(20),
   );
+  // Malus pop-ups missed while the app was closed. A query of its own: a malus can fall outside
+  // the bell's latest 20.
+  const malusNotifP = Promise.resolve(
+    supabase
+      .from("notifications")
+      .select("id, kind, body, created_at")
+      .eq("kind", "malus")
+      .order("created_at", { ascending: false })
+      .limit(20),
+  );
   const [user, settings] = await Promise.all([getAuthUser(), getEventSettings()]);
   // The pages show their own "profile not found" message.
   if (!user) return children;
@@ -58,7 +68,7 @@ async function Shell({ children }: { children: ReactNode }) {
 
   const phase = settings.phase as Phase;
   const leaderboardLocked = isLeaderboardLocked(settings);
-  const [avatarUrl, points, missionData, passkeysRes, notifRes] = await Promise.all([
+  const [avatarUrl, points, missionData, passkeysRes, notifRes, malusNotifRes] = await Promise.all([
     profile.avatar_path
       ? signedAvatarUrls(supabase, [profile.avatar_path]).then((m) => m.get(profile.avatar_path!) ?? null)
       : Promise.resolve(null),
@@ -66,13 +76,14 @@ async function Shell({ children }: { children: ReactNode }) {
     missionsP,
     passkeysP,
     notifP,
+    malusNotifP,
   ]);
   const missions = profile.nickname && profile.role !== "access" ? missionData : null;
 
   return (
     <>
       <PhaseListener initialPhase={phase} initialLeaderboardVisible={!leaderboardLocked} />
-      <NotificationListener />
+      <NotificationListener initialNotifications={malusNotifRes.data ?? []} />
       <GuestHeader
         nickname={profile.nickname}
         displayName={profile.display_name}

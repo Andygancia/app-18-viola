@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useServerNow } from "@/lib/client/use-server-now";
 import { activeMissions, formatClock, kindLabel, moreArriving, timerStage } from "@/lib/missions/active";
 import type { MissionCard } from "@/lib/missions/load";
+import { getMalusPending, subscribeMalusPending } from "@/lib/vv/malus-gate";
 import { markSeen, readSeen, unseenActive } from "@/lib/vv/seen-alarms";
 import { playSound, vibrateAlarm } from "@/lib/vv/sound";
 import { IconGroup, IconTarget, IconUnlock } from "./icons";
@@ -53,36 +54,35 @@ export function MissionAlarm({
 
   // Announced missions still active now (one may run out while the alarm is open).
   const shown = ids ? activeMissions(missions, nowMs).filter((m) => ids.includes(m.assignmentId)) : [];
-  const open = shown.length > 0;
+  const wanted = shown.length > 0;
+  // A queued malus pop-up goes first: it only holds back the opening, never closes an open
+  // alarm (closing would mark the missions as seen); a late malus stacks on top of it.
+  const malusPending = useSyncExternalStore(subscribeMalusPending, getMalusPending, () => false);
 
+  // Sound (by the shown mission's kind) and vibration once per opening, right at showModal():
+  // refreshes that keep the alarm open re-run this effect without replaying them.
+  const shownKind = shown[0]?.kind;
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-    if (!open) return;
+    if (!wanted) {
+      if (dialog.open) dialog.close();
+      return;
+    }
+    if (!dialog.open) {
+      // The live value too: a malus queued earlier in this same commit is not in this render yet.
+      if (malusPending || getMalusPending()) return;
+      dialog.showModal();
+      playSound(shownKind === "group" ? "collective" : "alarm");
+      vibrateAlarm();
+    }
     const root = document.documentElement;
     const previous = root.style.overflow;
     root.style.overflow = "hidden";
     return () => {
       root.style.overflow = previous;
     };
-  }, [open]);
-
-  // Sound (by the shown mission's kind) and vibration once per opening: refreshes that keep
-  // the alarm open re-run this effect without replaying them.
-  const shownKind = shown[0]?.kind;
-  const announced = useRef(false);
-  useEffect(() => {
-    if (!open) {
-      announced.current = false;
-      return;
-    }
-    if (announced.current) return;
-    announced.current = true;
-    playSound(shownKind === "group" ? "collective" : "alarm");
-    vibrateAlarm();
-  }, [open, shownKind]);
+  }, [wanted, malusPending, shownKind]);
 
   // "VEDI MISSIONE" and the dialog's close event (Escape) both end here; running twice is harmless.
   function dismiss() {
