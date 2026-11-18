@@ -330,6 +330,49 @@ describe("host mission management", () => {
     expect(await upsertMissionCore(admin, { ...base, kind: "specific" })).toEqual({ ok: false, error: "invalid" });
   });
 
+  it("saves requires_text and rejects photo+text together", async () => {
+    const base = { kind: "individual" as const, title: "Testo", description: "", points: 5, active: true };
+    const ok = await upsertMissionCore(admin, { ...base, requiresPhoto: false, requiresText: true });
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) return;
+    const { data } = await admin.from("missions").select("requires_text, requires_photo").eq("id", ok.id).single();
+    expect(data).toEqual({ requires_text: true, requires_photo: false });
+    expect(await upsertMissionCore(admin, { ...base, requiresPhoto: true, requiresText: true })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+  });
+
+  it("db refuses a mission with both proof kinds", async () => {
+    const res = await upsertMissionCore(admin, {
+      kind: "individual",
+      title: "Doppia",
+      description: "",
+      points: 5,
+      requiresPhoto: true,
+      active: true,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const { error } = await admin.from("missions").update({ requires_photo: true, requires_text: true }).eq("id", res.id);
+    expect(error).not.toBeNull();
+  });
+
+  it("missions default to requires_text false", async () => {
+    const res = await upsertMissionCore(admin, {
+      kind: "individual",
+      title: "Default",
+      description: "",
+      points: 5,
+      requiresPhoto: true,
+      active: true,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const { data } = await admin.from("missions").select("requires_text").eq("id", res.id).single();
+    expect(data?.requires_text).toBe(false);
+  });
+
   describe("auto approve", () => {
     const individual = {
       kind: "individual" as const,

@@ -7,6 +7,8 @@ export type MissionInput = {
   description: string;
   points: number;
   requiresPhoto: boolean;
+  /** Prova testuale; omitted means false. Mutually exclusive with requiresPhoto. */
+  requiresText?: boolean;
   targetUserId?: string;
   active: boolean;
   durationMinutes?: number | null;
@@ -68,6 +70,8 @@ export async function upsertMissionCore(
   }
 
   if (input.autoApprove !== undefined && typeof input.autoApprove !== "boolean") return invalid;
+  if (input.requiresText !== undefined && typeof input.requiresText !== "boolean") return invalid;
+  if (input.requiresPhoto && input.requiresText) return invalid;
   const isDuel = input.kind === "duel";
 
   const row: {
@@ -76,6 +80,7 @@ export async function upsertMissionCore(
     description: string;
     points: number;
     requires_photo: boolean;
+    requires_text: boolean;
     target_user_id: string | null;
     active: boolean;
     duration_minutes: number | null;
@@ -89,6 +94,7 @@ export async function upsertMissionCore(
     description,
     points: input.points,
     requires_photo: input.requiresPhoto,
+    requires_text: input.requiresText ?? false,
     target_user_id: specific ? input.targetUserId! : null,
     active: input.active,
     duration_minutes: durationMinutes,
