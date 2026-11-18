@@ -49,7 +49,7 @@ async function ReviewContent({
   const base = supabase
     .from("submissions")
     .select(
-      "id, status, photo_path, note, assignments(id, duel_id, user_id, group_id, missions(title, points), profiles!assignments_user_id_fkey(display_name, nickname), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), groups(name))",
+      "id, status, photo_path, note, assignments(id, duel_id, user_id, group_id, missions(title, points), profiles!assignments_user_id_fkey(display_name, nickname), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), groups!assignments_group_id_fkey(name))",
     )
     // Proofs of deleted guests without an assignment score nothing: nothing to review.
     .not("assignment_id", "is", null);

@@ -49,7 +49,7 @@ export async function loadProofPhotos(client: SupabaseClient, filter: ProofFilte
   let query = client
     .from("submissions")
     .select(
-      "id, status, photo_path, created_at, mission_title, author_label, assignments(id, duel_id, group_id, missions(title), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), profiles!assignments_user_id_fkey(display_name, nickname), groups(name))",
+      "id, status, photo_path, created_at, mission_title, author_label, assignments(id, duel_id, group_id, missions(title), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), profiles!assignments_user_id_fkey(display_name, nickname), groups!assignments_group_id_fkey(name))",
     )
     .not("photo_path", "is", null)
     .order("created_at", { ascending: false });

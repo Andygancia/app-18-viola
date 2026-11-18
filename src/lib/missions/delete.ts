@@ -49,7 +49,7 @@ export async function deleteMissionCore(client: SupabaseClient, id: number): Pro
 
   const { data, error } = await client
     .from("assignments")
-    .select("id, group_id, groups(name), profiles!assignments_user_id_fkey(display_name, nickname)")
+    .select("id, group_id, groups!assignments_group_id_fkey(name), profiles!assignments_user_id_fkey(display_name, nickname)")
     .eq("mission_id", id);
   if (error) throw new Error(error.message);
 
