@@ -4,24 +4,11 @@ import { useState } from "react";
 import { assignMalus } from "@/app/host/actions";
 import { MalusReviewButtons } from "@/components/host/guest-detail/Actions";
 import { useSafeTransition } from "@/lib/client/safe-action";
-import type { MalusStatus, MalusType } from "@/lib/malus/manage";
+import type { MalusType } from "@/lib/malus/manage";
+import type { MalusRowData } from "@/lib/points/history";
 import { formatMalusPoints, malusStatusLabel } from "@/lib/malus/notice";
 
 type Guest = { id: string; label: string };
-export type MalusRowData = {
-  id: number;
-  target: string;
-  reporter: string | null;
-  title: string;
-  points: number;
-  note: string | null;
-  status: MalusStatus;
-  createdAt: string;
-  contestedAt: string | null;
-  contestNote: string | null;
-  /** Penalty this report caused: who pays it and how much (null when none). */
-  penaltyTo: string | null;
-};
 
 const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
 
