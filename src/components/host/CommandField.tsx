@@ -1,0 +1,218 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import type { MissionCommand } from "@/lib/missions/commands";
+import { filterCommands, findCommandQuery, insertCommand, splitHighlights } from "@/lib/missions/command-suggest";
+
+type Field = HTMLInputElement | HTMLTextAreaElement;
+
+type Menu = { start: number; caret: number; items: MissionCommand[]; active: number };
+
+/**
+ * Text input / textarea that highlights mission commands in blue and shows a `/` menu.
+ * It stays uncontrolled: the real field keeps `name` and `defaultValue`, so the parent form
+ * reads it with FormData and notices edits through bubbling `input` events.
+ */
+export function CommandField({
+  as,
+  name,
+  defaultValue,
+  placeholder,
+  required,
+  maxLength,
+  rows,
+  className = "",
+}: {
+  as: "input" | "textarea";
+  name: string;
+  defaultValue: string;
+  placeholder?: string;
+  required?: boolean;
+  maxLength?: number;
+  rows?: number;
+  className?: string;
+}) {
+  const fieldRef = useRef<Field>(null);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState(defaultValue);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  // Start of the `/query` the host closed with Esc: the menu stays closed while it is still being typed.
+  const dismissed = useRef<number | null>(null);
+  const listId = useId();
+
+  // A new saved value (after a save) or a form reset changes the field without an input event.
+  useEffect(() => {
+    const el = fieldRef.current;
+    if (el) setText(el.value);
+  }, [defaultValue]);
+
+  useEffect(() => {
+    const form = fieldRef.current?.form;
+    if (!form) return;
+    const onReset = () =>
+      setTimeout(() => {
+        if (fieldRef.current) setText(fieldRef.current.value);
+        setMenu(null);
+      });
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, []);
+
+  function syncScroll() {
+    const el = fieldRef.current;
+    const mirror = mirrorRef.current;
+    if (!el || !mirror) return;
+    mirror.scrollTop = el.scrollTop;
+    mirror.scrollLeft = el.scrollLeft;
+  }
+
+  function refreshMenu() {
+    const el = fieldRef.current;
+    if (!el) return;
+    const caret = el.selectionStart ?? el.value.length;
+    const found = el.selectionEnd === caret ? findCommandQuery(el.value, caret) : null;
+    if (!found || found.start === dismissed.current) {
+      if (!found) dismissed.current = null;
+      setMenu(null);
+      return;
+    }
+    const items = filterCommands(found.query);
+    if (items.length === 0) {
+      setMenu(null);
+      return;
+    }
+    setMenu((prev) => ({
+      start: found.start,
+      caret,
+      items,
+      active: prev && prev.start === found.start ? Math.min(prev.active, items.length - 1) : 0,
+    }));
+  }
+
+  function choose(command: MissionCommand) {
+    const el = fieldRef.current;
+    if (!el || !menu) return;
+    const next = insertCommand(el.value, menu.start, menu.caret, command.token);
+    setMenu(null);
+    if (maxLength !== undefined && next.text.length > maxLength) return;
+    // The prototype setter skips React's value tracker, so the dispatched input event
+    // reaches the form's onChange (dirty tracking) like a typed edit.
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(el, next.text);
+    el.focus();
+    el.setSelectionRange(next.caret, next.caret);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    syncScroll();
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<Field>) {
+    if (!menu || e.nativeEvent.isComposing) return;
+    const count = menu.items.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      setMenu({ ...menu, active: (menu.active + step + count) % count });
+    } else if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault();
+      choose(menu.items[menu.active]);
+    } else if (e.key === "Escape") {
+      // Keeps the Nuova missione dialog open: Esc only closes the menu.
+      e.preventDefault();
+      e.stopPropagation();
+      dismissed.current = menu.start;
+      setMenu(null);
+    }
+  }
+
+  const fieldProps = {
+    name,
+    defaultValue,
+    placeholder,
+    required,
+    maxLength,
+    onInput: (e: React.FormEvent<Field>) => {
+      setText(e.currentTarget.value);
+      refreshMenu();
+      syncScroll();
+    },
+    onSelect: () => {
+      refreshMenu();
+      syncScroll();
+    },
+    onClick: refreshMenu,
+    onScroll: syncScroll,
+    onKeyDown,
+    onBlur: () => setMenu(null),
+    role: "combobox",
+    "aria-autocomplete": "list" as const,
+    "aria-expanded": menu !== null,
+    "aria-controls": listId,
+    "aria-activedescendant": menu ? `${listId}-${menu.active}` : undefined,
+    // Text drawn by the mirror below; the field keeps caret, selection and placeholder.
+    className: `${className} relative block bg-transparent! text-transparent! caret-zinc-900 ${
+      as === "textarea" ? "[scrollbar-gutter:stable]" : ""
+    } placeholder:text-zinc-500 selection:bg-blue-200/60`,
+  };
+
+  // A trailing newline needs a character after it to take up its line in the mirror.
+  const shown = as === "textarea" && text.endsWith("\n") ? `${text} ` : text;
+
+  return (
+    <div className="relative">
+      <div
+        ref={mirrorRef}
+        aria-hidden
+        className={`${className} pointer-events-none absolute inset-0 overflow-hidden ${
+          as === "textarea" ? "whitespace-pre-wrap break-words [scrollbar-gutter:stable]" : "whitespace-pre"
+        }`}
+      >
+        {splitHighlights(shown).map((part, i) =>
+          part.command ? (
+            <span key={i} className="rounded bg-blue-50 text-blue-600">
+              {part.text}
+            </span>
+          ) : (
+            <span key={i}>{part.text}</span>
+          ),
+        )}
+      </div>
+      {as === "textarea" ? (
+        <textarea
+          ref={fieldRef as React.RefObject<HTMLTextAreaElement>}
+          rows={rows}
+          {...fieldProps}
+        />
+      ) : (
+        <input ref={fieldRef as React.RefObject<HTMLInputElement>} {...fieldProps} />
+      )}
+      {menu && (
+        <ul
+          id={listId}
+          role="listbox"
+          className="absolute left-0 top-full z-20 mt-1 w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg"
+        >
+          {menu.items.map((c, i) => (
+            <li
+              key={c.token}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === menu.active}
+              // Chosen on press so the field never loses focus (desktop click and iPhone tap).
+              onPointerDown={(e) => {
+                e.preventDefault();
+                if (e.button === 0) choose(c);
+              }}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setMenu({ ...menu, active: i })}
+              className={`cursor-pointer px-3 py-2 text-left ${i === menu.active ? "bg-zinc-100" : ""}`}
+            >
+              <span className="font-mono text-sm text-blue-600">{c.token}</span>
+              <span className="ml-2 text-sm font-medium text-zinc-900">{c.label}</span>
+              <span className="block text-xs text-zinc-600">{c.description}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

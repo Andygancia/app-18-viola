@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { upsertMission } from "@/app/host/actions";
 import { AudiencePicker } from "@/components/host/AudiencePicker";
+import { CommandField } from "@/components/host/CommandField";
 import { audienceLabel, nextAudienceSelection, type Audience } from "@/lib/missions/audience";
 
 type Kind = "individual" | "specific" | "group" | "duel";
@@ -152,8 +153,17 @@ export function MissionForm({
           {!isNew && !mission.active && <span className="ml-2 text-sm font-normal text-zinc-600">(disattivata)</span>}
         </h2>
       )}
-      <input name="title" defaultValue={mission.title} placeholder="Titolo" required maxLength={120} className={field} />
-      <textarea
+      <CommandField
+        as="input"
+        name="title"
+        defaultValue={mission.title}
+        placeholder="Titolo"
+        required
+        maxLength={120}
+        className={field}
+      />
+      <CommandField
+        as="textarea"
         name="description"
         defaultValue={mission.description}
         placeholder="Descrizione"
@@ -162,8 +172,7 @@ export function MissionForm({
         className={field}
       />
       <p className="text-xs text-zinc-600">
-        Scrivi /persona-random nel nome o nella descrizione: chi riceve la missione vedrà al suo posto un invitato
-        estratto a caso.
+        Scrivi / nel nome o nella descrizione per vedere i comandi, come /persona-random e /squadra-random.
       </p>
       {mission.kind === "specific" && (
         <select name="target" defaultValue={mission.target_user_id ?? ""} required className={field}>
