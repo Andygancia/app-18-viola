@@ -217,6 +217,27 @@ describe("submissions", () => {
     ).toEqual({ ok: true, status: "pending" });
   });
 
+  it("text mission requires a non-empty note and no photo", async () => {
+    const { ga, assignmentId, missionId } = await groupAssignment();
+    const { error: uErr } = await admin
+      .from("missions")
+      .update({ requires_photo: false, requires_text: true })
+      .eq("id", missionId);
+    if (uErr) throw uErr;
+    const unknown = { ok: false, error: "unknown" };
+    expect(await createSubmissionCore(ga.client, ga.id, { assignmentId, photoPath: null, note: "   " })).toEqual(unknown);
+    expect(await createSubmissionCore(ga.client, ga.id, { assignmentId, photoPath: null, note: "a".repeat(501) })).toEqual(unknown);
+    const id = crypto.randomUUID();
+    expect(
+      await createSubmissionCore(ga.client, ga.id, { id, assignmentId, photoPath: `${ga.id}/${id}.jpg`, note: "Giulia" }),
+    ).toEqual(unknown);
+    expect(
+      await createSubmissionCore(ga.client, ga.id, { assignmentId, photoPath: null, note: "  Giulia  " }),
+    ).toEqual({ ok: true, status: "pending" });
+    const { data } = await admin.from("submissions").select("note, photo_path").eq("assignment_id", assignmentId);
+    expect(data).toEqual([{ note: "Giulia", photo_path: null }]);
+  });
+
   it("core treats a retry with the same submission id as success (lost response)", async () => {
     const { ga, gb, assignmentId, missionId } = await groupAssignment();
     await setMissionAutoApprove(missionId);

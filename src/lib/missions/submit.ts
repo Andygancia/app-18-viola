@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { normalizeTextProof } from "./text-proof";
 
 export type SubmissionError = "already_submitted" | "phase_closed" | "expired" | "inactive" | "duel_lost" | "unknown";
 export type SubmissionStatus = "approved" | "pending";
@@ -14,12 +15,12 @@ export async function createSubmissionCore(
 ): Promise<SubmissionResult> {
   const { data: assignment } = await client
     .from("assignments")
-    .select("id, expires_at, missions(requires_photo, active)")
+    .select("id, expires_at, missions(requires_photo, requires_text, active)")
     .eq("id", input.assignmentId)
     .maybeSingle();
   const mission = assignment?.missions as
-    | { requires_photo: boolean; active: boolean }
-    | { requires_photo: boolean; active: boolean }[]
+    | { requires_photo: boolean; requires_text?: boolean; active: boolean }
+    | { requires_photo: boolean; requires_text?: boolean; active: boolean }[]
     | null
     | undefined;
   const m = Array.isArray(mission) ? mission[0] : mission;
@@ -35,7 +36,10 @@ export async function createSubmissionCore(
     return { ok: false, error: "expired" };
   }
 
-  if (requiresPhoto) {
+  const textProof = m?.requires_text ? normalizeTextProof(input.note) : null;
+  if (m?.requires_text) {
+    if (input.photoPath !== null || textProof === null) return { ok: false, error: "unknown" };
+  } else if (requiresPhoto) {
     if (!input.id || input.photoPath !== `${userId}/${input.id}.jpg`) {
       return { ok: false, error: "unknown" };
     }
@@ -47,7 +51,7 @@ export async function createSubmissionCore(
     assignment_id: input.assignmentId,
     submitted_by: userId,
     photo_path: input.photoPath,
-    note: input.note?.trim() ? input.note.trim() : null,
+    note: textProof ?? (input.note?.trim() ? input.note.trim() : null),
   };
   if (input.id) row.id = input.id;
 

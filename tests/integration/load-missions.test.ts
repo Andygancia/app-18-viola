@@ -55,6 +55,23 @@ describe("loadMissions", () => {
     expect(forAdmin.duel[0].duel?.outcome).toBe("lost");
   });
 
+  it("exposes requiresText on mission cards", async () => {
+    const a = await createGuest("anna");
+    const t = await insert("missions", { kind: "individual", title: "Scrivi", points: 5, requires_photo: false, requires_text: true });
+    const p = await insert("missions", { kind: "individual", title: "Foto", points: 5, requires_photo: true });
+    const now = new Date().toISOString();
+    const { error } = await admin.from("assignments").insert([
+      { mission_id: t.id, user_id: a.id, released_at: now },
+      { mission_id: p.id, user_id: a.id, released_at: now },
+    ]);
+    if (error) throw error;
+    const { error: pErr } = await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    if (pErr) throw pErr;
+    const cards = (await loadMissions(a.client, a.id)).individual;
+    expect(cards.find((c) => c.title === "Scrivi")?.requiresText).toBe(true);
+    expect(cards.find((c) => c.title === "Foto")?.requiresText).toBe(false);
+  });
+
   it("resolves /persona-random to the drawn person's public name, readable by a guest", async () => {
     const a = await createGuest("anna");
     const b = await createGuest("bruno");

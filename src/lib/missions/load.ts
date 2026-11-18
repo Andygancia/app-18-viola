@@ -9,6 +9,7 @@ export type MissionCard = {
   description: string | null;
   points: number;
   requiresPhoto: boolean;
+  requiresText: boolean;
   active: boolean;
   kind: "individual" | "specific" | "group" | "duel";
   status: MissionStatus;
@@ -57,7 +58,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     client
       .from("assignments")
       .select(
-        "id, user_id, group_id, duel_id, released_at, expires_at, random_person_id, random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), missions(kind, title, description, points, requires_photo, active, duration_minutes)",
+        "id, user_id, group_id, duel_id, released_at, expires_at, random_person_id, random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), missions(kind, title, description, points, requires_photo, requires_text, active, duration_minutes)",
       )
       .order("id"),
     client.from("group_members").select("user_id, group_id, profiles(display_name, nickname), groups(name)"),
@@ -93,6 +94,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
           description: string | null;
           points: number;
           requires_photo: boolean;
+          requires_text: boolean;
           active: boolean;
           duration_minutes: number | null;
         }
@@ -118,6 +120,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
       description: resolveMissionCommands(m.description, drawnNames),
       points: m.points,
       requiresPhoto: m.requires_photo,
+      requiresText: m.requires_text,
       active: m.active,
       kind: m.kind,
       status,
