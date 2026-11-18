@@ -42,7 +42,7 @@ function Row({ m, canContest }: { m: MyMalusRow; canContest: boolean }) {
               }
             })
           }
-          className="vv-btn-quiet w-full"
+          className="-my-1 self-start py-2 text-sm text-vv-lilac/80 underline underline-offset-4 decoration-vv-lilac/40 hover:text-vv-lilac focus-visible:outline-2 focus-visible:outline-vv-lilac disabled:opacity-50"
         >
           Contesta
         </button>
