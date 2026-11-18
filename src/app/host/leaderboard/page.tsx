@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { LeaderboardView } from "@/components/LeaderboardView";
 import { ToggleButton } from "@/components/host/ToggleButton";
-import { Podium } from "@/components/vv/Podium";
+import { ProjectorReveal } from "@/components/vv/ProjectorReveal";
 import { requireHost } from "@/lib/auth/require-host";
 import type { LeaderboardRow } from "@/lib/leaderboard";
 import { signAvatarUrls } from "@/lib/profile/avatars";
@@ -32,13 +32,13 @@ async function HostLeaderboardContent({
   if (proiettore === "1") {
     return (
       // Self-contained VV18 dark screen: fixed over the host shell, so no other host page changes.
-      <div className="vv-theme fixed inset-0 z-50 overflow-auto p-8">
+      <div className="vv-theme fixed inset-0 z-50 overflow-auto p-6">
         <AutoRefresh seconds={15} />
         <div className="mx-auto max-w-6xl">
-          <div className="mb-10 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between">
             <div>
               <p className="font-vv-mono text-xl tracking-[3px] text-vv-lilac">VV18</p>
-              <h1 className="font-display text-6xl font-bold tracking-wide text-vv-text">
+              <h1 className="font-display text-5xl font-bold tracking-wide text-vv-text">
                 {settings?.phase === "finished" ? "CLASSIFICA FINALE" : "CLASSIFICA"}
               </h1>
             </div>
@@ -49,7 +49,7 @@ async function HostLeaderboardContent({
               Esci
             </Link>
           </div>
-          <Podium rows={rows} size="large" />
+          <ProjectorReveal rows={rows} />
         </div>
       </div>
     );
