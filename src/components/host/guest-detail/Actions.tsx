@@ -102,7 +102,7 @@ export function RevokeBonusButton({ id }: { id: number }) {
   );
 }
 
-/** Annulla / Confermo buttons for an active or contested malus report. */
+/** Active malus: Annulla. Contested malus: Approva / Respingi contestazione. */
 export function MalusReviewButtons({ id, status }: { id: number; status: "active" | "contested" }) {
   const [message, setMessage] = useState<string | null>(null);
   const { pending, error, run } = useSafeTransition();
@@ -121,18 +121,30 @@ export function MalusReviewButtons({ id, status }: { id: number; status: "active
           type="button"
           className={btn}
           disabled={pending}
-          onClick={() => decide("annul", "Annullare questo malus?")}
+          onClick={() =>
+            decide(
+              "annul",
+              status === "contested"
+                ? "Approvare la contestazione? Il malus verrà annullato."
+                : "Annullare questo malus?",
+            )
+          }
         >
-          {status === "contested" ? "Annulla malus" : "Annulla"}
+          {status === "contested" ? "Approva contestazione" : "Annulla"}
         </button>
         {status === "contested" && (
           <button
             type="button"
             className={btn}
             disabled={pending}
-            onClick={() => decide("confirm", "Confermare questo malus?")}
+            onClick={() =>
+              decide(
+                "confirm",
+                "Respingere la contestazione? Il malus resta e chi ha contestato riceve una penalità.",
+              )
+            }
           >
-            Confermo
+            Respingi contestazione
           </button>
         )}
       </span>
