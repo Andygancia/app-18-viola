@@ -18,6 +18,7 @@ export type MalusRowData = {
   status: MalusStatus;
   createdAt: string;
   contestedAt: string | null;
+  contestNote: string | null;
   /** Penalty this report caused: who pays it and how much (null when none). */
   penaltyTo: string | null;
 };
@@ -40,6 +41,7 @@ function Row({ r }: { r: MalusRowData }) {
         <span className="font-semibold">{formatMalusPoints(r.points)}</span>
       </div>
       {r.note && <p className="break-words text-zinc-700">{r.note}</p>}
+      {r.contestNote && <p className="break-words text-zinc-700">Nota della contestazione: {r.contestNote}</p>}
       <p className="text-zinc-600">
         Segnalato alle {time(r.createdAt)} da {r.reporter ?? "Host"}
         {r.contestedAt ? ` · contestato alle ${time(r.contestedAt)}` : ""}

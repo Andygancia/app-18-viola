@@ -15,6 +15,7 @@ const REPORT_MESSAGES: Partial<Record<MalusError, string>> = {
 const CONTEST_MESSAGES: Partial<Record<MalusError, string>> = {
   not_contestable: "Questo malus non si può più contestare.",
   not_missions_phase: "Le contestazioni sono aperte solo durante le missioni.",
+  note_too_long: "La nota può avere al massimo 200 caratteri.",
 };
 
 /** Points feed the header (my_points) and the leaderboard: refresh them with the malus tab. */

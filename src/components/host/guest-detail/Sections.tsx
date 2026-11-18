@@ -90,6 +90,9 @@ export function PointsSection({ d, actions, renderBonusActions, renderMalusActio
                 {formatMalusPoints(m.points)} · {m.title}
                 {m.note ? ` · ${m.note}` : ""} · {fmt.format(new Date(m.created_at))}{" "}
                 <span className="text-zinc-500">({malusStatusLabel(m.status)})</span>
+                {m.contest_note && (
+                  <span className="block break-words">Nota della contestazione: {m.contest_note}</span>
+                )}
               </span>
               {renderMalusActions?.(m)}
             </li>

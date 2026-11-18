@@ -12,10 +12,15 @@ const timeFmt = new Intl.DateTimeFormat("it-IT", {
   timeZone: "Europe/Rome",
 });
 
+const LINK =
+  "-my-1 self-start py-2 text-sm text-vv-lilac/80 underline underline-offset-4 decoration-vv-lilac/40 hover:text-vv-lilac focus-visible:outline-2 focus-visible:outline-vv-lilac disabled:opacity-50";
+
 function Row({ m, canContest }: { m: MyMalusRow; canContest: boolean }) {
   const { pending, error, run } = useSafeTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
   return (
     <li className="flex flex-col gap-1.5 py-3">
       <div className="flex items-baseline justify-between gap-3">
@@ -28,24 +33,56 @@ function Row({ m, canContest }: { m: MyMalusRow; canContest: boolean }) {
         <span aria-hidden="true">·</span>
         <span>{malusStatusLabel(m.status)}</span>
       </p>
-      {canContest && m.status === "active" && !done && (
+      {canContest && m.status === "active" && !done && !open && (
         <button
           type="button"
-          disabled={pending}
-          onClick={() =>
-            run(async () => {
-              const res = await contestMalus(m.id);
-              if (res.error) setMessage(res.error);
-              else {
-                setMessage(null);
-                setDone(true);
-              }
-            })
-          }
-          className="-my-1 self-start py-2 text-sm text-vv-lilac/80 underline underline-offset-4 decoration-vv-lilac/40 hover:text-vv-lilac focus-visible:outline-2 focus-visible:outline-vv-lilac disabled:opacity-50"
+          onClick={() => setOpen(true)}
+          className={LINK}
         >
           Contesta
         </button>
+      )}
+      {canContest && m.status === "active" && !done && open && (
+        <div className="flex flex-col gap-2">
+          <textarea
+            aria-label="Perché lo contesti? (facoltativo)"
+            placeholder="Perché lo contesti? (facoltativo)"
+            maxLength={200}
+            rows={2}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            className="vv-input"
+          />
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  const res = await contestMalus(m.id, text);
+                  if (res.error) setMessage(res.error);
+                  else {
+                    setMessage(null);
+                    setDone(true);
+                  }
+                })
+              }
+              className="vv-btn"
+            >
+              Invia contestazione
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setText("");
+              }}
+              className={LINK}
+            >
+              Annulla
+            </button>
+          </div>
+        </div>
       )}
       {done && <p className="text-sm text-vv-ok">Contestazione inviata all&apos;host</p>}
       {(message ?? error) && (

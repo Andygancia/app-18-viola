@@ -41,6 +41,7 @@ async function MalusPageContent() {
           status: r.status,
           createdAt: r.created_at,
           contestedAt: r.contested_at,
+          contestNote: r.contest_note,
           penaltyTo:
             r.status === "annulled" && r.reporter_name !== null
               ? guestLabel(r.reporter_name, r.reporter_nickname)
