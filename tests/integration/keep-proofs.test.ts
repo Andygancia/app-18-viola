@@ -160,7 +160,7 @@ describe("proofs survive guest deletion", () => {
       note: "fatto!",
     });
     expect(res.ok).toBe(true);
-    // Same query as the nav badge (PendingCount) and the Fasi page counter.
+    // Same query as the nav badge (ReviewCount) and the Fasi page counter.
     const pendingCount = async () => {
       const { count, error } = await host.client
         .from("submissions")
