@@ -53,6 +53,7 @@ export function NewMissionDialog({
                 description: "",
                 points: 10,
                 requires_photo: true,
+                requires_text: false,
                 target_user_id: null,
                 active: true,
                 auto_approve: false,

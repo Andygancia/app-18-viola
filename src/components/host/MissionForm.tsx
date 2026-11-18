@@ -14,6 +14,7 @@ export type Mission = {
   description: string;
   points: number;
   requires_photo: boolean;
+  requires_text: boolean;
   target_user_id: string | null;
   active: boolean;
   duration_minutes?: number | null;
@@ -47,6 +48,8 @@ export function MissionForm({
   const editCount = useRef(0);
   const [pending, start] = useTransition();
   const isNew = mission.id === undefined;
+  const [requiresPhoto, setRequiresPhoto] = useState(mission.requires_photo);
+  const [requiresText, setRequiresText] = useState(mission.requires_text);
   const [recipients, setRecipients] = useState(mission.recipients ?? "normal");
   const savedAudience: { audience: Audience; userIds: string[] } = {
     audience: mission.audience ?? "all",
@@ -95,6 +98,7 @@ export function MissionForm({
       description: String(fd.get("description") ?? ""),
       points: Number(fd.get("points") ?? 0),
       requiresPhoto: fd.get("requiresPhoto") === "on",
+      requiresText: fd.get("requiresText") === "on",
       targetUserId: mission.kind === "specific" ? String(fd.get("target") ?? "") : undefined,
       active: fd.get("active") === "on",
       autoApprove: mission.kind === "duel" ? false : fd.get("autoApprove") === "on",
@@ -120,6 +124,8 @@ export function MissionForm({
         if (isNew && res.audienceError !== true) onCreated?.();
         if (isNew) {
           form.reset();
+          setRequiresPhoto(mission.requires_photo);
+          setRequiresText(mission.requires_text);
           setRecipients("normal");
           setAudience("all");
           setSelected(new Set());
@@ -200,8 +206,30 @@ export function MissionForm({
           />
         </label>
         <label className="flex items-center gap-2">
-          <input name="requiresPhoto" type="checkbox" defaultChecked={mission.requires_photo} className="size-5" />
+          <input
+            name="requiresPhoto"
+            type="checkbox"
+            checked={requiresPhoto}
+            onChange={(e) => {
+              setRequiresPhoto(e.target.checked);
+              if (e.target.checked) setRequiresText(false);
+            }}
+            className="size-5"
+          />
           Serve la foto
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            name="requiresText"
+            type="checkbox"
+            checked={requiresText}
+            onChange={(e) => {
+              setRequiresText(e.target.checked);
+              if (e.target.checked) setRequiresPhoto(false);
+            }}
+            className="size-5"
+          />
+          Serve un testo
         </label>
         <label className="flex items-center gap-2">
           <input name="active" type="checkbox" defaultChecked={mission.active} className="size-5" />
