@@ -128,13 +128,20 @@ function HistoryRow({ item, open, onToggle }: { item: PointsHistoryItem; open: b
         {isBonus ? (
           <span className="shrink-0 font-semibold text-green-700">+{item.row.points}</span>
         ) : (
-          <span className="shrink-0 font-semibold">{formatMalusPoints(item.row.points)}</span>
+          <span
+            className={`shrink-0 font-semibold ${item.row.status === "annulled" ? "line-through text-zinc-400" : ""}`}
+          >
+            {formatMalusPoints(item.row.points)}
+          </span>
         )}
         <span className="shrink-0 text-zinc-600">{time(item.createdAt)}</span>
         <Chevron open={open} />
       </button>
       {open && (
         <div id={panelId} className="flex flex-col gap-1 pb-2 pl-6">
+          <p className="break-words font-semibold">
+            {name} · {title}
+          </p>
           {item.kind === "bonus" ? <BonusActions row={item.row} /> : <MalusDetails r={item.row} />}
         </div>
       )}
