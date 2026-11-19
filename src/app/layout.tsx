@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Geist_Mono, Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import { InstallGate } from "@/components/install/InstallGate";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SoundUnlock } from "@/components/vv/SoundUnlock";
 import { MOTION_SCRIPT } from "@/lib/vv/motion";
@@ -67,6 +69,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">{children}
         <ServiceWorkerRegister />
         <SoundUnlock />
+        {/* usePathname is dynamic on some routes; the gate renders nothing before mount anyway. */}
+        <Suspense fallback={null}>
+          <InstallGate />
+        </Suspense>
       </body>
     </html>
   );

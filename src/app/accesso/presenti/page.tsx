@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { AccessTabBar } from "@/components/access/AccessTabBar";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { InstallExemptMarker } from "@/components/install/InstallExemptMarker";
 import { TutorialFlow } from "@/components/tutorial/TutorialFlow";
 import { loadTutorialData } from "@/lib/tutorial/load";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
@@ -64,14 +65,18 @@ async function PresentiContent() {
   if (profile.tutorial_done_at === null) {
     // First run: the staff tutorial replaces the page (no tab bar, wake lock or refresh).
     return (
-      <TutorialFlow
-        path="access"
-        mode="first"
-        data={await loadTutorialData(supabase)}
-        profile={null}
-        push={{ passkeyConfigured: false, hasPasskey: false }}
-        exitHref="/accesso"
-      />
+      <>
+        {/* After the role check: only access accounts get here. */}
+        <InstallExemptMarker />
+        <TutorialFlow
+          path="access"
+          mode="first"
+          data={await loadTutorialData(supabase)}
+          profile={null}
+          push={{ passkeyConfigured: false, hasPasskey: false }}
+          exitHref="/accesso"
+        />
+      </>
     );
   }
 
@@ -81,6 +86,7 @@ async function PresentiContent() {
 
   return (
     <>
+      <InstallExemptMarker />
       {/* Refresh through the proxy: a disabled account is signed out. */}
       <AutoRefresh seconds={30} />
       {!split ? (
