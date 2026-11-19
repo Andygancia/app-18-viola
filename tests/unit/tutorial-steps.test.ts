@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_WELCOME,
   marksDoneOnArrival,
@@ -72,27 +72,26 @@ describe("swipeAllowed", () => {
 });
 
 describe("saved step storage", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("never throws without localStorage", () => {
+    vi.stubGlobal("localStorage", undefined);
     expect(readSavedStep()).toBeNull();
     expect(() => saveStep("profilo")).not.toThrow();
     expect(() => clearSavedStep()).not.toThrow();
   });
   it("round-trips with a storage", () => {
     const store = new Map<string, string>();
-    (globalThis as { localStorage?: unknown }).localStorage = {
+    vi.stubGlobal("localStorage", {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => void store.set(k, v),
       removeItem: (k: string) => void store.delete(k),
-    };
-    try {
-      saveStep("regole");
-      expect(store.get("vv18-tutorial-step")).toBe("regole");
-      expect(readSavedStep()).toBe("regole");
-      clearSavedStep();
-      expect(readSavedStep()).toBeNull();
-    } finally {
-      delete (globalThis as { localStorage?: unknown }).localStorage;
-    }
+    });
+    saveStep("regole");
+    expect(store.get("vv18-tutorial-step")).toBe("regole");
+    expect(readSavedStep()).toBe("regole");
+    clearSavedStep();
+    expect(readSavedStep()).toBeNull();
   });
 });
 

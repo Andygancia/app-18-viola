@@ -15,6 +15,7 @@ import {
   type FlowMode,
 } from "@/lib/tutorial/flow";
 import { setTutorialOpen } from "@/lib/tutorial/latch";
+import { withTimeout } from "@/lib/tutorial/timeout";
 import type { TutorialData } from "@/lib/tutorial/load";
 import {
   clearSavedStep,
@@ -80,6 +81,7 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
   const hasNickname = !!profile?.nickname?.trim();
   // A failed completion keeps its message (with "Riprova") for as long as it blocks the step.
   const completionFailed = blocked && state.completion === "error";
+  const completionPending = blocked && state.completion === "pending";
   const message = error ?? (completionFailed ? OFFLINE : null);
 
   // First run: reopen where this device left off. Read after mount: the server has no storage.
@@ -101,7 +103,7 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
     // Guests: the latch keeps the gate on this flow until "Inizia" (see latch.ts).
     if (path === "guest") setTutorialOpen(true);
     try {
-      const res = await completeTutorial();
+      const res = await withTimeout(completeTutorial());
       dispatch({ type: "completion", status: res.ok ? "ok" : "error" });
     } catch (e) {
       unstable_rethrow(e);
@@ -152,7 +154,7 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
       // Dropped first, so that the action's re-render already shows the app.
       setTutorialOpen(false);
       try {
-        await finishTutorial();
+        await withTimeout(finishTutorial());
       } catch (e) {
         setTutorialOpen(true);
         throw e;
@@ -164,9 +166,9 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
 
   function skip() {
     void attempt(async () => {
-      const res = await completeTutorial();
+      const res = await withTimeout(completeTutorial());
       if (!res.ok) throw new Error("not completed");
-      await finishTutorial();
+      await withTimeout(finishTutorial());
       clearSavedStep();
       router.replace("/accesso");
     });
@@ -174,7 +176,7 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
 
   function acceptAndNext() {
     void attempt(async () => {
-      const res = await acceptRules();
+      const res = await withTimeout(acceptRules());
       if (!res.ok) throw new Error("rules not accepted");
       dispatch({ type: "next" });
     });
@@ -310,7 +312,7 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
               disabled={busy || blocked || primary.disabled}
               className="vv-btn w-full"
             >
-              {busy ? "Un attimo..." : primary.label}
+              {busy || completionPending ? "Un attimo..." : primary.label}
             </button>
           )}
           {footer.secondary && (

@@ -9,6 +9,7 @@ import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { NETWORK_ERROR } from "@/lib/client/safe-action";
 import { compressAvatar } from "@/lib/images/compress";
 import { normalizeNickname, validateNickname } from "@/lib/profile/nickname";
+import { withTimeout } from "@/lib/tutorial/timeout";
 import { createClient } from "@/lib/supabase/browser";
 
 const MESSAGES = {
@@ -103,6 +104,8 @@ export function ProfileSetup({
       onDone?.();
       return;
     }
+    // Tutorial only: a stalled call becomes the network error instead of hanging. Idempotent calls.
+    const limit = <T,>(work: Promise<T>) => (isTutorial ? withTimeout(work) : work);
     setBusy(true);
     try {
       let avatarPath: string | null | undefined;
@@ -110,15 +113,17 @@ export function ProfileSetup({
         avatarPath = picked.path;
         if (!avatarPath) {
           const supabase = createClient();
-          const { data: auth } = await supabase.auth.getUser();
+          const { data: auth } = await limit(supabase.auth.getUser());
           if (!auth.user) {
             setError(MESSAGES.unknown);
             return;
           }
           const path = `${auth.user.id}/${crypto.randomUUID()}.jpg`;
-          const { error: upErr } = await supabase.storage
-            .from("avatars")
-            .upload(path, picked.blob, { contentType: "image/jpeg", upsert: false });
+          const { error: upErr } = await limit(
+            supabase.storage
+              .from("avatars")
+              .upload(path, picked.blob, { contentType: "image/jpeg", upsert: false }),
+          );
           if (upErr) {
             setError("Caricamento non riuscito, riprova");
             return;
@@ -130,7 +135,7 @@ export function ProfileSetup({
         avatarPath = null;
       }
 
-      const res = await saveProfile({ nickname: checked.value, avatarPath });
+      const res = await limit(saveProfile({ nickname: checked.value, avatarPath }));
       if (!res.ok) {
         setError(MESSAGES[res.error]);
         return;
