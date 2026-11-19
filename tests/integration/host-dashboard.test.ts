@@ -12,6 +12,7 @@ describe("loadDashboard", () => {
 
   it("is all zeros with only a host", async () => {
     const d = await load();
+    expect(d.failed).toEqual([]);
     expect(d.phase).toBe("arrival");
     expect(d.guests).toEqual({ total: 0, present: 0, rulesRead: 0, recent: [] });
     expect(d.review).toEqual({ proofs: 0, contested: 0 });
@@ -35,13 +36,25 @@ describe("loadDashboard", () => {
   });
 
   it("counts present guests and lists recent check-ins", async () => {
-    await createGuest("Ospite Uno");
+    const uno = await createGuest("Ospite Uno");
     await createGuest("Ospite Due", { checkedIn: false });
     const d = await load();
     expect(d.guests.total).toBe(2);
     expect(d.guests.present).toBe(1);
     expect(d.guests.recent).toHaveLength(1);
-    expect(d.guests.recent[0].name).toBeTruthy();
+    expect(d.guests.recent[0].id).toBe(uno.id);
+    expect(d.guests.recent[0].name).toBe("Ospite Uno");
+  });
+
+  it("reports a failed section instead of silent zeros", async () => {
+    const host = await createGuest("Dashhost", { host: true });
+    const broken = new Proxy(host.client, {
+      get: (t, k, r) =>
+        k === "rpc" ? async () => ({ data: null, error: { message: "x" } }) : Reflect.get(t, k, r),
+    });
+    const d = await loadDashboard(broken, admin);
+    expect(d.failed).toEqual(["top3"]);
+    expect(d.top3).toEqual([]);
   });
 
   it("excludes cancelled rows from plan.total", async () => {

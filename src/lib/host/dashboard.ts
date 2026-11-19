@@ -3,7 +3,11 @@ import { publicName, type LeaderboardRow } from "@/lib/leaderboard";
 import { signAvatarUrls } from "@/lib/profile/avatars";
 import type { Phase } from "@/lib/types";
 
+export type DashboardSection = "phase" | "guests" | "review" | "plan" | "top3" | "shuttle" | "songs";
+
 export type DashboardData = {
+  /** Sections where at least one query errored: their numbers are not reliable. */
+  failed: DashboardSection[];
   phase: Phase;
   guests: {
     total: number;
@@ -32,9 +36,6 @@ export type DashboardData = {
 
 const head = { count: "exact", head: true } as const;
 
-async function count(q: PromiseLike<{ count: number | null }>): Promise<number> {
-  return (await q).count ?? 0;
-}
 
 /** Whole minutes from `now` until `iso`, rounded up, never negative. */
 export function minutesUntil(iso: string, now: Date): number {
@@ -47,6 +48,21 @@ export async function loadDashboard(
   admin: SupabaseClient,
   now: Date = new Date(),
 ): Promise<DashboardData> {
+  const failed = new Set<DashboardSection>();
+  // Records a query error against its section (logged, never thrown: one failing query must not blank the dashboard).
+  const track = async <T extends { error: { message: string } | null }>(
+    section: DashboardSection,
+    q: PromiseLike<T>,
+  ): Promise<T> => {
+    const res = await q;
+    if (res.error) {
+      failed.add(section);
+      console.error("dashboard:", section, res.error.message);
+    }
+    return res;
+  };
+  const count = async (section: DashboardSection, q: PromiseLike<{ count: number | null; error: { message: string } | null }>) =>
+    (await track(section, q)).count ?? 0;
   const guests = () => supabase.from("profiles").select("id", head).eq("is_host", false).eq("role", "guest");
   const plan = () => supabase.from("mission_plan").select("id", head);
   const recentSince = new Date(now.getTime() - 15 * 60_000).toISOString();
@@ -56,38 +72,38 @@ export async function loadDashboard(
     released, planTotal, waiting, next, recentProofs, board,
     shuttleOut, shuttleBack, boarded, queued, played,
   ] = await Promise.all([
-    supabase.from("event_settings").select("phase, shuttle_trip, shuttle_return_at").eq("id", 1).maybeSingle(),
-    count(guests()),
-    count(guests().not("checked_in_at", "is", null)),
-    count(guests().not("rules_accepted_at", "is", null)),
-    supabase
+    track("phase", supabase.from("event_settings").select("phase, shuttle_trip, shuttle_return_at").eq("id", 1).maybeSingle()),
+    count("guests", guests()),
+    count("guests", guests().not("checked_in_at", "is", null)),
+    count("guests", guests().not("rules_accepted_at", "is", null)),
+    track("guests", supabase
       .from("profiles")
       .select("id, display_name, nickname, avatar_path, checked_in_at")
       .eq("is_host", false)
       .eq("role", "guest")
       .not("checked_in_at", "is", null)
       .order("checked_in_at", { ascending: false })
-      .limit(5),
-    count(supabase.from("submissions").select("id", head).eq("status", "pending").not("assignment_id", "is", null)),
-    count(admin.from("malus_reports").select("id", head).eq("status", "contested")),
-    count(plan().eq("status", "released")),
-    count(plan().neq("status", "cancelled")),
-    count(plan().eq("status", "waiting")),
-    supabase
+      .limit(5)),
+    count("review", supabase.from("submissions").select("id", head).eq("status", "pending").not("assignment_id", "is", null)),
+    count("review", admin.from("malus_reports").select("id", head).eq("status", "contested")),
+    count("plan", plan().eq("status", "released")),
+    count("plan", plan().neq("status", "cancelled")),
+    count("plan", plan().eq("status", "waiting")),
+    track("plan", supabase
       .from("mission_plan")
       .select("planned_at, missions(title)")
       .eq("status", "planned")
       .gt("planned_at", now.toISOString())
       .order("planned_at", { ascending: true })
       .limit(1)
-      .maybeSingle(),
-    count(supabase.from("submissions").select("id", head).gt("created_at", recentSince)),
-    supabase.rpc("leaderboard"),
-    count(guests().eq("shuttle_out", true)),
-    count(guests().eq("shuttle_back", true)),
-    count(guests().not("back_boarded_at", "is", null)),
-    count(supabase.from("song_requests").select("id", head).eq("played", false)),
-    count(supabase.from("song_requests").select("id", head).eq("played", true)),
+      .maybeSingle()),
+    count("plan", supabase.from("submissions").select("id", head).gt("created_at", recentSince)),
+    track("top3", supabase.rpc("leaderboard")),
+    count("shuttle", guests().eq("shuttle_out", true)),
+    count("shuttle", guests().eq("shuttle_back", true)),
+    count("shuttle", guests().not("back_boarded_at", "is", null)),
+    count("songs", supabase.from("song_requests").select("id", head).eq("played", false)),
+    count("songs", supabase.from("song_requests").select("id", head).eq("played", true)),
   ]);
 
   const recentRows = recent.data ?? [];
@@ -97,6 +113,7 @@ export async function loadDashboard(
   const s = settings.data;
 
   return {
+    failed: [...failed],
     phase: (s?.phase ?? "arrival") as Phase,
     guests: {
       total,
