@@ -14,6 +14,7 @@ import {
   writesAllowed,
   type FlowMode,
 } from "@/lib/tutorial/flow";
+import { setTutorialOpen } from "@/lib/tutorial/latch";
 import type { TutorialData } from "@/lib/tutorial/load";
 import {
   clearSavedStep,
@@ -97,6 +98,8 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
     if (completing.current) return;
     completing.current = true;
     dispatch({ type: "completion", status: "pending" });
+    // Guests: the latch keeps the gate on this flow until "Inizia" (see latch.ts).
+    if (path === "guest") setTutorialOpen(true);
     try {
       const res = await completeTutorial();
       dispatch({ type: "completion", status: res.ok ? "ok" : "error" });
@@ -106,7 +109,7 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
     } finally {
       completing.current = false;
     }
-  }, []);
+  }, [path]);
 
   // Arriving on the done step (by Continua, swipe or resume) marks the tutorial completed.
   useEffect(() => {
@@ -146,11 +149,16 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
     if (!isFirst) return leave();
     if (blocked) return;
     void attempt(async () => {
-      await finishTutorial();
+      // Dropped first, so that the action's re-render already shows the app.
+      setTutorialOpen(false);
+      try {
+        await finishTutorial();
+      } catch (e) {
+        setTutorialOpen(true);
+        throw e;
+      }
       clearSavedStep();
       router.replace(exitHref);
-      // The action's own re-render still saw the latch cookie it deleted: render again without it.
-      router.refresh();
     });
   }
 
