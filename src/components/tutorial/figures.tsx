@@ -23,10 +23,10 @@ import type { LeaderboardRow } from "@/lib/leaderboard";
  * Animations are motion-safe only, so "Animazioni ridotte" leaves a still picture.
  */
 
-const GLOW = "ring-2 ring-vv-violet shadow-[0_0_16px_rgb(168_85_247/0.7)]";
+export const GLOW = "ring-2 ring-vv-violet shadow-[0_0_16px_rgb(168_85_247/0.7)]";
 
 /** A phone in VV18 style; `tab` lights one of the real tab bar entries at the bottom. */
-function Phone({ children, tab, alarm = false }: { children: ReactNode; tab?: string; alarm?: boolean }) {
+export function Phone({ children, tab, alarm = false }: { children: ReactNode; tab?: string; alarm?: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -103,7 +103,7 @@ function Header({ points, glow, unread = 0 }: { points?: number; glow?: "points"
 }
 
 /** "PRIMA" / "POI" divider between two moments of the same screen. */
-function Moment({ children }: { children: string }) {
+export function Moment({ children }: { children: string }) {
   return (
     <p className="flex items-center gap-2 font-vv-mono text-[9px] tracking-[2px] text-vv-lilac">
       <span className="h-px flex-1 bg-vv-violet/30" />
@@ -113,12 +113,12 @@ function Moment({ children }: { children: string }) {
   );
 }
 
-function Card({ children, className = "" }: { children?: ReactNode; className?: string }) {
+export function Card({ children, className = "" }: { children?: ReactNode; className?: string }) {
   return <div className={`rounded-xl border border-[#2c1f3d] bg-vv-card p-2.5 ${className}`}>{children}</div>;
 }
 
 /** A fake button: looks like the app's, but is not a control. */
-function FakeButton({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function FakeButton({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <span
       className={`flex min-h-8 items-center justify-center rounded-lg bg-vv-violet px-3 text-[11px] font-semibold tracking-[1px] text-white ${className}`}

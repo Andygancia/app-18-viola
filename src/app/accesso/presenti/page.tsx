@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AccessTabBar } from "@/components/access/AccessTabBar";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { TutorialFlow } from "@/components/tutorial/TutorialFlow";
+import { loadTutorialData } from "@/lib/tutorial/load";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { BoardingList } from "@/components/access/BoardingList";
 import { loadShuttleCore, splitShuttle } from "@/lib/access/shuttle";
@@ -51,11 +54,25 @@ async function PresentiContent() {
   if (!auth.user) redirect("/login");
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_host")
+    .select("role, is_host, tutorial_done_at")
     .eq("id", auth.user.id)
     .maybeSingle();
   if (!profile || profile.is_host || profile.role !== "access") {
     redirect(await postLoginPath(supabase));
+  }
+
+  if (profile.tutorial_done_at === null) {
+    // First run: the staff tutorial replaces the page (no tab bar, wake lock or refresh).
+    return (
+      <TutorialFlow
+        path="access"
+        mode="first"
+        data={await loadTutorialData(supabase)}
+        profile={null}
+        push={{ passkeyConfigured: false, hasPasskey: false }}
+        exitHref="/accesso"
+      />
+    );
   }
 
   const { trip, rows } = await loadShuttleCore(supabase);
@@ -95,6 +112,10 @@ async function PresentiContent() {
           />
         </>
       )}
+      <Link href="/tutorial" className="text-sm text-vv-text2 underline underline-offset-4">
+        Rivedi tutorial
+      </Link>
+      <AccessTabBar />
     </>
   );
 }
@@ -106,7 +127,6 @@ export default function PresentiPage() {
       <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
         <PresentiContent />
       </Suspense>
-      <AccessTabBar />
     </main>
   );
 }

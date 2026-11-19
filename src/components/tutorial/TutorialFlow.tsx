@@ -26,6 +26,7 @@ import {
   type StepId,
   type TutorialPath,
 } from "@/lib/tutorial/steps";
+import { AccessStep } from "./steps/AccessSteps";
 import { DoneStep } from "./steps/DoneStep";
 import { MalusStep } from "./steps/MalusStep";
 import { NotifyStep, type TutorialDeviceProps } from "./steps/NotifyStep";
@@ -384,17 +385,6 @@ function renderStep(id: StepId, ctx: StepContext): { body: ReactNode; footer: Fo
     case "acc-qr":
     case "acc-presenti":
     case "acc-navetta":
-      // Task 6 replaces this with the access screens.
-      return { body: <Placeholder title={id} />, footer: proceed };
+      return { body: <AccessStep id={id} />, footer: proceed };
   }
-}
-
-function Placeholder({ title }: { title: string }) {
-  return (
-    <div className="flex flex-1 items-center justify-center">
-      <div className="vv-card w-full text-center">
-        <h1 className="font-display text-xl font-bold text-vv-text">{title}</h1>
-      </div>
-    </div>
-  );
 }
