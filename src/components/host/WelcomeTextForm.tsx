@@ -27,7 +27,7 @@ export function WelcomeTextForm({ text }: { text: string }) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3">
       <h2 className="font-semibold text-zinc-900">Testo di benvenuto</h2>
-      <p className="text-sm text-zinc-600">Lo leggono gli invitati e lo staff all'inizio del tutorial. Se lo lasci vuoto compare un testo predefinito.</p>
+      <p className="text-sm text-zinc-600">Lo leggono gli invitati e lo staff all&apos;inizio del tutorial. Se lo lasci vuoto compare un testo predefinito.</p>
       <textarea
         name="text"
         defaultValue={text}
