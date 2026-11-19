@@ -6,10 +6,10 @@ import { useLayoutEffect } from "react";
 let active = 0;
 
 /**
- * Paints <body> with the VV18 background while a guest screen is visible, so overscroll
- * and short pages never flash white. Effects are torn down when Next hides a route with
- * <Activity>, so host pages visited afterwards get their light body back. CSS `:has()`
- * cannot do this: it would also match the hidden, still-mounted guest routes.
+ * Paints <body> with the VV18 background while a themed screen (guest side or the host shell)
+ * is visible, so overscroll and short pages never flash white. Effects are torn down when Next
+ * hides a route with <Activity>, so an unthemed page visited afterwards gets the light body
+ * back. CSS `:has()` cannot do this: it would also match hidden, still-mounted routes.
  */
 export function VvBodyTheme() {
   useLayoutEffect(() => {

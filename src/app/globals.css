@@ -82,10 +82,17 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-/* Set by <VvBodyTheme /> while a guest screen (login, guest layout, /accesso) is visible. */
+/* Set by <VvBodyTheme /> while a guest screen (login, guest layout, /accesso) or the host
+   shell is visible. Printed pages (host QR) stay on white paper. */
 body.vv-body {
   background: var(--vv-bg);
   color: var(--vv-text);
+}
+@media print {
+  body.vv-body {
+    background: #fff;
+    color: #000;
+  }
 }
 
 @layer components {

@@ -150,3 +150,105 @@ export const IconGroup = makeIcon(
     <path d="M3 20a6 6 0 0 1 12 0M15 20a4.5 4.5 0 0 1 6-4" />
   </>,
 );
+
+// Host sidebar icons (not in the mockup): drawn on the same grid and stroke.
+
+/** Four tiles: host dashboard. */
+export const IconGrid = makeIcon(
+  "IconGrid",
+  <>
+    <rect x="4" y="4" width="7" height="7" rx="1.5" />
+    <rect x="13" y="4" width="7" height="7" rx="1.5" />
+    <rect x="4" y="13" width="7" height="7" rx="1.5" />
+    <rect x="13" y="13" width="7" height="7" rx="1.5" />
+  </>,
+);
+
+/** Stacked layers: evening phases. */
+export const IconLayers = makeIcon(
+  "IconLayers",
+  <>
+    <path d="M12 3 3 8l9 5 9-5z" />
+    <path d="M3 12.5l9 5 9-5M3 17l9 5 9-5" />
+  </>,
+);
+
+/** Checked box: proof review. */
+export const IconCheckSquare = makeIcon(
+  "IconCheckSquare",
+  <>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <path d="M8.5 12.5l2.5 2.5 4.5-5" />
+  </>,
+);
+
+/** Plus over minus: assign points. */
+export const IconPlusMinus = makeIcon(
+  "IconPlusMinus",
+  <>
+    <path d="M12 4v8M8 8h8M8 18h8" />
+  </>,
+);
+
+export const IconTrophy = makeIcon(
+  "IconTrophy",
+  <>
+    <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+    <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4" />
+  </>,
+);
+
+export const IconCalendar = makeIcon(
+  "IconCalendar",
+  <>
+    <rect x="4" y="5" width="16" height="15" rx="2" />
+    <path d="M4 10h16M9 3v4M15 3v4" />
+  </>,
+);
+
+export const IconInfo = makeIcon(
+  "IconInfo",
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </>,
+);
+
+export const IconQr = makeIcon(
+  "IconQr",
+  <>
+    <rect x="4" y="4" width="6" height="6" rx="1" />
+    <rect x="14" y="4" width="6" height="6" rx="1" />
+    <rect x="4" y="14" width="6" height="6" rx="1" />
+    <path d="M14 14h2v2M20 14v.01M18 18h2v2M14 20h.01M14 17v3M17 17h.01" />
+  </>,
+);
+
+export const IconCamera = makeIcon(
+  "IconCamera",
+  <>
+    <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </>,
+);
+
+/** Box with lid: past evenings. */
+export const IconArchive = makeIcon(
+  "IconArchive",
+  <>
+    <rect x="3" y="4" width="18" height="4" rx="1" />
+    <path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4" />
+  </>,
+);
+
+export const IconLogout = makeIcon(
+  "IconLogout",
+  <>
+    <path d="M9 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3" />
+    <path d="M16 16l4-4-4-4M20 12H9" />
+  </>,
+);
+
+export const IconMenu = makeIcon("IconMenu", <path d="M4 7h16M4 12h16M4 17h16" />);
+
+export const IconClose = makeIcon("IconClose", <path d="M6 6l12 12M18 6 6 18" />);

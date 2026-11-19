@@ -1,26 +1,12 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { InstallExemptMarker } from "@/components/install/InstallExemptMarker";
 import { ReviewCount } from "@/components/host/ReviewCount";
+import { HostContent } from "@/components/host/shell/HostContent";
+import { HostNav } from "@/components/host/shell/HostNav";
+import { IconLogout } from "@/components/vv/icons";
+import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { logoutAction } from "@/app/login/actions";
 import { requireHost } from "@/lib/auth/require-host";
-
-const LINKS = [
-  { href: "/host", label: "Riepilogo" },
-  { href: "/host/phases", label: "Fasi" },
-  { href: "/host/guests", label: "Invitati" },
-  { href: "/host/missions", label: "Missioni" },
-  { href: "/host/plan", label: "Piano" },
-  { href: "/host/leaderboard", label: "Classifica" },
-  { href: "/host/punti", label: "Assegna punti" },
-  { href: "/host/evenings", label: "Serate" },
-  { href: "/host/review", label: "Revisione" },
-  { href: "/host/photos", label: "Foto" },
-  { href: "/host/songs", label: "Canzoni" },
-  { href: "/host/info", label: "Info" },
-  { href: "/host/qr", label: "QR" },
-  { href: "/host/settings", label: "Impostazioni" },
-];
 
 async function HostGuard({ children }: { children: React.ReactNode }) {
   await requireHost();
@@ -33,36 +19,40 @@ async function HostGuard({ children }: { children: React.ReactNode }) {
   );
 }
 
+const logout = (
+  <form action={logoutAction}>
+    <button
+      type="submit"
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-vv-ko transition-colors duration-150 hover:bg-vv-card2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vv-lilac"
+    >
+      <IconLogout size={18} />
+      Esci
+    </button>
+  </form>
+);
+
 export default function HostLayout({ children }: LayoutProps<"/host">) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-6">
-      <nav aria-label="Host" className="flex flex-wrap gap-2 print:hidden">
-        {LINKS.map((l) => (
-          <Link
-            key={l.href}
-            href={l.href}
-            className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900"
-          >
-            {l.label}
-            {l.href === "/host/review" && (
-              <Suspense fallback={null}>
-                <ReviewCount />
-              </Suspense>
-            )}
-          </Link>
-        ))}
-        <form action={logoutAction} className="ml-auto">
-          <button
-            type="submit"
-            className="rounded-full border border-red-300 bg-white px-3 py-1.5 text-sm text-red-700"
-          >
-            Esci
-          </button>
-        </form>
-      </nav>
-      <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
-        <HostGuard>{children}</HostGuard>
+    <div className="vv-theme min-h-dvh lg:pl-60 print:bg-white print:pl-0 print:text-black">
+      <VvBodyTheme />
+      {/* HostNav reads the search params (projector mode): it needs its own boundary. */}
+      <Suspense fallback={<div className="h-14 lg:hidden print:hidden" />}>
+        <HostNav
+          reviewBadge={
+            <Suspense fallback={null}>
+              <ReviewCount />
+            </Suspense>
+          }
+          logout={logout}
+        />
       </Suspense>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6">
+        <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
+          <HostContent>
+            <HostGuard>{children}</HostGuard>
+          </HostContent>
+        </Suspense>
+      </div>
     </div>
   );
 }
