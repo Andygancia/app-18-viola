@@ -30,6 +30,7 @@ import { DoneStep } from "./steps/DoneStep";
 import { MalusStep } from "./steps/MalusStep";
 import { NotifyStep, type TutorialDeviceProps } from "./steps/NotifyStep";
 import { RulesStep } from "./steps/RulesStep";
+import { TourStep } from "./TourStep";
 import { WelcomeStep } from "./steps/WelcomeStep";
 
 const OFFLINE = "Connessione assente. Riprova";
@@ -379,8 +380,7 @@ function renderStep(id: StepId, ctx: StepContext): { body: ReactNode; footer: Fo
     case "tour-punti":
     case "tour-impostazioni":
     case "tour-swipe":
-      // Task 5 replaces this with the illustrated tour screen.
-      return { body: <Placeholder title={id} />, footer: proceed };
+      return { body: <TourStep id={id} />, footer: proceed };
     case "acc-qr":
     case "acc-presenti":
     case "acc-navetta":

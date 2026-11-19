@@ -350,3 +350,70 @@ body.vv-body {
     transform: none;
   }
 }
+
+/* Tutorial "Scorri tra le schede": the screen slides to the next tab and back, a finger swipes
+   it, the tab marker follows. Uses `translate` so the still frame's translate utility is the
+   reduced-motion picture. */
+@keyframes vv-tour-swipe {
+  0%,
+  20% {
+    translate: 0 0;
+  }
+  40%,
+  70% {
+    translate: -50% 0;
+  }
+  90%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+@keyframes vv-tour-finger {
+  0%,
+  15% {
+    opacity: 0;
+    translate: 20px 0;
+  }
+  20% {
+    opacity: 1;
+    translate: 20px 0;
+  }
+  40% {
+    opacity: 1;
+    translate: -80px 0;
+  }
+  45%,
+  60% {
+    opacity: 0;
+    translate: -80px 0;
+  }
+  65% {
+    opacity: 1;
+    translate: -80px 0;
+  }
+  85% {
+    opacity: 1;
+    translate: 20px 0;
+  }
+  90%,
+  100% {
+    opacity: 0;
+    translate: 20px 0;
+  }
+}
+
+@keyframes vv-tour-tab {
+  0%,
+  20% {
+    translate: 0 0;
+  }
+  40%,
+  70% {
+    translate: 100% 0;
+  }
+  90%,
+  100% {
+    translate: 0 0;
+  }
+}
