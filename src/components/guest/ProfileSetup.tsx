@@ -18,6 +18,9 @@ const MESSAGES = {
   unknown: "Qualcosa è andato storto, riprova",
 } as const;
 
+// Tutorial step: fills the step's height so "Continua" sits at the bottom, like the other steps.
+const TUTORIAL_LAYOUT = "flex flex-1 flex-col gap-5 pb-[calc(4px+env(safe-area-inset-bottom))]";
+
 // A picked photo, compressed; `path` is set once it is uploaded so a retry does not upload it again.
 type Picked = { blob: Blob; url: string; path: string | null };
 
@@ -25,10 +28,17 @@ export function ProfileSetup({
   initialNickname,
   avatarUrl,
   mode,
+  onDone,
 }: {
   initialNickname: string | null;
   avatarUrl: string | null;
-  mode: "setup" | "edit";
+  /**
+   * setup: full screen of its own; edit: inside the settings sheet; tutorial: a tutorial step
+   * ("Continua", then onDone); readonly: the tutorial replay, shows the profile without saving.
+   */
+  mode: "setup" | "edit" | "tutorial" | "readonly";
+  /** Tutorial and readonly modes: called after a successful save, or when there is nothing to save. */
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const inputId = useId();
@@ -51,6 +61,7 @@ export function ProfileSetup({
   const previewUrl = picked ? picked.url : removed ? null : avatarUrl;
   const initial = Array.from(normalizeNickname(nickname) || initialNickname || "?")[0].toUpperCase();
   const isSetup = mode === "setup";
+  const isTutorial = mode === "tutorial";
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -85,6 +96,11 @@ export function ProfileSetup({
     const checked = validateNickname(nickname);
     if (!checked.ok) {
       setError(MESSAGES.length);
+      return;
+    }
+    // Tutorial with an existing nickname: "Continua" goes on without forcing an edit.
+    if (isTutorial && checked.value === initialNickname && !picked && !removed) {
+      onDone?.();
       return;
     }
     setBusy(true);
@@ -122,8 +138,9 @@ export function ProfileSetup({
       setNickname(checked.value);
       setPicked(null);
       setRemoved(false);
-      if (!isSetup) setSaved(true);
+      if (mode === "edit") setSaved(true);
       router.refresh();
+      if (isTutorial) onDone?.();
     } catch (err) {
       unstable_rethrow(err);
       setError(NETWORK_ERROR);
@@ -137,10 +154,34 @@ export function ProfileSetup({
   const secondary =
     "min-h-11 rounded-xl border border-vv-violet/60 bg-vv-card2 px-4 py-2 text-left text-sm text-vv-text transition-colors hover:border-vv-violet disabled:opacity-50";
 
+  if (mode === "readonly") {
+    return (
+      <div className={TUTORIAL_LAYOUT}>
+        <h2 className="font-display text-2xl font-bold text-vv-text">Il tuo profilo</h2>
+        <div className="flex items-center gap-4">
+          <Avatar url={avatarUrl} name={initial} size="lg" tone="vv" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="vv-label">Soprannome</span>
+            <span className="truncate text-lg text-vv-text">{initialNickname ?? "Nessun soprannome"}</span>
+          </div>
+        </div>
+        <p className="text-[15px] text-vv-text2">Puoi cambiarli quando vuoi da Impostazioni.</p>
+        <button type="button" onClick={onDone} className="vv-btn mt-auto w-full">
+          Continua
+        </button>
+      </div>
+    );
+  }
+
   const form = (
-    <form onSubmit={onSubmit} className={isSetup ? "vv-card flex flex-col gap-5" : "flex flex-col gap-5"}>
+    <form
+      onSubmit={onSubmit}
+      className={isSetup ? "vv-card flex flex-col gap-5" : isTutorial ? TUTORIAL_LAYOUT : "flex flex-col gap-5"}
+    >
       {isSetup ? (
         <h1 className="font-display text-2xl font-bold text-vv-text">Come vuoi farti chiamare?</h1>
+      ) : isTutorial ? (
+        <h2 className="font-display text-2xl font-bold text-vv-text">Il tuo profilo</h2>
       ) : (
         <h2 className="font-display text-lg font-bold text-vv-text">Il tuo profilo</h2>
       )}
@@ -205,9 +246,9 @@ export function ProfileSetup({
       <button
         type="submit"
         disabled={busy}
-        className="vv-btn w-full"
+        className={isTutorial ? "vv-btn mt-auto w-full" : "vv-btn w-full"}
       >
-        {busy ? "Salvataggio..." : isSetup ? "Continua" : "Salva"}
+        {busy ? "Salvataggio..." : isSetup || isTutorial ? "Continua" : "Salva"}
       </button>
     </form>
   );

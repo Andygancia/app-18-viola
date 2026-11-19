@@ -29,7 +29,8 @@ function Paragraphs({ text }: { text: string }) {
   );
 }
 
-function Sections({ sections }: { sections: InfoSection[] }) {
+/** The info sections (title + paragraphs), as in the rules card and the tutorial. */
+export function Sections({ sections }: { sections: InfoSection[] }) {
   return (
     <div className="flex flex-col gap-4">
       {sections.map((s) => (

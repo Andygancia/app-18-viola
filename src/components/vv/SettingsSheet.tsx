@@ -376,7 +376,7 @@ function LinkRow({
   );
 }
 
-function ToggleRow({
+export function ToggleRow({
   icon,
   label,
   on,
@@ -418,7 +418,7 @@ function ToggleRow({
   );
 }
 
-function Note({ children, alert = false }: { children: ReactNode; alert?: boolean }) {
+export function Note({ children, alert = false }: { children: ReactNode; alert?: boolean }) {
   return (
     <p role={alert ? "alert" : "status"} className={`px-1 pb-3 text-sm ${alert ? "text-vv-ko" : "text-vv-text2"}`}>
       {children}
