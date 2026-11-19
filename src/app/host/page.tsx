@@ -78,7 +78,7 @@ async function DashboardContent() {
         <div className="flex items-baseline justify-between gap-3">
           <p className="font-display text-2xl font-bold text-vv-text">{SHUTTLE_LABEL[d.shuttle.trip]}</p>
           <p className="text-xs text-vv-text2">
-            Ritorno{" "}
+            Orario ritorno{" "}
             <span className="font-vv-mono tabular-nums text-vv-text">
               {d.shuttle.returnAt ? romeHHmm(d.shuttle.returnAt) : "non impostato"}
             </span>

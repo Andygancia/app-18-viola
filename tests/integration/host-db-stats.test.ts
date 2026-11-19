@@ -18,7 +18,7 @@ describe("host_db_stats", () => {
   it("guest is refused", async () => {
     const guest = await createGuest("Guesty");
     const { data, error } = await guest.client.rpc("host_db_stats");
-    expect(error).not.toBeNull();
+    expect(error?.code).toBe("42501");
     expect(data).toBeNull();
   });
 });

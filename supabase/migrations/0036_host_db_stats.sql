@@ -5,7 +5,7 @@ returns json
 language plpgsql
 volatile
 security definer
-set search_path = public, pg_catalog
+set search_path = public
 as $$
 declare
   v_clients int;
@@ -19,14 +19,14 @@ begin
   select count(*)::int,
          (count(*) filter (where state = 'active'))::int
     into v_clients, v_active
-    from pg_stat_activity
+    from pg_catalog.pg_stat_activity
    where datname = current_database()
      and backend_type = 'client backend'
      and pid <> pg_backend_pid();
 
   select coalesce(xact_commit + xact_rollback, 0)
     into v_xact
-    from pg_stat_database
+    from pg_catalog.pg_stat_database
    where datname = current_database();
 
   return json_build_object(

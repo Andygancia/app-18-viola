@@ -12,7 +12,7 @@ export function Sparkline({ values, max, label }: Props) {
   const nums = values.filter((v): v is number => v !== null);
   const top = Math.max(max ?? 0, ...nums, 1);
   const n = Math.max(values.length - 1, 1);
-  const x = (i: number) => (i / n) * W;
+  const x = (i: number) => (values.length > 1 ? (i / n) * W : W - PAD);
   const y = (v: number) => H - PAD - (Math.min(v, top) / top) * (H - PAD * 2);
 
   // Split into contiguous runs; null breaks the line.

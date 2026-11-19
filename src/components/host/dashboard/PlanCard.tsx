@@ -39,7 +39,7 @@ export function PlanCard({
           </div>
         </div>
       ) : (
-        <p className="text-sm text-vv-text2">Nessuna missione in programma.</p>
+        <p className="text-sm text-vv-text2">{plan.waiting > 0 ? "Nessuna prossima missione" : "Nessuna missione in programma."}</p>
       )}
       {plan.waiting > 0 && (
         <Link

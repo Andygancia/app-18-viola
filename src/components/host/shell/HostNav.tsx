@@ -122,6 +122,7 @@ export function HostNav({ reviewBadge, logout }: { reviewBadge: ReactNode; logou
                       <Link
                         href={item.href}
                         aria-current={active ? "page" : undefined}
+                        onClick={() => setOpenOn(null)}
                         className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-vv-lilac ${
                           active
                             ? "bg-vv-card2 text-vv-text before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-vv-violet"

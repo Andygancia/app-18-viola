@@ -19,6 +19,12 @@ function statusClass(s: LoadStatus): string {
   return "text-vv-ko";
 }
 
+function num(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
 async function sample(): Promise<Omit<LoadSample, "qps">> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -45,10 +51,10 @@ async function sample(): Promise<Omit<LoadSample, "qps">> {
       t,
       ok: true,
       serverMs,
-      dbClients: Number(j.dbClients),
-      dbMax: Number(j.dbMax),
-      dbActive: Number(j.dbActive),
-      xact: Number(j.xact),
+      dbClients: num(j?.dbClients),
+      dbMax: num(j?.dbMax),
+      dbActive: num(j?.dbActive),
+      xact: num(j?.xact),
     };
   } catch {
     return fail;
@@ -100,7 +106,7 @@ export function LoadCard() {
       <div className="space-y-1">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-sm text-vv-text">Database</span>
-          <span className={`text-sm font-medium ${statusClass(dbSt)}`}>
+          <span className={`text-sm font-medium ${last ? statusClass(dbSt) : "text-vv-text2"}`}>
             {last ? dbSt : "In attesa"}
           </span>
         </div>
@@ -121,7 +127,7 @@ export function LoadCard() {
       <div className="space-y-1">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-sm text-vv-text">Server</span>
-          <span className={`text-sm font-medium ${statusClass(srvSt)}`}>
+          <span className={`text-sm font-medium ${last ? statusClass(srvSt) : "text-vv-text2"}`}>
             {last ? srvSt : "In attesa"}
           </span>
         </div>
