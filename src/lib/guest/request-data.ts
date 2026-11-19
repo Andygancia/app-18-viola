@@ -13,6 +13,7 @@ import {
   type MyMalusRow,
 } from "@/lib/malus/manage";
 import { loadMissions, type MissionData } from "@/lib/missions/load";
+import { listInfoSectionsCore, type InfoSectionRow } from "@/lib/info/sections";
 import { signAvatarUrls } from "@/lib/profile/avatars";
 import { createClient } from "@/lib/supabase/server";
 import type { Phase } from "@/lib/types";
@@ -44,6 +45,7 @@ export type MyProfile = {
   role: string | null;
   is_host: boolean | null;
   rules_accepted_at: string | null;
+  tutorial_done_at: string | null;
 };
 
 export type EventSettings = {
@@ -74,7 +76,7 @@ async function loadMyProfile(): Promise<MyProfile | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
-    .select("display_name, nickname, avatar_path, role, is_host, rules_accepted_at")
+    .select("display_name, nickname, avatar_path, role, is_host, rules_accepted_at, tutorial_done_at")
     .eq("id", user.id)
     .maybeSingle();
   return (data as MyProfile | null) ?? null;
@@ -123,14 +125,12 @@ async function loadMyPoints(): Promise<number> {
 /** The caller's points (my_points works while the leaderboard is hidden); 0 when unavailable. */
 export const getMyPoints = cache(loadMyPoints);
 
-export type InfoSectionRow = { id: number; title: string | null; body: string | null; is_rule: boolean };
+export type { InfoSectionRow };
 
 async function loadInfoSections(): Promise<InfoSectionRow[]> {
   "use cache: private";
   cacheLife({ stale: 60 });
-  const supabase = await createClient();
-  const { data } = await supabase.from("info_sections").select("id, title, body, is_rule").order("position");
-  return (data as InfoSectionRow[] | null) ?? [];
+  return listInfoSectionsCore(await createClient());
 }
 
 /** Rules and info sections, in order (Home). */
