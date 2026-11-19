@@ -30,6 +30,7 @@ const COPY = {
   androidMenu: "Tocca il menu ⋮ in alto a destra",
   androidMenuGeneric: "Apri il menu del browser",
   androidAdd: "Scegli «Aggiungi a schermata Home» o «Installa app»",
+  androidOpenInChromeHint: "Se manca la voce, nel menu prova «Apri in Chrome»",
   androidOtherHint: "Se non trovi la voce, apri la pagina in Chrome",
   install: "Installa VV18",
   installing: "Un attimo...",
@@ -100,7 +101,7 @@ const STEPS: Record<"ios-safari" | "ios-chrome" | "android-manual" | "android-ot
     IOS_ADD,
     OPEN_ICON,
   ],
-  "android-manual": [{ text: COPY.androidMenu, Figure: AndroidMenuFigure }, ANDROID_ADD, OPEN_ICON],
+  "android-manual": [{ text: COPY.androidMenu, hint: COPY.androidOpenInChromeHint, Figure: AndroidMenuFigure }, ANDROID_ADD, OPEN_ICON],
   "android-other": [{ text: COPY.androidMenuGeneric, Figure: AndroidGenericMenuFigure }, ANDROID_ADD, OPEN_ICON],
 };
 
@@ -251,6 +252,10 @@ function AndroidChrome({
   return (
     <>
       <Steps steps={STEPS["android-manual"]} />
+      <div className="flex flex-col gap-3">
+        <Note>{COPY.androidOtherHint}</Note>
+        <CopyLink />
+      </div>
       <AlreadyAdded />
     </>
   );
