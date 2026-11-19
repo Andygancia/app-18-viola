@@ -102,7 +102,10 @@ function AddressPill({ children, className = "" }: { children?: ReactNode; class
     <span
       className={`flex h-8 items-center gap-1.5 rounded-xl bg-[#241833] px-2.5 text-[11px] text-vv-text2 ${className}`}
     >
-      <span className="text-[9px]">🔒</span>
+      <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+      </svg>
       <span className="flex-1 truncate text-center text-vv-text">vv18</span>
       {children}
     </span>
