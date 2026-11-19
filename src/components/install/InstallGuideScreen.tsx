@@ -10,6 +10,7 @@ import {
   AppIcon,
   HomeIconFigure,
   IosAddFigure,
+  IosMoreFigure,
   IosShareFigure,
   OpenInSafariFigure,
   ShareIcon,
@@ -22,7 +23,9 @@ const COPY = {
   iosShareChrome: "Tocca Condividi, in alto a destra",
   iosShareHint: "Il quadrato con la freccia verso l'alto.",
   iosShareSafariMore: "Non lo vedi? Tocca ••• e poi Condividi.",
-  iosAdd: "Scorri e scegli «Aggiungi alla schermata Home», poi «Aggiungi»",
+  iosMore: "Tocca «Visualizza altro»",
+  iosMoreHint: "Il cerchio con la freccia verso il basso, nell'ultima fila. Se vedi già un elenco di voci, salta al passo dopo.",
+  iosAdd: "Scorri in basso e scegli «Aggiungi alla schermata Home», poi «Aggiungi»",
   openFromIcon: "Apri VV18 dall'icona sulla Home",
   iosNote: "Dall'icona entri con il tuo nome e PIN.",
   openInSafari: "Apri questa pagina in Safari",
@@ -62,6 +65,7 @@ export type InstallGuideScreenProps = {
 
 type Step = { text: ReactNode; hint?: ReactNode; Figure?: ComponentType };
 
+const IOS_MORE: Step = { text: COPY.iosMore, hint: COPY.iosMoreHint, Figure: IosMoreFigure };
 const IOS_ADD: Step = { text: COPY.iosAdd, Figure: IosAddFigure };
 const OPEN_ICON: Step = { text: COPY.openFromIcon, Figure: HomeIconFigure };
 const ANDROID_ADD: Step = { text: COPY.androidAdd, Figure: AndroidAddFigure };
@@ -85,6 +89,7 @@ const STEPS: Record<"ios-safari" | "ios-chrome" | "android-manual" | "android-ot
       ),
       Figure: SafariShare,
     },
+    IOS_MORE,
     IOS_ADD,
     OPEN_ICON,
   ],
@@ -98,6 +103,7 @@ const STEPS: Record<"ios-safari" | "ios-chrome" | "android-manual" | "android-ot
       ),
       Figure: ChromeShare,
     },
+    IOS_MORE,
     IOS_ADD,
     OPEN_ICON,
   ],

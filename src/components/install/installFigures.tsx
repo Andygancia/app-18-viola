@@ -165,6 +165,50 @@ function SheetRow({ label, icon, lit = false }: { label: string; icon: ReactNode
 }
 
 /** Step 2 on iPhone: the share sheet with «Aggiungi alla schermata Home», then «Aggiungi». */
+/** One round action of the iOS share sheet (Copia, Segnalibri…), as in iOS 26. */
+function SheetAction({ label, icon, lit = false }: { label: string; icon: ReactNode; lit?: boolean }) {
+  const circle = "flex h-9 w-9 items-center justify-center rounded-full bg-[#241833] text-[14px]";
+  return (
+    <span className="flex w-[52px] flex-col items-center gap-1 text-center">
+      {lit ? (
+        <Tap className="rounded-full">
+          <span className={`${circle} bg-vv-violet/25`}>{icon}</span>
+        </Tap>
+      ) : (
+        <span className={`${circle} text-vv-text2`}>{icon}</span>
+      )}
+      <span className={`text-[8px] leading-tight ${lit ? "font-semibold text-vv-text" : "text-vv-text2"}`}>{label}</span>
+    </span>
+  );
+}
+
+/** iOS step 2: the bottom row of the share sheet, with «Visualizza altro» lit. */
+export function IosMoreFigure() {
+  return (
+    <Crop side="bottom" height={190}>
+      <Phone>
+        <div className="-mx-2.5 mt-auto flex flex-col gap-2.5 rounded-t-2xl border-t border-vv-violet/40 bg-vv-card px-2.5 pb-4 pt-3 shadow-[0_-8px_24px_rgb(0_0_0/0.5)] motion-safe:animate-[vv-sheet-up_400ms_ease-out_both]">
+          <span className="flex justify-between opacity-60">
+            {["#3a2a4f", "#2c1f3d", "#3a2a4f", "#2c1f3d"].map((c, i) => (
+              <span key={i} className="flex w-[52px] flex-col items-center gap-1">
+                <span className="h-9 w-9 rounded-[10px]" style={{ background: c }} />
+                <span className="h-1.5 w-8 rounded-full bg-[#2c1f3d]" />
+              </span>
+            ))}
+          </span>
+          <span className="h-px bg-[#2c1f3d]" />
+          <span className="flex items-start justify-between">
+            <SheetAction label="Copia" icon="⧉" />
+            <SheetAction label="Segnalibri" icon="☆" />
+            <SheetAction label="Elenco di lettura" icon="○○" />
+            <SheetAction label="Visualizza altro" icon="⌄" lit />
+          </span>
+        </div>
+      </Phone>
+    </Crop>
+  );
+}
+
 export function IosAddFigure() {
   return (
     <Crop side="bottom" height={250}>
