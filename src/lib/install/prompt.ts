@@ -11,6 +11,17 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: InstallOutcome }>;
 };
 
+/** Set by INSTALL_PROMPT_SCRIPT before React hydrates. */
+type EarlyCapture = { __vv18Bip?: BeforeInstallPromptEvent; __vv18Installed?: boolean };
+
+/**
+ * Inline <head> script: Chrome may fire beforeinstallprompt before the app's JavaScript has
+ * loaded, so it is caught here first and adopted by installPromptListener().
+ */
+export const INSTALL_PROMPT_SCRIPT =
+  "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__vv18Bip=e});" +
+  "window.addEventListener('appinstalled',function(){window.__vv18Installed=true;window.__vv18Bip=undefined});";
+
 let registered = false;
 let deferred: BeforeInstallPromptEvent | null = null;
 let installed = false;
@@ -24,6 +35,9 @@ function notify() {
 export function installPromptListener(): void {
   if (registered || typeof window === "undefined") return;
   registered = true;
+  const early = window as unknown as EarlyCapture;
+  if (early.__vv18Installed) installed = true;
+  else if (early.__vv18Bip) deferred = early.__vv18Bip;
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault(); // keep Chrome's own mini-infobar away: the guide offers the button
     deferred = e as BeforeInstallPromptEvent;

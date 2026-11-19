@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Geist_Mono, Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { InstallGate } from "@/components/install/InstallGate";
+import { INSTALL_PROMPT_SCRIPT } from "@/lib/install/prompt";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SoundUnlock } from "@/components/vv/SoundUnlock";
 import { MOTION_SCRIPT } from "@/lib/vv/motion";
@@ -65,6 +66,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         {/* "Animazioni ridotte": applied before the first paint (see globals.css). */}
         <script dangerouslySetInnerHTML={{ __html: MOTION_SCRIPT }} />
+        {/* Android install prompt: caught before hydration, adopted by InstallGate. */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">{children}
         <ServiceWorkerRegister />

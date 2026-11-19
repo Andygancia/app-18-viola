@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import type { InstallPlatform } from "@/lib/install/gate";
 import {
@@ -119,15 +119,17 @@ export function InstallGuideScreen({
   onStaff,
 }: InstallGuideScreenProps) {
   const [confirming, setConfirming] = useState(false);
+  const titleId = useId();
 
   return (
-    <div className="vv-theme fixed inset-0 z-50 flex flex-col">
+    // Modal: screen readers stay inside, and SwipeTabs stands down while it is open.
+    <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="vv-theme fixed inset-0 z-50 flex flex-col">
       <VvBodyTheme />
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-sm flex-col px-5 pb-[calc(12px+env(safe-area-inset-bottom))] pt-[calc(28px+env(safe-area-inset-top))] motion-safe:animate-[vv-fade-in_300ms_ease-out]">
           <header className="flex flex-col items-center gap-3 text-center">
             <AppIcon size={64} />
-            <h1 className="font-display text-[28px] font-bold leading-tight text-vv-text">{COPY.title}</h1>
+            <h1 id={titleId} className="font-display text-[28px] font-bold leading-tight text-vv-text">{COPY.title}</h1>
             <p className="text-[16px] leading-snug text-vv-text2">{COPY.subtitle}</p>
           </header>
 

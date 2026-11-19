@@ -78,6 +78,34 @@ describe("install prompt capture", () => {
     expect(cb).toHaveBeenCalledTimes(1);
   });
 
+  it("adopts an event caught by the inline head script before hydration", async () => {
+    const early = { prompt: vi.fn(async () => {}), userChoice: Promise.resolve({ outcome: "accepted" }) };
+    (target as unknown as { __vv18Bip: unknown }).__vv18Bip = early;
+    const m = await load();
+    expect(m.getDeferredPrompt()).toBe(early);
+    expect(await m.promptInstall()).toBe("accepted");
+    expect(early.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("adopts an install recorded by the inline head script", async () => {
+    (target as unknown as { __vv18Installed: boolean }).__vv18Installed = true;
+    const m = await load();
+    expect(m.isInstalled()).toBe(true);
+    expect(m.getDeferredPrompt()).toBeNull();
+  });
+
+  it("the inline script captures beforeinstallprompt and appinstalled", async () => {
+    const { INSTALL_PROMPT_SCRIPT } = await import("@/lib/install/prompt");
+    new Function("window", INSTALL_PROMPT_SCRIPT)(target);
+    const e = fireBeforeInstall("accepted");
+    const w = target as unknown as { __vv18Bip?: unknown; __vv18Installed?: boolean };
+    expect(e.defaultPrevented).toBe(true);
+    expect(w.__vv18Bip).toBe(e);
+    target.dispatchEvent(new Event("appinstalled"));
+    expect(w.__vv18Installed).toBe(true);
+    expect(w.__vv18Bip).toBeUndefined();
+  });
+
   it("registers the listeners only once", async () => {
     const m = await load();
     m.installPromptListener();
