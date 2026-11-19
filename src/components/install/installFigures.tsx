@@ -125,25 +125,22 @@ export function IosShareFigure({ browser }: { browser: "safari" | "chrome" }) {
       </Crop>
     );
   }
+  // Safari on iOS 26: compact bottom bar (‹, address, •••); ••• opens a menu that starts with Condividi.
   return (
-    <Crop side="bottom" height={170}>
+    <Crop side="bottom" height={200}>
       <Phone>
         <PageBehind />
-        <div className="-mx-2.5 mt-auto flex flex-col gap-2 border-t border-[#2c1f3d] bg-[#120b1c] px-2.5 pb-3 pt-2">
-          <AddressPill />
-          <div className="flex items-center justify-between px-2 text-vv-text2">
-            <span className="w-7 text-center text-xl leading-none">‹</span>
-            <span className="w-7 text-center text-xl leading-none opacity-40">›</span>
-            <Tap className="h-8 w-8">
-              <ShareIcon size={19} />
+        <div className="relative -mx-2.5 mt-auto flex flex-col gap-2 px-2.5 pb-3 pt-2">
+          <span className="absolute -top-[86px] right-2 flex w-[150px] flex-col gap-0.5 rounded-xl border border-vv-violet/40 bg-vv-card p-1.5 shadow-[0_-8px_24px_rgb(0_0_0/0.5)] motion-safe:animate-[vv-sheet-up_400ms_ease-out_both]">
+            <SheetRow label="Condividi" icon={<ShareIcon size={13} />} lit />
+            <SheetRow label="Preferiti" icon="☆" />
+          </span>
+          <div className="flex items-center gap-2 text-vv-text2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#241833] text-xl leading-none">‹</span>
+            <AddressPill className="flex-1" />
+            <Tap className="h-8 w-8 rounded-full">
+              <span className="text-[13px] font-bold tracking-[1px]">•••</span>
             </Tap>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-              <path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14" />
-            </svg>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-              <rect x="7" y="3" width="13" height="13" rx="2" />
-              <path d="M4 8v10a2 2 0 0 0 2 2h10" />
-            </svg>
           </div>
         </div>
       </Phone>

@@ -19,10 +19,10 @@ import {
 const COPY = {
   title: "Aggiungi VV18 alla Home",
   subtitle: "Così ricevi gli avvisi delle missioni e la apri con un tocco.",
-  iosShareSafari: "Tocca Condividi, in basso",
+  iosShareSafari: "Tocca ••• in basso a destra, poi «Condividi»",
+  iosShareSafariDirect: "Se in basso vedi già il quadrato con la freccia, toccalo direttamente.",
   iosShareChrome: "Tocca Condividi, in alto a destra",
   iosShareHint: "Il quadrato con la freccia verso l'alto.",
-  iosShareSafariMore: "Non lo vedi? Tocca ••• e poi Condividi.",
   iosMore: "Tocca «Visualizza altro»",
   iosMoreHint: "Il cerchio con la freccia verso il basso, nell'ultima fila. Se vedi già un elenco di voci, salta al passo dopo.",
   iosAdd: "Scorri in basso e scegli «Aggiungi alla schermata Home», poi «Aggiungi»",
@@ -83,8 +83,7 @@ const STEPS: Record<"ios-safari" | "ios-chrome" | "android-manual" | "android-ot
       text: COPY.iosShareSafari,
       hint: (
         <>
-          <ShareIcon size={16} className="inline align-[-3px] text-vv-lilac" /> {COPY.iosShareHint}{" "}
-          {COPY.iosShareSafariMore}
+          <ShareIcon size={16} className="inline align-[-3px] text-vv-lilac" /> {COPY.iosShareSafariDirect}
         </>
       ),
       Figure: SafariShare,
