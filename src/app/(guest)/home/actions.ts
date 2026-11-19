@@ -6,15 +6,18 @@ import { validateSong } from "@/lib/songs";
 import { createSubmissionCore, type SubmissionResult } from "@/lib/missions/submit";
 import { saveProfileCore, type SaveProfileResult } from "@/lib/profile/save";
 
-export async function acceptRules(): Promise<void> {
+/** Records that the guest read the rules. `ok: false` when not signed in or the update failed. */
+export async function acceptRules(): Promise<{ ok: boolean }> {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  if (!data.user) return;
-  await supabase
+  if (!data.user) return { ok: false };
+  const { error } = await supabase
     .from("profiles")
     .update({ rules_accepted_at: new Date().toISOString() })
     .eq("id", data.user.id);
+  if (error) return { ok: false };
   revalidatePath("/home");
+  return { ok: true };
 }
 
 export async function addSong(input: {

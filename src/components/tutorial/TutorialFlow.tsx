@@ -164,7 +164,8 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
 
   function acceptAndNext() {
     void attempt(async () => {
-      await acceptRules();
+      const res = await acceptRules();
+      if (!res.ok) throw new Error("rules not accepted");
       dispatch({ type: "next" });
     });
   }

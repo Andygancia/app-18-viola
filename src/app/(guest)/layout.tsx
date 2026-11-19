@@ -8,11 +8,13 @@ import { GuestHeader } from "@/components/vv/GuestHeader";
 import { MissionAlarm } from "@/components/vv/MissionAlarm";
 import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { SwipeTabs } from "@/components/vv/SwipeTabs";
+import { TutorialFlow } from "@/components/tutorial/TutorialFlow";
 import { TabBar } from "@/components/vv/TabBar";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { isPasskeyConfigured } from "@/lib/auth/passkey";
 import { isLeaderboardLocked } from "@/lib/live-settings";
 import { flattenMissions } from "@/lib/missions/active";
+import { loadTutorialData } from "@/lib/tutorial/load";
 import {
   getAuthUser,
   getEventSettings,
@@ -25,7 +27,7 @@ import type { Phase } from "@/lib/types";
 
 /**
  * Shared shell of the guest pages: header, bottom tab bar and settings sheet.
- * Guests without a nickname (first access) get the page alone, so Home can show the setup.
+ * Guests who have not finished the first-access tutorial get the tutorial instead.
  */
 async function Shell({ children }: { children: ReactNode }) {
   await connection();
@@ -65,7 +67,27 @@ async function Shell({ children }: { children: ReactNode }) {
   const isHost = !!profile.is_host;
   // Access users only ever see the entry QR.
   if (!isHost && profile.role === "access") redirect("/accesso");
-  if (!isHost && !profile.nickname) return children;
+  // First access (until the tutorial is marked done): the tutorial alone, full screen, whatever
+  // guest page was opened. No header, tabs, listeners or mission alarm. Its "Inizia" leads to /home.
+  if (!isHost && profile.tutorial_done_at === null) {
+    const [avatarUrl, data, passkeysRes] = await Promise.all([
+      profile.avatar_path
+        ? signedAvatarUrls(supabase, [profile.avatar_path]).then((m) => m.get(profile.avatar_path!) ?? null)
+        : Promise.resolve(null),
+      loadTutorialData(supabase),
+      passkeysP,
+    ]);
+    return (
+      <TutorialFlow
+        path="guest"
+        mode="first"
+        data={data}
+        profile={{ nickname: profile.nickname, avatarUrl }}
+        push={{ passkeyConfigured: isPasskeyConfigured(), hasPasskey: (passkeysRes.count ?? 0) > 0 }}
+        exitHref="/home"
+      />
+    );
+  }
 
   const phase = settings.phase as Phase;
   const leaderboardLocked = isLeaderboardLocked(settings);

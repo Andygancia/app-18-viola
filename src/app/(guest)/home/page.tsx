@@ -101,10 +101,10 @@ async function HomeContent() {
   // Access users only ever see the entry QR.
   if (!isHost && profile.role === "access") redirect("/accesso");
 
-  // First access: a guest picks a nickname before anything else, rules included.
-  // The shell (header, tabs) is not shown yet: the layout renders this page alone.
+  // Fallback: the first-access tutorial (layout gate) sets the nickname, so a guest who finished
+  // it without one (data edited by hand) picks it here before anything else.
   if (!isHost && !profile.nickname) {
-    // First access only: memoized signed URL (never prefetched, the tab bar is hidden).
+    // Memoized signed URL; this branch is rare, so it is not worth prefetching.
     const supabase = await getSupabase();
     const avatarUrl = profile.avatar_path
       ? ((await signedAvatarUrls(supabase, [profile.avatar_path])).get(profile.avatar_path) ?? null)

@@ -180,6 +180,21 @@ function SheetBody({
             />
           </li>
 
+          <li className="border-b border-[#2c1f3d]">
+            <Link
+              href="/tutorial"
+              // Close first: Next keeps this route alive while hidden, and the X brings the guest back.
+              onClick={onClose}
+              className="flex min-h-12 items-center justify-between gap-3 px-1 py-2 focus-visible:outline-2 focus-visible:outline-vv-lilac"
+            >
+              <span className="flex items-center gap-2.5">
+                <Glyph>?</Glyph>
+                Rivedi tutorial
+              </span>
+              <IconChevron size={16} className="text-vv-text2" />
+            </Link>
+          </li>
+
           {isHost && (
             <li className="border-b border-[#2c1f3d]">
               <Link

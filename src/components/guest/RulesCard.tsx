@@ -81,7 +81,11 @@ export function RulesCard({
           <button
             type="button"
             disabled={pending}
-            onClick={() => run(() => acceptRules())}
+            onClick={() =>
+              run(async () => {
+                if (!(await acceptRules()).ok) throw new Error("rules not accepted");
+              })
+            }
             className="vv-btn w-full"
           >
             Ho letto le regole
