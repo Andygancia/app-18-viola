@@ -252,3 +252,15 @@ export const IconLogout = makeIcon(
 export const IconMenu = makeIcon("IconMenu", <path d="M4 7h16M4 12h16M4 17h16" />);
 
 export const IconClose = makeIcon("IconClose", <path d="M6 6l12 12M18 6 6 18" />);
+
+/** Small bus: shuttle. */
+export const IconBus = makeIcon(
+  "IconBus",
+  <>
+    <rect x="4" y="4" width="16" height="13" rx="2.5" />
+    <path d="M4 11h16M8 17v2.5M16 17v2.5M8 14h.01M16 14h.01" />
+  </>,
+);
+
+/** Pulse line: server and database load. */
+export const IconPulse = makeIcon("IconPulse", <path d="M3 12h4l2.5-6 5 12 2.5-6h4" />);

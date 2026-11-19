@@ -94,10 +94,9 @@ export function LoadCard() {
   const srvSt = serverStatus(last ? last.serverMs : null);
   const dbMax = last?.dbMax ?? undefined;
 
+  // The dashboard Card around it supplies the "Carico" heading.
   return (
-    <section className="space-y-4">
-      <h2 className="text-sm font-semibold text-vv-text">Carico</h2>
-
+    <div className="space-y-4">
       <div className="space-y-1">
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-sm text-vv-text">Database</span>
@@ -136,6 +135,6 @@ export function LoadCard() {
           label="Andamento tempo di risposta del server"
         />
       </div>
-    </section>
+    </div>
   );
 }
