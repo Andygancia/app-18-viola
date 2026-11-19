@@ -14,7 +14,8 @@ export function MalusStep({ types }: { types: MalusType[] }) {
     <div className="flex flex-col gap-5">
       <h1 className="font-display text-2xl font-bold text-vv-text">I malus</h1>
       <p className="text-[15px] leading-relaxed text-vv-text2">
-        Chi non rispetta le regole perde punti. Ecco quanto costa ogni malus.
+        Chi non rispetta le regole perde punti.
+        {types.length > 0 ? " Ecco quanto costa ogni malus." : " L'elenco arriverà a breve: lo troverai nelle regole della Home."}
       </p>
       {types.length > 0 && (
         <div className="vv-card py-2">

@@ -1,4 +1,5 @@
 import { signedAvatarUrls } from "@/lib/profile/signed-avatar";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
@@ -14,6 +15,7 @@ import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { isPasskeyConfigured } from "@/lib/auth/passkey";
 import { isLeaderboardLocked } from "@/lib/live-settings";
 import { flattenMissions } from "@/lib/missions/active";
+import { TUTORIAL_OPEN_COOKIE } from "@/lib/tutorial/latch";
 import { loadTutorialData } from "@/lib/tutorial/load";
 import {
   getAuthUser,
@@ -67,9 +69,11 @@ async function Shell({ children }: { children: ReactNode }) {
   const isHost = !!profile.is_host;
   // Access users only ever see the entry QR.
   if (!isHost && profile.role === "access") redirect("/accesso");
-  // First access (until the tutorial is marked done): the tutorial alone, full screen, whatever
-  // guest page was opened. No header, tabs, listeners or mission alarm. Its "Inizia" leads to /home.
-  if (!isHost && profile.tutorial_done_at === null) {
+  // First access (until the tutorial is marked done, and then until its "Inizia" drops the latch
+  // cookie): the tutorial alone, full screen, whatever guest page was opened. No header, tabs,
+  // listeners or mission alarm. "Inizia" leads to /home.
+  const tutorialOpen = (await cookies()).has(TUTORIAL_OPEN_COOKIE);
+  if (!isHost && (profile.tutorial_done_at === null || tutorialOpen)) {
     const [avatarUrl, data, passkeysRes] = await Promise.all([
       profile.avatar_path
         ? signedAvatarUrls(supabase, [profile.avatar_path]).then((m) => m.get(profile.avatar_path!) ?? null)

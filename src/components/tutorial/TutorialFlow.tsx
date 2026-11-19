@@ -149,6 +149,8 @@ export function TutorialFlow({ path, mode, data, profile, push, exitHref }: Tuto
       await finishTutorial();
       clearSavedStep();
       router.replace(exitHref);
+      // The action's own re-render still saw the latch cookie it deleted: render again without it.
+      router.refresh();
     });
   }
 
