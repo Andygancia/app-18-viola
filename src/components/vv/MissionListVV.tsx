@@ -11,7 +11,7 @@ import {
   missionNumber,
   type MissionFilter,
 } from "@/lib/missions/filters";
-import { archiveLabel, missionOutcome, type MissionOutcome } from "@/lib/missions/detail";
+import { archiveLabel, missionOutcome, pendingLabel, type MissionOutcome } from "@/lib/missions/detail";
 import type { MissionCard } from "@/lib/missions/load";
 import type { Phase } from "@/lib/types";
 
@@ -64,7 +64,7 @@ function CardRow({ m, filter, nowMs, teamName }: { m: MissionCard; filter: Missi
   } else if (filter === "revisione") {
     status = (
       <span className="flex items-center gap-1.5 text-vv-warn">
-        <IconClock size={14} />IN REVISIONE
+        <IconClock size={14} />{m.vote ? pendingLabel(m) : "IN REVISIONE"}
       </span>
     );
   } else if (filter === "archivio") {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archiveLabel, formatReleaseTime, missionOutcome, missionView, OUTCOME_TEXT } from "@/lib/missions/detail";
+import { archiveLabel, formatReleaseTime, missionOutcome, missionView, OUTCOME_TEXT, pendingLabel } from "@/lib/missions/detail";
 import type { MissionCard } from "@/lib/missions/load";
 
 const now = Date.parse("2026-12-01T20:00:00Z");
@@ -117,5 +117,14 @@ describe("formatReleaseTime", () => {
   it("shows HH:MM in Italian time, or a dash", () => {
     expect(formatReleaseTime("2026-12-01T20:40:00Z")).toBe("21:40");
     expect(formatReleaseTime(null)).toBe("—");
+  });
+});
+
+describe("pendingLabel", () => {
+  it("names each waiting state", () => {
+    expect(pendingLabel(card({ status: "voting", vote: true }))).toBe("VOTAZIONE IN CORSO");
+    expect(pendingLabel(card({ status: "pending", vote: true }))).toBe("PAREGGIO · DECIDE L'HOST");
+    expect(pendingLabel(card({ status: "pending" }))).toBe("PROVA IN REVISIONE");
+    expect(pendingLabel(card({ status: "pending", kind: "group" }))).toBe("PROVA DELLA SQUADRA IN REVISIONE");
   });
 });

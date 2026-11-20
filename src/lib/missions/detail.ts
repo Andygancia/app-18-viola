@@ -38,6 +38,13 @@ export const OUTCOME_TEXT: Record<MissionOutcome, string> = {
   "non-superata": "Non superata",
 };
 
+/** Banner text of a mission waiting for a verdict: a live vote, a tie left to the host, or a proof in review. */
+export function pendingLabel(m: MissionCard): string {
+  if (m.status === "voting") return "VOTAZIONE IN CORSO";
+  if (m.vote) return "PAREGGIO · DECIDE L'HOST";
+  return m.kind === "group" ? "PROVA DELLA SQUADRA IN REVISIONE" : "PROVA IN REVISIONE";
+}
+
 /** Status label of an ARCHIVIO card: "COMPLETATA", "RIFIUTATA", "SCADUTA", "NON PIÙ DISPONIBILE". */
 export function archiveLabel(m: MissionCard, nowMs: number): string {
   return OUTCOME_TEXT[missionOutcome(m, nowMs)].toUpperCase();

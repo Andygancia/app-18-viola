@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { IconCheck, IconClock } from "@/components/vv/icons";
+import { VoteStartButton } from "@/components/vv/VoteStartButton";
 import { ProofAction } from "@/components/vv/ProofAction";
 import { useServerNow } from "@/lib/client/use-server-now";
 import { formatClock, kindLabel, timerStage, type TimerStage } from "@/lib/missions/active";
@@ -11,6 +12,7 @@ import {
   missionOutcome,
   missionView,
   OUTCOME_TEXT,
+  pendingLabel,
   type MissionOutcome,
 } from "@/lib/missions/detail";
 import { missionNumber } from "@/lib/missions/filters";
@@ -175,20 +177,24 @@ export function MissionDetail({
           className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-vv-warn/60 bg-vv-card2 p-3 font-vv-mono text-xs tracking-[1px] text-vv-warn"
         >
           <IconClock size={15} />
-          {group ? "PROVA DELLA SQUADRA IN REVISIONE" : "PROVA IN REVISIONE"}
+          {pendingLabel(card)}
         </p>
       ) : (
         <div className="mt-6">
-          <ProofAction
-            assignmentId={card.assignmentId}
-            requiresPhoto={card.requiresPhoto}
-            requiresText={card.requiresText}
-            title={card.title}
-            expiresAt={card.expiresAt}
-            serverNow={serverNow}
-            points={card.points}
-            onFlowChange={setProofOpen}
-          />
+          {card.vote ? (
+            <VoteStartButton assignmentId={card.assignmentId} />
+          ) : (
+            <ProofAction
+              assignmentId={card.assignmentId}
+              requiresPhoto={card.requiresPhoto}
+              requiresText={card.requiresText}
+              title={card.title}
+              expiresAt={card.expiresAt}
+              serverNow={serverNow}
+              points={card.points}
+              onFlowChange={setProofOpen}
+            />
+          )}
         </div>
       )}
     </article>
