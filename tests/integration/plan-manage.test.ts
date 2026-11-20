@@ -119,8 +119,15 @@ describe("plan cores", () => {
   it("edits the time, a user recipient and a group recipient", async () => {
     const { guests } = await setup();
     await generatePlanCore(admin, NOW, Math.random, AUTO);
-    const { data: u } = await admin.from("mission_plan").select("id, user_id").eq("target", "user").limit(1).single();
-    const other = guests.find((g) => g.id !== u!.user_id)!.id;
+    const { data: u } = await admin
+      .from("mission_plan")
+      .select("id, user_id, mission_id")
+      .eq("target", "user")
+      .limit(1)
+      .single();
+    const { data: holders } = await admin.from("mission_plan").select("user_id").eq("mission_id", u!.mission_id);
+    const held = new Set(holders!.map((h) => h.user_id));
+    const other = guests.find((g) => !held.has(g.id))!.id;
     const t = "2026-11-20T21:07:00.000Z";
     expect(await editPlanRowCore(admin, u!.id, { plannedAt: t, userId: other })).toEqual({ error: null });
     const { data: after } = await admin.from("mission_plan").select("*").eq("id", u!.id).single();
@@ -368,6 +375,7 @@ describe("plan cores", () => {
       .eq("target", "user")
       .limit(1)
       .single();
+    await admin.from("mission_plan").delete().eq("mission_id", u!.mission_id).neq("id", u!.id);
     const other = guests.find((g) => g.id !== u!.user_id)!.id;
     const t = "2026-11-20T21:07:00.000Z";
     // other already has a planned row for the same mission
@@ -390,8 +398,8 @@ describe("plan cores", () => {
       .neq("status", "cancelled")
       .limit(1)
       .single();
+    await admin.from("mission_plan").delete().eq("mission_id", u2!.mission_id).neq("id", u2!.id);
     const third = guests.find((g) => g.id !== u2!.user_id)!.id;
-    await admin.from("mission_plan").delete().eq("mission_id", u2!.mission_id).eq("user_id", third);
     const { error: aErr } = await admin.from("assignments").insert({ mission_id: u2!.mission_id, user_id: third });
     if (aErr) throw aErr;
     expect(await editPlanRowCore(admin, u2!.id, { userId: third })).toEqual({ error: "duplicate" });
