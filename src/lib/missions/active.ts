@@ -12,6 +12,7 @@ export function flattenMissions(data: MissionData): MissionCard[] {
 /** Active: mission switched on, still to do (or rejected, so retryable), not expired. */
 function isActive(m: MissionCard, nowMs: number): boolean {
   if (m.duel?.outcome === "lost") return false;
+  if (m.vote && m.status === "rejected") return false; // no resubmission: archived
   return m.active && (m.status === "todo" || m.status === "rejected") && !isMissed(m, nowMs);
 }
 
@@ -33,7 +34,7 @@ export function missionCounters(cards: MissionCard[], nowMs: number): MissionCou
   let inRevisione = 0;
   for (const m of cards) {
     if (m.duel ? m.duel.outcome === "won" : m.status === "approved") fatte++;
-    else if (m.status === "pending") inRevisione++;
+    else if (m.status === "pending" || m.status === "voting") inRevisione++;
   }
   return { inCorso: activeMissions(cards, nowMs).length, fatte, inRevisione };
 }

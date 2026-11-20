@@ -48,3 +48,10 @@ describe("countMissionProgress", () => {
     expect(countMissionProgress(data)).toEqual({ completed: 3, inReview: 2 });
   });
 });
+
+describe("voting missions", () => {
+  it("counts voting as in review", () => {
+    const data: MissionData = { individual: [card("voting", 1)], specific: [], group: [], duel: [], teammates: [], teamName: null };
+    expect(countMissionProgress(data)).toEqual({ completed: 0, inReview: 1 });
+  });
+});

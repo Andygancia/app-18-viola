@@ -166,3 +166,15 @@ describe("more labels", () => {
     expect(moreArriving(4)).toBe("+4 altre missioni in arrivo");
   });
 });
+
+describe("vote missions", () => {
+  it("a rejected vote mission is not active, a rejected normal one is", () => {
+    const cards = [card(1, { status: "rejected", vote: true }), card(2, { status: "rejected" })];
+    expect(activeMissions(cards, now).map((m) => m.assignmentId)).toEqual([2]);
+  });
+  it("a voting mission is not active and counts in revisione even past its deadline", () => {
+    const voting = card(3, { status: "voting", vote: true, expiresAt: "2026-12-01T19:00:00Z" });
+    expect(activeMissions([voting], now)).toEqual([]);
+    expect(missionCounters([voting], now)).toEqual({ inCorso: 0, fatte: 0, inRevisione: 1 });
+  });
+});

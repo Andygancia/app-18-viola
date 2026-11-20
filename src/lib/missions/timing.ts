@@ -5,7 +5,7 @@ type Timed = { status: MissionStatus; expiresAt: string | null; releasedAt: stri
 /** Expired and without a valid (pending/approved) submission: can no longer be done. */
 export function isMissed(m: Timed, nowMs: number): boolean {
   if (!m.expiresAt) return false;
-  if (m.status === "pending" || m.status === "approved") return false;
+  if (m.status === "pending" || m.status === "voting" || m.status === "approved") return false;
   return Date.parse(m.expiresAt) <= nowMs;
 }
 

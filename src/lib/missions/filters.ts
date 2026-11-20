@@ -31,10 +31,10 @@ export function filterMissions(
 ): MissionCard[] {
   const active = closed ? [] : activeMissions(cards, nowMs);
   if (f === "attive") return active;
-  if (f === "revisione") return cards.filter((m) => m.status === "pending");
+  if (f === "revisione") return cards.filter((m) => m.status === "pending" || m.status === "voting");
   const activeIds = new Set(active.map((m) => m.assignmentId));
   return cards
-    .filter((m) => m.status !== "pending" && !activeIds.has(m.assignmentId))
+    .filter((m) => m.status !== "pending" && m.status !== "voting" && !activeIds.has(m.assignmentId))
     .sort(newestFirst);
 }
 

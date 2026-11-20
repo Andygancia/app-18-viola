@@ -118,3 +118,14 @@ describe("missionNumber", () => {
     expect(missionNumber(1234)).toBe("#1234");
   });
 });
+
+describe("voting missions", () => {
+  const voting = card(1, { status: "voting", vote: true, expiresAt: past });
+  const rejectedVote = card(2, { status: "rejected", vote: true });
+  it("a voting card is in REVISIONE, not ATTIVE or ARCHIVIO", () => {
+    const cards = [voting, rejectedVote];
+    expect(filterMissions(cards, "revisione", now, false).map((m) => m.assignmentId)).toEqual([1]);
+    expect(filterMissions(cards, "attive", now, false)).toEqual([]);
+    expect(filterMissions(cards, "archivio", now, false).map((m) => m.assignmentId)).toEqual([2]);
+  });
+});

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isMissed, sortByUrgency } from "@/lib/missions/timing";
 
 const now = Date.parse("2026-12-01T20:00:00Z");
-const c = (id: number, status: "todo" | "pending" | "approved" | "rejected", expiresAt: string | null, releasedAt: string | null = null) => ({
+const c = (id: number, status: "todo" | "pending" | "approved" | "rejected" | "voting", expiresAt: string | null, releasedAt: string | null = null) => ({
   id, status, expiresAt, releasedAt,
 });
 
@@ -11,6 +11,7 @@ describe("timing", () => {
     expect(isMissed(c(1, "todo", "2026-12-01T19:59:00Z"), now)).toBe(true);
     expect(isMissed(c(1, "rejected", "2026-12-01T19:59:00Z"), now)).toBe(true);
     expect(isMissed(c(1, "pending", "2026-12-01T19:59:00Z"), now)).toBe(false);
+    expect(isMissed(c(1, "voting", "2026-12-01T19:59:00Z"), now)).toBe(false);
     expect(isMissed(c(1, "approved", "2026-12-01T19:59:00Z"), now)).toBe(false);
     expect(isMissed(c(1, "todo", "2026-12-01T20:01:00Z"), now)).toBe(false);
     expect(isMissed(c(1, "todo", null), now)).toBe(false);
