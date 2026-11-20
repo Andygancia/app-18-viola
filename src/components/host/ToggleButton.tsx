@@ -21,14 +21,12 @@ export function ToggleButton({
       aria-pressed={on}
       disabled={pending}
       onClick={() => run(() => action(!on))}
-      className={`rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50 ${
-        on ? "border-green-700 bg-green-100 text-green-900" : "border-zinc-300 bg-white text-zinc-900"
-      }`}
+      className={`hv-btn-sm ${on ? "hv-btn" : "hv-btn-quiet"}`}
     >
       {on ? labelOn : labelOff}
     </button>
     {error && (
-      <span role="alert" className="ml-2 text-sm text-red-600">
+      <span role="alert" className="ml-2 text-sm text-vv-ko">
         {error}
       </span>
     )}

@@ -5,7 +5,7 @@ export function PrintButton() {
     <button
       type="button"
       onClick={() => window.print()}
-      className="rounded-xl bg-zinc-900 px-4 py-2 text-white print:hidden"
+      className="hv-btn print:hidden"
     >
       Stampa
     </button>

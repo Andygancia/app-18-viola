@@ -215,6 +215,323 @@ body.vv-body {
     border-color: var(--vv-violet);
     box-shadow: 0 0 0 3px rgb(168 85 247 / 0.25);
   }
+
+  /*
+   * hv-*: host (organiser) inner pages, VV18 dark. More compact than the guest vv-*
+   * (laptop use: ~40px controls). Only colour/opacity transitions, 150 ms.
+   * Converting a light host page:
+   *   bg-white / border-zinc-200 box      -> hv-card
+   *   bg-zinc-50 / bg-zinc-100 inner box  -> hv-card-inner
+   *   text-zinc-900                       -> remove (inherits --vv-text)
+   *   text-zinc-500/600/700               -> text-vv-text2
+   *   bg-zinc-900 text-white button       -> hv-btn        (small: + hv-btn-sm)
+   *   border-zinc-300 button              -> hv-btn-quiet
+   *   red button / red text               -> hv-btn-danger / text-vv-ko
+   *   green -> ok (text-vv-ok, hv-badge-ok, hv-note-ok); amber -> warn (text-vv-warn, ...-warn)
+   *   input / select / textarea           -> hv-input (+ hv-label); checkbox/radio -> hv-check
+   *   table -> hv-table; pills -> hv-badge hv-badge-*; banners -> hv-note-*
+   *   modal -> hv-backdrop (overlay) + hv-dialog (panel); segmented selector -> hv-seg
+   *   print: variants stay as they are (printed pages are black on white).
+   * Utilities beat this layer: drop old rounded-/px-/min-h-/font- utilities when adding hv-btn*.
+   */
+  .hv-page-title {
+    font-family: var(--font-display);
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--vv-text);
+  }
+  .hv-section-title {
+    font-family: var(--font-display);
+    font-size: 17px;
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--vv-text);
+  }
+
+  .hv-card {
+    background: var(--vv-card);
+    border: 1px solid var(--vv-card2);
+    border-radius: 16px;
+    padding: 16px;
+    color: var(--vv-text);
+  }
+  .hv-card-inner {
+    background: var(--vv-card2);
+    border-radius: 12px;
+    padding: 12px;
+  }
+
+  .hv-btn,
+  .hv-btn-quiet,
+  .hv-btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-family: var(--font-vv-sans);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease;
+  }
+  .hv-btn {
+    background: var(--vv-violet);
+    color: #fff;
+  }
+  .hv-btn:hover:not(:disabled) {
+    background: #9333ea;
+  }
+  .hv-btn-quiet {
+    background: transparent;
+    border-color: rgb(168 85 247 / 0.35);
+    color: var(--vv-text);
+  }
+  .hv-btn-quiet:hover:not(:disabled) {
+    background: rgb(168 85 247 / 0.1);
+    border-color: rgb(168 85 247 / 0.6);
+  }
+  .hv-btn-danger {
+    background: rgb(255 102 122 / 0.12);
+    border-color: rgb(255 102 122 / 0.5);
+    color: var(--vv-ko);
+  }
+  .hv-btn-danger:hover:not(:disabled) {
+    background: rgb(255 102 122 / 0.22);
+  }
+  .hv-btn-sm {
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .hv-btn:focus-visible,
+  .hv-btn-quiet:focus-visible,
+  .hv-btn-danger:focus-visible,
+  .hv-link:focus-visible,
+  .hv-seg > *:focus-visible {
+    outline: 2px solid var(--vv-lilac);
+    outline-offset: 2px;
+  }
+  .hv-btn:disabled,
+  .hv-btn-quiet:disabled,
+  .hv-btn-danger:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .hv-link {
+    color: var(--vv-lilac);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    border-radius: 4px;
+    transition: color 150ms ease;
+  }
+  .hv-link:hover {
+    color: var(--vv-text);
+  }
+
+  .hv-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--vv-text2);
+  }
+  .hv-input {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--vv-card2);
+    background: var(--vv-bg);
+    color: var(--vv-text);
+    font-size: 15px;
+    color-scheme: dark;
+    transition:
+      border-color 150ms ease,
+      opacity 150ms ease;
+  }
+  .hv-input::placeholder {
+    color: var(--vv-text2);
+    opacity: 0.7;
+  }
+  .hv-input:hover:not(:disabled) {
+    border-color: rgb(168 85 247 / 0.45);
+  }
+  .hv-input:focus-visible {
+    outline: 2px solid var(--vv-lilac);
+    outline-offset: 1px;
+    border-color: var(--vv-violet);
+  }
+  .hv-input:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .hv-check {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--vv-violet);
+    color-scheme: dark;
+  }
+  .hv-check:focus-visible {
+    outline: 2px solid var(--vv-lilac);
+    outline-offset: 2px;
+  }
+  .hv-check:disabled {
+    opacity: 0.5;
+  }
+
+  .hv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  .hv-table th {
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--vv-text2);
+    border-bottom: 1px solid var(--vv-card2);
+  }
+  .hv-table td {
+    padding: 10px;
+    border-bottom: 1px solid rgb(40 26 56 / 0.7);
+  }
+  .hv-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .hv-table tbody tr {
+    transition: background-color 150ms ease;
+  }
+  .hv-table tbody tr:hover {
+    background: rgb(40 26 56 / 0.55);
+  }
+
+  .hv-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--vv-card2);
+    background: var(--vv-card2);
+    color: var(--vv-text2);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .hv-badge-ok {
+    background: rgb(94 230 177 / 0.12);
+    border-color: rgb(94 230 177 / 0.4);
+    color: var(--vv-ok);
+  }
+  .hv-badge-warn {
+    background: rgb(255 189 105 / 0.12);
+    border-color: rgb(255 189 105 / 0.4);
+    color: var(--vv-warn);
+  }
+  .hv-badge-ko {
+    background: rgb(255 102 122 / 0.12);
+    border-color: rgb(255 102 122 / 0.4);
+    color: var(--vv-ko);
+  }
+  .hv-badge-muted {
+    background: transparent;
+    border-color: var(--vv-card2);
+    color: var(--vv-text2);
+  }
+  .hv-badge-accent {
+    background: rgb(168 85 247 / 0.16);
+    border-color: rgb(168 85 247 / 0.45);
+    color: var(--vv-lilac);
+  }
+
+  .hv-note-warn,
+  .hv-note-ko,
+  .hv-note-ok,
+  .hv-note-info {
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid;
+    font-size: 14px;
+    color: var(--vv-text);
+  }
+  .hv-note-warn {
+    background: rgb(255 189 105 / 0.1);
+    border-color: rgb(255 189 105 / 0.4);
+  }
+  .hv-note-ko {
+    background: rgb(255 102 122 / 0.1);
+    border-color: rgb(255 102 122 / 0.4);
+  }
+  .hv-note-ok {
+    background: rgb(94 230 177 / 0.1);
+    border-color: rgb(94 230 177 / 0.4);
+  }
+  .hv-note-info {
+    background: rgb(168 85 247 / 0.1);
+    border-color: rgb(168 85 247 / 0.4);
+  }
+
+  /* Modal: hv-backdrop is the fixed overlay (layout via utilities), hv-dialog the panel. */
+  .hv-backdrop {
+    background: rgb(11 7 17 / 0.75);
+  }
+  .hv-dialog {
+    background: var(--vv-card);
+    border: 1px solid rgb(168 85 247 / 0.35);
+    border-radius: 16px;
+    padding: 20px;
+    color: var(--vv-text);
+    color-scheme: dark;
+    box-shadow: 0 16px 48px rgb(0 0 0 / 0.6);
+  }
+
+  /* Segmented selector: buttons inside; the active one has aria-pressed="true" or data-active="true". */
+  .hv-seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 12px;
+    border: 1px solid var(--vv-card2);
+    background: var(--vv-bg);
+  }
+  .hv-seg > * {
+    min-height: 34px;
+    padding: 6px 12px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--vv-text2);
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+  .hv-seg > *:hover:not(:disabled) {
+    color: var(--vv-text);
+  }
+  .hv-seg > [aria-pressed="true"],
+  .hv-seg > [data-active="true"] {
+    background: var(--vv-violet);
+    color: #fff;
+  }
+  .hv-seg > *:disabled {
+    opacity: 0.5;
+  }
 }
 
 @keyframes vv-fade-in {

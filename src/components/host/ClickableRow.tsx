@@ -10,7 +10,7 @@ export function ClickableRow({ href, className, children }: { href: string; clas
   const router = useRouter();
   return (
     <tr
-      className={`${className ?? ""} cursor-pointer hover:bg-zinc-50`}
+      className={`${className ?? ""} cursor-pointer hover:bg-vv-card2`}
       onClick={(e) => {
         if (e.defaultPrevented) return;
         if ((e.target as HTMLElement).closest(INTERACTIVE)) return;

@@ -43,16 +43,14 @@ export function PhaseActions({ actions }: { actions: Action[] }) {
             type="button"
             disabled={pending}
             onClick={() => run(a)}
-            className={`min-h-11 rounded-xl px-4 font-medium disabled:opacity-50 ${
-              a.primary ? "bg-zinc-900 text-white" : "border border-zinc-900 bg-white text-zinc-900"
-            }`}
+            className={a.primary ? "hv-btn" : "hv-btn-quiet"}
           >
             {a.label}
           </button>
         ))}
       </div>
       {message && (
-        <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-green-700" : "text-red-600"}`}>
+        <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-vv-ok" : "text-vv-ko"}`}>
           {message.text}
         </p>
       )}
