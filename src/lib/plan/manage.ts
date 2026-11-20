@@ -80,6 +80,7 @@ type MissionRow = {
   audience: "all" | "except" | "only";
   target_user_id: string | null;
   suggested_at: string | null;
+  points: number;
   title: string;
 };
 
@@ -87,7 +88,7 @@ async function loadActiveMissions(admin: SupabaseClient): Promise<PlanMission[]>
   const missions = check<MissionRow[]>(
     await admin
       .from("missions")
-      .select("id, kind, recipients, random_count, audience, target_user_id, suggested_at, title")
+      .select("id, kind, recipients, random_count, audience, target_user_id, suggested_at, points, title")
       .eq("active", true)
       .order("id"),
   );
@@ -105,6 +106,7 @@ async function loadActiveMissions(admin: SupabaseClient): Promise<PlanMission[]>
     audienceUsers: byMission.get(m.id) ?? [],
     targetUserId: m.target_user_id,
     suggestedAt: m.suggested_at,
+    points: m.points,
   }));
 }
 

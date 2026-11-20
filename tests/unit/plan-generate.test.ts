@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Rng } from "@/lib/missions/assign";
 import {
   generatePlan,
+  mandatoryPointsByGuest,
   pickDuelPair,
   planTimesForLateGuest,
   type PlanInput,
@@ -32,6 +33,7 @@ function mission(over: Partial<Mission> = {}): Mission {
     audienceUsers: [],
     targetUserId: null,
     suggestedAt: null,
+    points: 10,
     ...over,
   };
 }
@@ -77,8 +79,10 @@ describe("generatePlan: individual missions", () => {
         const mine = out.rows.filter(
           (r) => r.target === "user" && r.userId === g && poolIds.has(r.missionId),
         );
-        expect(mine).toHaveLength(3);
-        expect(new Set(mine.map((r) => r.missionId)).size).toBe(3);
+        // The "only" mission (10 points) counts toward g1/g2's share of the level (30).
+        const expected = g === "g1" || g === "g2" ? 2 : 3;
+        expect(mine).toHaveLength(expected);
+        expect(new Set(mine.map((r) => r.missionId)).size).toBe(expected);
       }
       expect(
         out.rows.some((r) => r.missionId === except.id && r.userId === "g0"),
@@ -328,7 +332,7 @@ describe("generatePlan: times", () => {
   });
 
   it("returns an empty plan for no guests and no missions", () => {
-    expect(generatePlan(input({}), mulberry32(1))).toEqual({ teams: [], rows: [] });
+    expect(generatePlan(input({}), mulberry32(1))).toEqual({ teams: [], rows: [], level: 0 });
   });
 });
 
@@ -460,5 +464,81 @@ describe("duel missions", () => {
     expect(pickDuelPair(["a"], new Set(), new Map(), mulberry32(1))).toBeNull();
     const p = pickDuelPair(["a", "b"], new Set(), new Map(), mulberry32(1))!;
     expect([...p].sort()).toEqual(["a", "b"]);
+  });
+});
+
+describe("generatePlan: equal achievable points", () => {
+  const userSum = (out: PlanOutput, g: string) =>
+    out.rows
+      .filter((r) => r.target === "user" && r.userId === g)
+      .reduce((s, r) => s + (r.points ?? 0), 0);
+
+  it("gives every guest the same achievable points", () => {
+    const pool = [10, 20, 30, 10, 30].map((points) => mission({ points }));
+    for (let seed = 1; seed <= 10; seed++) {
+      const out = generatePlan(
+        input({ guests: guests(4), missions: pool, individualPerPlayer: 2 }),
+        mulberry32(seed),
+      );
+      expect(out.level).toBe(40);
+      for (const g of guests(4)) expect(userSum(out, g)).toBe(40);
+    }
+  });
+
+  it("a guest with specific missions gets fewer pool missions", () => {
+    const pool = [10, 10, 20, 20].map((points) => mission({ points }));
+    const spec = mission({ kind: "specific", targetUserId: "g0", points: 40 });
+    const poolIds = new Set(pool.map((m) => m.id));
+    for (let seed = 1; seed <= 10; seed++) {
+      const out = generatePlan(
+        input({ guests: guests(3), missions: [...pool, spec], individualPerPlayer: 3 }),
+        mulberry32(seed),
+      );
+      expect(out.level).toBe(45);
+      const poolRows = (g: string) =>
+        out.rows.filter((r) => r.userId === g && poolIds.has(r.missionId));
+      expect(out.rows.some((r) => r.missionId === spec.id && r.userId === "g0")).toBe(true);
+      expect(poolRows("g0").length).toBeLessThan(poolRows("g1").length);
+    }
+  });
+
+  it("specific missions always appear, even above the level", () => {
+    const pool = [mission({ points: 10 })];
+    const spec = mission({ kind: "specific", targetUserId: "g0", points: 100 });
+    const out = generatePlan(
+      input({ guests: guests(2), missions: [...pool, spec], individualPerPlayer: 1 }),
+      mulberry32(3),
+    );
+    expect(out.level).toBe(100);
+    expect(out.rows.some((r) => r.missionId === spec.id && r.userId === "g0")).toBe(true);
+    expect(userSum(out, "g1")).toBeLessThanOrEqual(100);
+  });
+
+  it("user rows carry the mission points", () => {
+    const pool = [mission({ points: 15 }), mission({ points: 25 })];
+    const only = mission({ audience: "only", audienceUsers: ["g1"], points: 7 });
+    const spec = mission({ kind: "specific", targetUserId: "g0", points: 9 });
+    const byId = new Map([...pool, only, spec].map((m) => [m.id, m.points]));
+    const out = generatePlan(
+      input({ guests: guests(2), missions: [...pool, only, spec], individualPerPlayer: 1 }),
+      mulberry32(4),
+    );
+    const userRows = out.rows.filter((r) => r.target === "user");
+    expect(userRows.length).toBeGreaterThan(0);
+    for (const r of userRows) expect(r.points).toBe(byId.get(r.missionId));
+  });
+});
+
+describe("mandatoryPointsByGuest", () => {
+  it("sums specific and 'only' individual points per guest, 0 when none", () => {
+    const missions = [
+      mission({ kind: "specific", targetUserId: "g0", points: 30 }),
+      mission({ kind: "specific", targetUserId: "ghost", points: 99 }),
+      mission({ audience: "only", audienceUsers: ["g0", "g1"], points: 5 }),
+      mission({ points: 50 }),
+      mission({ audience: "only", audienceUsers: ["g1"], recipients: "all", points: 60 }),
+    ];
+    const m = mandatoryPointsByGuest(missions, guests(3));
+    expect([...m.entries()]).toEqual([["g0", 35], ["g1", 5], ["g2", 0]]);
   });
 });

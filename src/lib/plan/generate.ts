@@ -1,12 +1,12 @@
 import {
   audienceAllows,
   buildGroups,
-  pickIndividualMissions,
   pickTeamFor,
   shuffle,
   type Audiences,
   type Rng,
 } from "@/lib/missions/assign";
+import { pickPointsMissions, planLevel } from "@/lib/plan/points";
 
 export type PlanMission = {
   id: number;
@@ -17,6 +17,7 @@ export type PlanMission = {
   audienceUsers: string[];
   targetUserId: string | null;
   suggestedAt: string | null;
+  points: number;
 };
 
 export type PlanInput = {
@@ -41,10 +42,12 @@ export type PlanRow = {
   /** Index into `PlanOutput.teams`. */
   teamIndex?: number;
   randomCount?: number;
+  /** Points of the mission; set on every `user` row. */
+  points?: number;
   plannedAt: string;
 };
 
-export type PlanOutput = { teams: string[][]; rows: PlanRow[] };
+export type PlanOutput = { teams: string[][]; rows: PlanRow[]; level: number };
 
 const MINUTE = 60_000;
 const ATTEMPTS = 25;
@@ -334,6 +337,27 @@ export function pickDuelPair(
   return best[Math.floor(rng() * best.length)];
 }
 
+/**
+ * Points each guest must receive anyway: their `specific` missions plus the
+ * `individual` normal-recipient missions whose "only" audience lists them.
+ */
+export function mandatoryPointsByGuest(
+  missions: PlanMission[],
+  guests: string[],
+): Map<string, number> {
+  const out = new Map(guests.map((g) => [g, 0]));
+  const add = (userId: string | null, points: number) => {
+    if (userId !== null && out.has(userId)) out.set(userId, out.get(userId)! + points);
+  };
+  for (const m of missions) {
+    if (m.kind === "specific") add(m.targetUserId, m.points);
+    else if (m.kind === "individual" && m.recipients === "normal" && m.audience === "only") {
+      for (const u of new Set(m.audienceUsers)) add(u, m.points);
+    }
+  }
+  return out;
+}
+
 export function generatePlan(input: PlanInput, rng: Rng): PlanOutput {
   const { guests, missions, windowStart, windowEnd } = input;
   const guestSet = new Set(guests);
@@ -347,22 +371,43 @@ export function generatePlan(input: PlanInput, rng: Rng): PlanOutput {
 
   const teams = planTeams(input, audiences, rng);
   const slots: Slot[] = [];
+  const pointsOf = new Map(missions.map((m) => [m.id, m.points]));
   const userSlot = (missionId: number, userId: string, fixed: number | null = null) =>
-    slots.push({ rows: [{ missionId, target: "user", userId }], keys: [`u:${userId}`], fixed });
+    slots.push({
+      rows: [{ missionId, target: "user", userId, points: pointsOf.get(missionId) }],
+      keys: [`u:${userId}`],
+      fixed,
+    });
 
-  // Individual, normal recipients: individualPerPlayer per guest from the pool.
-  const pool = missions
-    .filter((m) => m.kind === "individual" && m.recipients === "normal" && m.audience !== "only")
-    .map((m) => m.id);
-  const picks = pickIndividualMissions(
-    pool,
-    guests,
-    Math.max(0, input.individualPerPlayer),
-    rng,
-    undefined,
-    (missionId, userId) => allows(missionId, [userId]),
+  // Individual, normal recipients: every guest gets the same achievable points.
+  const perPlayer = Math.max(0, input.individualPerPlayer);
+  const pool = missions.filter(
+    (m) => m.kind === "individual" && m.recipients === "normal" && m.audience !== "only",
   );
-  for (const g of guests) for (const id of picks.get(g) ?? []) userSlot(id, g);
+  const mandatory = mandatoryPointsByGuest(missions, guests);
+  const level = planLevel({
+    poolPoints: pool.map((m) => m.points),
+    perPlayer,
+    mandatoryByGuest: guests.map((g) => mandatory.get(g)!),
+  });
+  const usage = new Map<number, number>();
+  for (const g of shuffle(guests, rng)) {
+    const picks = pickPointsMissions(
+      {
+        pool: pool
+          .filter((m) => allows(m.id, [g]))
+          .map((m) => ({ id: m.id, points: m.points })),
+        target: level - mandatory.get(g)!,
+        perPlayer,
+        usage,
+      },
+      rng,
+    );
+    for (const id of picks) {
+      usage.set(id, (usage.get(id) ?? 0) + 1);
+      userSlot(id, g);
+    }
+  }
 
   const duelUsed = new Set<string>();
   const duelLoad = new Map<string, number>();
@@ -463,7 +508,7 @@ export function generatePlan(input: PlanInput, rng: Rng): PlanOutput {
   const rows = slots
     .flatMap((s, i) => s.rows.map((r) => ({ ...r, plannedAt: toIso(times[i]) })))
     .sort((a, b) => (a.plannedAt < b.plannedAt ? -1 : a.plannedAt > b.plannedAt ? 1 : 0));
-  return { teams, rows };
+  return { teams, rows, level };
 }
 
 /**
