@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { IconClock } from "@/components/vv/icons";
+import { DifficultyDots } from "@/components/vv/DifficultyDots";
 import { useServerNow } from "@/lib/client/use-server-now";
 import { activeMissions, formatClock, kindLabel, moreActive, timerStage, type TimerStage } from "@/lib/missions/active";
 import type { MissionCard } from "@/lib/missions/load";
@@ -60,7 +61,10 @@ export function ActiveMissionCard({
         {m.title}
       </h2>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px]">
-        <span className="font-display font-bold text-vv-lilac">+{m.points} PT</span>
+        <span className="inline-flex items-center gap-2">
+          <span className="font-display font-bold text-vv-lilac">+{m.points} PT</span>
+          <DifficultyDots level={m.difficulty} />
+        </span>
         {remaining !== null && (
           <span className={`inline-flex items-center gap-1.5 font-vv-mono tabular-nums ${CLOCK_COLOR[stage]}`}>
             <IconClock size={15} />

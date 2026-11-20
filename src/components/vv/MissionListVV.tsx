@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { IconCheck, IconChevron, IconClock } from "@/components/vv/icons";
+import { DifficultyDots } from "@/components/vv/DifficultyDots";
 import { useServerNow } from "@/lib/client/use-server-now";
 import { formatClock, kindLabel, timerStage, type TimerStage } from "@/lib/missions/active";
 import {
@@ -110,7 +111,10 @@ function CardRow({ m, filter, nowMs, teamName }: { m: MissionCard; filter: Missi
               </span>
             )}
             {status}
-            <span className="font-display text-[13px] font-bold tracking-normal text-vv-lilac">{m.duel?.outcome === "lost" ? "—" : `+${m.points} PT`}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="font-display text-[13px] font-bold tracking-normal text-vv-lilac">{m.duel?.outcome === "lost" ? "—" : `+${m.points} PT`}</span>
+              <DifficultyDots level={m.difficulty} size={5} />
+            </span>
           </span>
         </span>
         <IconChevron size={16} className="shrink-0 text-vv-text2" />

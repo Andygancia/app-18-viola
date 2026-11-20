@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { IconCheck, IconClock } from "@/components/vv/icons";
 import { VoteStartButton } from "@/components/vv/VoteStartButton";
 import { ProofAction } from "@/components/vv/ProofAction";
+import { DifficultyDots } from "@/components/vv/DifficultyDots";
 import { useServerNow } from "@/lib/client/use-server-now";
 import { formatClock, kindLabel, timerStage, type TimerStage } from "@/lib/missions/active";
 import {
@@ -162,7 +163,10 @@ export function MissionDetail({
         {card.title}
       </h1>
       {description}
-      <p className="mb-1 mt-3.5 font-vv-mono text-xs tracking-[1.5px] text-vv-lilac">RICOMPENSA: +{card.points} PT</p>
+      <p className="mb-1 mt-3.5 flex items-center gap-2 font-vv-mono text-xs tracking-[1.5px] text-vv-lilac">
+        RICOMPENSA: +{card.points} PT
+        <DifficultyDots level={card.difficulty} />
+      </p>
       <p className="text-xs text-vv-text2">
         {card.requiresText
           ? "Prova richiesta: un testo"
