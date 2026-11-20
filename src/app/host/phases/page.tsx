@@ -18,9 +18,9 @@ async function count(q: PromiseLike<{ count: number | null }>): Promise<number> 
 }
 
 const BADGE: Record<PhaseStatus, { text: string; cls: string }> = {
-  done: { text: "Completata", cls: "bg-green-100 text-green-900" },
-  current: { text: "In corso", cls: "bg-zinc-900 text-white" },
-  upcoming: { text: "Da iniziare", cls: "bg-zinc-100 text-zinc-600" },
+  done: { text: "Completata", cls: "hv-badge-ok" },
+  current: { text: "In corso", cls: "hv-badge-accent" },
+  upcoming: { text: "Da iniziare", cls: "hv-badge-muted" },
 };
 
 function Step({
@@ -37,15 +37,13 @@ function Step({
   const badge = BADGE[status];
   return (
     <section
-      className={`flex flex-col gap-3 rounded-2xl border bg-white p-4 text-zinc-900 ${
-        status === "current" ? "border-zinc-900 shadow-sm" : "border-zinc-200"
-      }`}
+      className={`hv-card flex flex-col gap-3 ${status === "current" ? "!border-vv-violet" : ""}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">
+        <h2 className="hv-section-title">
           {n}. {title}
         </h2>
-        <span className={`rounded-full px-3 py-1 text-xs font-medium ${badge.cls}`}>{badge.text}</span>
+        <span className={`hv-badge ${badge.cls}`}>{badge.text}</span>
       </div>
       {children}
     </section>
@@ -56,8 +54,8 @@ function Stats({ items }: { items: [string, number | string][] }) {
   return (
     <dl className="grid grid-cols-2 gap-2">
       {items.map(([label, value]) => (
-        <div key={label} className="rounded-xl bg-zinc-50 p-3">
-          <dt className="text-xs text-zinc-600">{label}</dt>
+        <div key={label} className="hv-card-inner">
+          <dt className="text-xs text-vv-text2">{label}</dt>
           <dd className="text-xl font-bold">{value}</dd>
         </div>
       ))}
@@ -82,20 +80,20 @@ async function PhasesContent() {
       count(supabase.from("mission_plan").select("id", head).eq("status", "released")),
       count(supabase.from("mission_plan").select("id", head)),
     ]);
-  if (!settings.data) return <p role="alert" className="text-red-600">Impostazioni non trovate.</p>;
+  if (!settings.data) return <p role="alert" className="text-vv-ko">Impostazioni non trovate.</p>;
   const phase = settings.data.phase as Phase;
   const visible = settings.data.leaderboard_visible as boolean;
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Fasi della serata</h1>
-      <p className="text-sm text-zinc-600">
+      <h1 className="hv-page-title">Fasi della serata</h1>
+      <p className="text-sm text-vv-text2">
         La serata passa da Arrivo a Missioni a Chiusura. I telefoni degli invitati si aggiornano da soli
         quando cambi fase.
       </p>
 
       <Step n={1} title="Arrivo" status={phaseStatus("arrival", phase)}>
-        <p className="text-sm text-zinc-700">
+        <p className="text-sm text-vv-text2">
           Gli invitati entrano con nome e PIN dal QR, leggono le regole e propongono le canzoni.
         </p>
         <Stats
@@ -106,14 +104,14 @@ async function PhasesContent() {
           ]}
         />
         <div className="flex flex-wrap gap-3 text-sm">
-          <Link href="/host/guests" className="underline">Invitati</Link>
-          <Link href="/host/qr" className="underline">QR code</Link>
-          <Link href="/host/songs" className="underline">Canzoni</Link>
+          <Link href="/host/guests" className="hv-link">Invitati</Link>
+          <Link href="/host/qr" className="hv-link">QR code</Link>
+          <Link href="/host/songs" className="hv-link">Canzoni</Link>
         </div>
       </Step>
 
       <Step n={2} title="Missioni" status={phaseStatus("missions", phase)}>
-        <p className="text-sm text-zinc-700">
+        <p className="text-sm text-vv-text2">
           Le missioni individuali, specifiche e di gruppo partono secondo il Piano della serata. Gli invitati
           inviano le prove e tu le approvi.
         </p>
@@ -126,12 +124,12 @@ async function PhasesContent() {
           ]}
         />
         {phase === "arrival" && !settings.data.plan_generated_at && (
-          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <p role="status" className="hv-note-warn">
             Non hai ancora generato il piano: verrà creato in automatico all&apos;avvio.
           </p>
         )}
         {phase === "arrival" && windowHasPassed(settings.data.plan_window_end as string | null) && (
-          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <p role="status" className="hv-note-warn">
             La fascia oraria è già passata: aggiornala prima di avviare le missioni.
           </p>
         )}
@@ -161,18 +159,18 @@ async function PhasesContent() {
           />
         )}
         <div className="flex flex-wrap gap-3 text-sm">
-          <Link href="/host/review" className="underline">Revisione</Link>
-          <Link href="/host/plan" className="underline">Piano</Link>
-          <Link href="/host/missions" className="underline">Missioni</Link>
+          <Link href="/host/review" className="hv-link">Revisione</Link>
+          <Link href="/host/plan" className="hv-link">Piano</Link>
+          <Link href="/host/missions" className="hv-link">Missioni</Link>
         </div>
       </Step>
 
       <Step n={3} title="Chiusura" status={phaseStatus("finished", phase)}>
-        <p className="text-sm text-zinc-700">
+        <p className="text-sm text-vv-text2">
           Chiudendo la serata gli invitati non possono più inviare prove. Poi sveli la classifica e salvi la
           serata nell&apos;archivio.
         </p>
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3">
+        <div className="hv-card-inner flex items-center justify-between gap-3">
           <span className="text-sm">Classifica visibile agli invitati</span>
           <ToggleButton on={visible} labelOn="Visibile" labelOff="Nascosta" action={setLeaderboardVisible} />
         </div>
@@ -200,8 +198,8 @@ async function PhasesContent() {
           />
         )}
         <div className="flex flex-wrap gap-3 text-sm">
-          <Link href="/host/leaderboard" className="underline">Classifica</Link>
-          <Link href="/host/evenings" className="underline">Salva serata</Link>
+          <Link href="/host/leaderboard" className="hv-link">Classifica</Link>
+          <Link href="/host/evenings" className="hv-link">Salva serata</Link>
         </div>
       </Step>
     </>
@@ -210,7 +208,7 @@ async function PhasesContent() {
 
 export default function PhasesPage() {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <PhasesContent />
     </Suspense>
   );

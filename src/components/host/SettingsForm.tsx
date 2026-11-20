@@ -36,8 +36,8 @@ export function SettingsForm({ settings }: { settings: Settings }) {
     });
   }
 
-  const field = "w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
-  const label = "flex flex-col gap-1 text-zinc-900";
+  const field = "hv-input";
+  const label = "hv-label flex flex-col gap-1";
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
@@ -53,19 +53,19 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         Canzoni massime per invitato
         <input name="maxSongsPerGuest" type="number" min={1} step={1} defaultValue={settings.max_songs_per_guest} className={field} />
       </label>
-      <label className="flex items-center gap-2 text-zinc-900">
-        <input name="leaderboardVisible" type="checkbox" defaultChecked={settings.leaderboard_visible} />
+      <label className="hv-label flex items-center gap-2">
+        <input name="leaderboardVisible" type="checkbox" defaultChecked={settings.leaderboard_visible} className="hv-check" />
         Classifica visibile agli invitati
       </label>
       <button
         type="submit"
         disabled={pending}
-        className="rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+        className="hv-btn self-start"
       >
         Salva
       </button>
       {message && (
-        <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-green-700" : "text-red-600"}>
+        <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-vv-ok" : "text-vv-ko"}>
           {message.text}
         </p>
       )}

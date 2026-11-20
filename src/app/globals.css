@@ -390,6 +390,17 @@ body.vv-body {
     opacity: 0.5;
   }
 
+  /* QR code: always white with a quiet zone so scanners can read it on the dark page. */
+  .hv-qr {
+    display: block;
+    width: 100%;
+    max-width: 28rem;
+    height: auto;
+    padding: 16px;
+    border-radius: 16px;
+    background: #fff;
+  }
+
   .hv-table {
     width: 100%;
     border-collapse: collapse;

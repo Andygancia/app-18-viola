@@ -25,9 +25,9 @@ async function InfoPageContent() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Info e regole</h1>
+      <h1 className="hv-page-title">Info e regole</h1>
       <WelcomeTextForm text={settings?.welcome_text ?? ""} />
-      <Link href="/tutorial" className="text-sm font-medium text-zinc-900 underline">
+      <Link href="/tutorial" className="hv-link text-sm font-medium">
         Anteprima tutorial
       </Link>
       <BonusPointsTextForm text={settings?.bonus_points_text ?? ""} />
@@ -54,7 +54,7 @@ async function InfoPageContent() {
 
 export default function InfoPage() {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <InfoPageContent />
     </Suspense>
   );

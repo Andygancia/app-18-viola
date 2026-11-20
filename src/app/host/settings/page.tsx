@@ -13,23 +13,23 @@ async function SettingsPageContent() {
     )
     .eq("id", 1)
     .maybeSingle();
-  if (!data) return <p role="alert" className="text-red-600">Impostazioni non trovate.</p>;
+  if (!data) return <p role="alert" className="text-vv-ko">Impostazioni non trovate.</p>;
   return (
     <>
-      <h1 className="text-2xl font-bold">Impostazioni</h1>
-      <p className="rounded-xl border border-zinc-200 bg-white p-3 text-sm text-zinc-700">
+      <h1 className="hv-page-title">Impostazioni</h1>
+      <p className="hv-card text-sm text-vv-text2">
         Avvio delle missioni e chiusura della serata sono in{" "}
-        <Link href="/host/phases" className="font-medium underline">
+        <Link href="/host/phases" className="hv-link font-medium">
           Fasi
         </Link>
         .
       </p>
       <SettingsForm settings={data} />
-      <section className="flex flex-col gap-3 rounded-xl border border-red-200 bg-white p-3">
-        <h2 className="font-semibold text-red-700">Zona pericolosa</h2>
-        <p className="text-sm text-zinc-700">
+      <section className="hv-card flex flex-col gap-3 !border-vv-ko/40">
+        <h2 className="hv-section-title text-vv-ko">Zona pericolosa</h2>
+        <p className="text-sm text-vv-text2">
           Prima di azzerare la serata,{" "}
-          <Link href="/host/evenings" className="underline">
+          <Link href="/host/evenings" className="hv-link">
             Salva serata
           </Link>
           : l&apos;archivio conserva arrivi, punti e classifica.
@@ -42,7 +42,7 @@ async function SettingsPageContent() {
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <SettingsPageContent />
     </Suspense>
   );

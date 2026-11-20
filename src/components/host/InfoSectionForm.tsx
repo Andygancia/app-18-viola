@@ -53,28 +53,28 @@ export function InfoSectionForm({ section }: { section: Section }) {
     });
   }
 
-  const field = "w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
+  const field = "hv-input";
 
   return (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3"
+      className="hv-card flex flex-col gap-2"
     >
-      <h2 className="font-semibold text-zinc-900">{isNew ? "Nuova sezione" : section.title || "Sezione"}</h2>
+      <h2 className="hv-section-title">{isNew ? "Nuova sezione" : section.title || "Sezione"}</h2>
       <input name="title" defaultValue={section.title} placeholder="Titolo" required className={field} />
       <textarea name="body" defaultValue={section.body} placeholder="Testo" rows={4} className={field} />
-      <div className="flex flex-wrap items-center gap-4 text-zinc-900">
-        <label className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="hv-label flex items-center gap-2">
           Ordine
           <input
             name="position"
             type="number"
             defaultValue={section.position}
-            className="w-20 rounded-xl border border-zinc-300 bg-white px-2 py-1 text-base"
+            className="hv-input w-20"
           />
         </label>
-        <label className="flex items-center gap-2">
-          <input name="isRule" type="checkbox" defaultChecked={section.is_rule} />
+        <label className="hv-label flex items-center gap-2">
+          <input name="isRule" type="checkbox" defaultChecked={section.is_rule} className="hv-check" />
           È una regola
         </label>
       </div>
@@ -82,7 +82,7 @@ export function InfoSectionForm({ section }: { section: Section }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+          className="hv-btn"
         >
           {isNew ? "Aggiungi" : "Salva"}
         </button>
@@ -91,15 +91,15 @@ export function InfoSectionForm({ section }: { section: Section }) {
             type="button"
             onClick={onDelete}
             disabled={pending}
-            className="rounded-xl border border-red-600 px-4 py-2 text-red-700 disabled:opacity-50"
+            className="hv-btn-danger"
           >
             Elimina
           </button>
         )}
-        {saved && !error && <span className="text-sm text-green-700">Salvato</span>}
+        {saved && !error && <span className="text-sm text-vv-ok">Salvato</span>}
       </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-vv-ko">
           {error}
         </p>
       )}

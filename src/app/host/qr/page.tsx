@@ -11,11 +11,11 @@ async function QrPageContent() {
   const dataUrl = await loginQrDataUrl(origin);
 
   return (
-    <div className="flex flex-col items-center gap-4">
-      <h1 className="text-2xl font-bold print:hidden">QR di accesso</h1>
+    <div className="flex flex-col items-center gap-4 print:bg-white print:text-black">
+      <h1 className="hv-page-title print:hidden">QR di accesso</h1>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={dataUrl} alt={`QR code per ${url}`} width={512} height={512} className="h-auto w-full max-w-md" />
-      <p className="break-all text-center text-sm text-zinc-700">{url}</p>
+      <img src={dataUrl} alt={`QR code per ${url}`} width={512} height={512} className="hv-qr print:p-0" />
+      <p className="break-all text-center text-sm text-vv-text2 print:text-black">{url}</p>
       <PrintButton />
     </div>
   );
@@ -23,7 +23,7 @@ async function QrPageContent() {
 
 export default function QrPage() {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <QrPageContent />
     </Suspense>
   );
