@@ -157,6 +157,51 @@ describe("notifications", () => {
     expect(rows[0].body).toBe("Solo per A");
   });
 
+  it("a /votazione specific mission notice does not show the token", async () => {
+    const { guests } = await setup(2);
+    await setPhase("missions");
+    const res = await upsertMissionCore(admin, {
+      kind: "specific",
+      title: "Solo per A /VOTAZIONE  stasera",
+      description: "",
+      points: 5,
+      requiresPhoto: false,
+      targetUserId: guests[0].id,
+      active: true,
+    });
+    expect(res.ok).toBe(true);
+    const rows = await notifs("specific_mission");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].title).toBe("Una missione solo per te");
+    expect(rows[0].body).toBe("Solo per A stasera");
+  });
+
+  it("notices without /votazione are stored as given", async () => {
+    const { guests } = await setup(1);
+    const { error } = await admin.rpc("notify_users", {
+      p_user_ids: [guests[0].id],
+      p_kind: "wave_released",
+      p_title: " Titolo  /votazioni ",
+      p_body: "-3  punti:  motivo ",
+    });
+    if (error) throw error;
+    const rows = await notifs("wave_released");
+    expect(rows.map((r) => [r.title, r.body])).toEqual([[" Titolo  /votazioni ", "-3  punti:  motivo "]]);
+  });
+
+  it("a /votazione title in a notice title is stripped too", async () => {
+    const { guests } = await setup(1);
+    const { error } = await admin.rpc("notify_users", {
+      p_user_ids: [guests[0].id],
+      p_kind: "wave_released",
+      p_title: "Gara /votazione",
+      p_body: "Nuova missione!",
+    });
+    if (error) throw error;
+    const rows = await notifs("wave_released");
+    expect(rows.map((r) => [r.title, r.body])).toEqual([["Gara", "Nuova missione!"]]);
+  });
+
   async function expiring(guests: G[]): Promise<number> {
     await setPhase("missions");
     const m = await mission({ title: "Scade presto", duration_minutes: 60 });

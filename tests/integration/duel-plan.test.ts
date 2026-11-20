@@ -89,6 +89,17 @@ describe("duel plan release", () => {
     expect(byUser.get(b.id)?.body).toBe("Contro Anna: Sfida");
   });
 
+  it("a /votazione duel notice does not show the token", async () => {
+    await setWindow(future());
+    const m = await mission({ title: "Sfida /votazione" });
+    await planRow({ mission_id: m, user_id: a.id, user2_id: b.id });
+    expect(await releaseWholePlan()).toBe(2);
+    const { data } = await admin.from("notifications").select("user_id, title, body").eq("title", "Nuovo duello!");
+    const byUser = new Map(data!.map((n) => [n.user_id, n.body]));
+    expect(byUser.get(a.id)).toBe("Contro Bruno: Sfida");
+    expect(byUser.get(b.id)).toBe("Contro Anna: Sfida");
+  });
+
   it("absent duellist is replaced by a present guest", async () => {
     await setWindow(future());
     await checkOut(b.id);

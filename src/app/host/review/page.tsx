@@ -32,7 +32,7 @@ type Row = {
     duel_id: number | null;
     user_id: string | null;
     group_id: number | null;
-    missions: One<{ title: string | null; points: number }>;
+    missions: One<{ title: string | null; points: number; vote: boolean | null }>;
     profiles: One<{ display_name: string; nickname: string | null }>;
     random_person: One<{ display_name: string; nickname: string | null }>;
     random_group: One<{ id: number; name: string | null }>;
@@ -52,7 +52,7 @@ async function ReviewContent({
   const base = supabase
     .from("submissions")
     .select(
-      "id, status, photo_path, note, assignments(id, duel_id, user_id, group_id, missions(title, points), profiles!assignments_user_id_fkey(display_name, nickname), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), groups!assignments_group_id_fkey(name))",
+      "id, status, photo_path, note, assignments(id, duel_id, user_id, group_id, missions(title, points, vote), profiles!assignments_user_id_fkey(display_name, nickname), random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), groups!assignments_group_id_fkey(name))",
     )
     // Proofs of deleted guests without an assignment score nothing: nothing to review.
     .not("assignment_id", "is", null);
@@ -211,6 +211,9 @@ async function ReviewContent({
                 ) : (
                   <p className="text-sm text-vv-text2">L&apos;altra prova del duello non è più in attesa.</p>
                 )
+              ) : done && a?.duel_id != null && m?.vote ? (
+                // A duel decided by vote (public or host tie-break) is final: no plain Approva/Rifiuta.
+                <p className="text-sm text-vv-text2">Duello a votazione: esito definitivo.</p>
               ) : (
                 <ReviewButtons id={r.id} current={r.status} />
               )}

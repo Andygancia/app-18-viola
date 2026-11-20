@@ -228,4 +228,23 @@ describe("/persona-random", () => {
     if (error) throw error;
     expect(await bodies(a.id)).toEqual(["Selfie A Bruno"]);
   });
+  it("a /votazione persona mission still resolves its own drawn person, without the token", async () => {
+    b = await createGuest("Bruno");
+    const mA = await mission({ title: "Selfie A /persona-random /votazione" });
+    await assign({ mission_id: mA, user_id: a.id });
+    c = await createGuest("Carla");
+    const mB = await mission({ title: "Abbraccia /persona-random" });
+    await assign({ mission_id: mB, user_id: a.id });
+    await admin.from("assignments").update({ random_person_id: b.id }).eq("mission_id", mA);
+    await admin.from("assignments").update({ random_person_id: c.id }).eq("mission_id", mB);
+    const { error } = await admin.rpc("notify_users", {
+      p_user_ids: [a.id],
+      p_kind: "wave_released",
+      p_title: "Mancano 5 minuti",
+      p_body: "Selfie A /persona-random /votazione",
+    });
+    if (error) throw error;
+    // The token is stripped after the persona lookup, which matches the raw mission title.
+    expect(await bodies(a.id)).toEqual(["Selfie A Bruno"]);
+  });
 });

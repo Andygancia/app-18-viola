@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { requireHost } from "@/lib/auth/require-host";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ReviewButtons } from "@/components/host/ReviewButtons";
-import { loadGuestDetail } from "@/lib/guests/detail";
+import { loadGuestDetail, missionReviewAction } from "@/lib/guests/detail";
 import {
   MissionsSection,
   PhotosSection,
@@ -73,7 +73,15 @@ async function GuestDetailContent({ params }: { params: Promise<{ id: string }> 
         now={now}
         renderActions={(m) => {
           const sid = detail.pendingSubmissionByAssignment[m.assignmentId];
-          return sid ? <ReviewButtons id={sid} current="pending" /> : null;
+          const action = missionReviewAction(m, sid);
+          if (action === "duel_vote") {
+            return (
+              <Link href="/host/review" className="hv-link text-xs">
+                Pareggio: decidi in Revisione
+              </Link>
+            );
+          }
+          return action === "review" && sid ? <ReviewButtons id={sid} current="pending" /> : null;
         }}
       />
       <PhotosSection d={detail} renderActions={(p) => <PhotoActions id={p.submissionId} status={p.status} />} />

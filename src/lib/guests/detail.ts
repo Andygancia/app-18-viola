@@ -32,6 +32,20 @@ export function missionCardLabel(card: { status: MissionStatus; expiresAt: strin
   return missionStatusLabel(card.status);
 }
 
+/**
+ * What the host guest page shows next to a mission card with a pending proof:
+ * - "review": plain Approva/Rifiuta
+ * - "duel_vote": a tied duel vote, which only Revisione may settle (decide_duel_vote)
+ * - null: no pending proof
+ */
+export function missionReviewAction(
+  m: { kind: "individual" | "specific" | "group" | "duel"; vote: boolean },
+  pendingSubmissionId: string | undefined,
+): "review" | "duel_vote" | null {
+  if (!pendingSubmissionId) return null;
+  return m.kind === "duel" && m.vote ? "duel_vote" : "review";
+}
+
 /** Mission points = total - bonus + malus (malus is positive and already deducted from total); never negative. */
 export function pointsBreakdown(
   total: number,

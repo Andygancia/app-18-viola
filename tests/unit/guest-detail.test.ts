@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missionCardLabel, missionStatusLabel, pointsBreakdown } from "@/lib/guests/detail";
+import { missionCardLabel, missionReviewAction, missionStatusLabel, pointsBreakdown } from "@/lib/guests/detail";
 import type { MissionStatus } from "@/lib/missions/status";
 
 describe("missionStatusLabel", () => {
@@ -38,5 +38,20 @@ describe("pointsBreakdown", () => {
   });
   it("never goes negative", () => {
     expect(pointsBreakdown(0, 5, 0).missions).toBe(0);
+  });
+});
+
+describe("missionReviewAction", () => {
+  it("a pending proof gets the review buttons", () => {
+    expect(missionReviewAction({ kind: "individual", vote: false }, "s1")).toBe("review");
+    expect(missionReviewAction({ kind: "duel", vote: false }, "s1")).toBe("review");
+    expect(missionReviewAction({ kind: "group", vote: true }, "s1")).toBe("review");
+  });
+  it("a pending duel vote (tie) is decided only in Revisione", () => {
+    expect(missionReviewAction({ kind: "duel", vote: true }, "s1")).toBe("duel_vote");
+  });
+  it("nothing without a pending proof", () => {
+    expect(missionReviewAction({ kind: "individual", vote: false }, undefined)).toBeNull();
+    expect(missionReviewAction({ kind: "duel", vote: true }, undefined)).toBeNull();
   });
 });
