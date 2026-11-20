@@ -16,9 +16,7 @@ const LIGHT =
 const PRINT_TOKEN = /[^\s"'`{}]*print:[^\s"'`{}]*/g;
 
 /** Files not converted yet. Each later task removes its files from this list. */
-const PENDING: string[] = [
-  "src/components/host/shell/HostContent.tsx",
-];
+const PENDING: string[] = [];
 
 /**
  * Skipped on purpose. The leaderboard page holds the projector overlay

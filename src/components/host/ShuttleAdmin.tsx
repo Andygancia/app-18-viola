@@ -132,7 +132,7 @@ function GuestRow({ guest, trip }: { guest: ShuttleGuest; trip: ShuttleTrip }) {
   const box = "hv-check justify-self-center";
   const canBoard = trip === "back" && guest.back;
   return (
-    <li className="border-t border-vv-card2 px-3 py-2 text-sm first:border-t-0">
+    <li className="border-t border-vv-violet/20 px-3 py-2 text-sm first:border-t-0">
       <div className={GRID}>
         <span className="line-clamp-2 min-w-0 break-words" title={guest.label}>
           {guest.label}
@@ -227,7 +227,7 @@ export function ShuttleAdmin({
       </p>
       {guests.length > 0 && (
         <div className="hv-card-inner overflow-hidden p-0">
-          <div className={`${GRID} border-b border-vv-card2 px-3 py-2 text-xs font-semibold text-vv-text2`}>
+          <div className={`${GRID} border-b border-vv-violet/20 px-3 py-2 text-xs font-semibold text-vv-text2`}>
             <span>Nome</span>
             <span className="text-center">Andata</span>
             <span className="text-center">Ritorno</span>
