@@ -21,7 +21,7 @@ export function LeaderboardView({ rows, currentUserId }: { rows: LeaderboardRow[
           >
             <div className="text-2xl font-bold">{MEDALS[i]}</div>
             <div className="mt-1 flex items-center justify-center gap-2">
-              <Avatar url={r.avatar_url ?? null} name={publicName(r)} size="sm" />
+              <Avatar url={r.avatar_url ?? null} name={publicName(r)} size="sm" tone="vv" />
               <span className="text-lg">{publicName(r)}</span>
             </div>
             <div className="text-xl font-semibold">{r.points} pt</div>
@@ -37,7 +37,7 @@ export function LeaderboardView({ rows, currentUserId }: { rows: LeaderboardRow[
             >
               <span className="flex items-center gap-2">
                 <span>{i + 4}.</span>
-                <Avatar url={r.avatar_url ?? null} name={publicName(r)} size="sm" />
+                <Avatar url={r.avatar_url ?? null} name={publicName(r)} size="sm" tone="vv" />
                 <span>
                   {publicName(r)}
                   {mine(r) && " (tu)"}

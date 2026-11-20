@@ -19,17 +19,21 @@ const PRINT_TOKEN = /[^\s"'`{}]*print:[^\s"'`{}]*/g;
 const PENDING: string[] = [];
 
 /**
- * Skipped on purpose. The leaderboard page holds the projector overlay
- * (`?proiettore=1`, `fixed inset-0 z-50`), which must stay exactly as it is.
+ * Skipped on purpose. Currently empty: the leaderboard page no longer has matches.
  */
-const EXEMPT: string[] = ["src/app/host/leaderboard/page.tsx"];
+const EXEMPT: string[] = [];
+
+const EXTRA_FILES = ["src/components/LeaderboardView.tsx"];
 
 function hostFiles(): string[] {
-  return DIRS.flatMap((dir) =>
-    (readdirSync(path.join(ROOT, dir), { recursive: true }) as string[])
-      .filter((f) => f.endsWith(".tsx"))
-      .map((f) => path.posix.join(dir, f.split(path.sep).join("/"))),
-  ).sort();
+  return [
+    ...EXTRA_FILES,
+    ...DIRS.flatMap((dir) =>
+      (readdirSync(path.join(ROOT, dir), { recursive: true }) as string[])
+        .filter((f) => f.endsWith(".tsx"))
+        .map((f) => path.posix.join(dir, f.split(path.sep).join("/"))),
+    ),
+  ].sort();
 }
 
 function lightTokens(source: string): string[] {
@@ -40,12 +44,18 @@ describe("host area has no light palette classes", () => {
   it("converted files use only VV18 classes", () => {
     const offenders = hostFiles()
       .filter((f) => !PENDING.includes(f) && !EXEMPT.includes(f))
-      .flatMap((f) => lightTokens(readFileSync(path.join(ROOT, f), "utf8")).map((t) => `${f}: ${t}`));
+      .flatMap((f) =>
+        lightTokens(readFileSync(path.join(ROOT, f), "utf8")).map(
+          (t) => `${f}: ${t}`,
+        ),
+      );
     expect(offenders).toEqual([]);
   });
 
   it("every PENDING and EXEMPT path exists", () => {
-    const missing = [...PENDING, ...EXEMPT].filter((f) => !existsSync(path.join(ROOT, f)));
+    const missing = [...PENDING, ...EXEMPT].filter(
+      (f) => !existsSync(path.join(ROOT, f)),
+    );
     expect(missing).toEqual([]);
   });
 });

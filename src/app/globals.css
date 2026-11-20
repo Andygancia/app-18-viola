@@ -364,7 +364,7 @@ body.vv-body {
     border: 1px solid var(--vv-card2);
     background: var(--vv-bg);
     color: var(--vv-text);
-    font-size: 15px;
+    font-size: 16px;
     color-scheme: dark;
     transition:
       border-color 150ms ease,
@@ -517,6 +517,10 @@ body.vv-body {
     border-radius: 16px;
     padding: 20px;
     color: var(--vv-text);
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 400;
+    text-align: left;
     color-scheme: dark;
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.6);
   }
@@ -532,7 +536,7 @@ body.vv-body {
     background: var(--vv-bg);
   }
   .hv-seg > * {
-    min-height: 34px;
+    min-height: 40px;
     padding: 6px 12px;
     border-radius: 9px;
     font-size: 14px;
@@ -760,5 +764,24 @@ body.vv-body {
   90%,
   100% {
     translate: 0 0;
+  }
+}
+
+/* Host pages print black on white: remap the dark tokens (print-only, guests unaffected). */
+@media print {
+  .vv-theme {
+    --vv-bg: #fff;
+    --vv-card: #fff;
+    --vv-card2: #ccc;
+    --vv-text: #000;
+    --vv-text2: #333;
+    --vv-lilac: #000;
+    color-scheme: light;
+  }
+  .hv-btn,
+  .hv-btn-ok,
+  .hv-btn-danger {
+    background: none;
+    color: #000;
   }
 }
