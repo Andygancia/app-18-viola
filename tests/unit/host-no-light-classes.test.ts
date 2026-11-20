@@ -17,25 +17,7 @@ const PRINT_TOKEN = /[^\s"'`{}]*print:[^\s"'`{}]*/g;
 
 /** Files not converted yet. Each later task removes its files from this list. */
 const PENDING: string[] = [
-  "src/app/host/evenings/[id]/page.tsx",
-  "src/app/host/evenings/page.tsx",
-  "src/app/host/photos/page.tsx",
-  "src/app/host/punti/page.tsx",
-  "src/app/host/review/page.tsx",
-  "src/app/host/songs/page.tsx",
-  "src/components/host/AudiencePicker.tsx",
-  "src/components/host/CommandField.tsx",
-  "src/components/host/DeleteMissionButton.tsx",
-  "src/components/host/EveningAdmin.tsx",
-  "src/components/host/MissionForm.tsx",
-  "src/components/host/MissionsTable.tsx",
-  "src/components/host/NewMissionDialog.tsx",
-  "src/components/host/PhotoGallery.tsx",
-  "src/components/host/PlanAdmin.tsx",
-  "src/components/host/PointsAdmin.tsx",
-  "src/components/host/ReviewCount.tsx",
   "src/components/host/shell/HostContent.tsx",
-  "src/components/host/shell/HostNav.tsx",
 ];
 
 /**

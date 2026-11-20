@@ -57,7 +57,7 @@ async function PointsPageContent() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Assegna punti</h1>
+      <h1 className="hv-page-title">Assegna punti</h1>
       <PointsAdmin guests={guests} types={types} history={history} warnSavedEvenings={warnSaved} />
     </>
   );
@@ -65,7 +65,7 @@ async function PointsPageContent() {
 
 export default function PointsPage() {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <PointsPageContent />
     </Suspense>
   );

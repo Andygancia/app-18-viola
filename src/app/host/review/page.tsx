@@ -82,11 +82,11 @@ async function ReviewContent({
   }
 
   const tab = (active: boolean) =>
-    `rounded-full border px-3 py-1.5 ${active ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-900"}`;
+    `hv-btn-sm rounded-full ${active ? "hv-btn" : "hv-btn-quiet"}`;
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Revisione</h1>
+      <h1 className="hv-page-title">Revisione</h1>
       <div className="flex gap-2 text-sm">
         <Link href="/host/review" className={tab(!done)}>
           Da revisionare
@@ -95,7 +95,7 @@ async function ReviewContent({
           Già revisionate
         </Link>
       </div>
-      <h2 className="text-lg font-semibold">{done ? "Missioni" : "Missioni da approvare"}</h2>
+      <h2 className="hv-section-title">{done ? "Missioni" : "Missioni da approvare"}</h2>
       <ul className="flex flex-col gap-3">
         {rows.map((r) => {
           const a = one(r.assignments);
@@ -114,27 +114,27 @@ async function ReviewContent({
           return (
             <li
               key={r.id}
-              className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900"
+              className="hv-card flex flex-col gap-2"
             >
               <div>
                 <p className="font-medium">
-                  {title ?? "Missione"} <span className="font-normal text-zinc-600">· {m?.points ?? 0} punti</span>
+                  {title ?? "Missione"} <span className="font-normal text-vv-text2">· {m?.points ?? 0} punti</span>
                   {outcome && (
-                    <span className="ml-2 rounded-full border border-zinc-300 px-2 py-0.5 text-xs font-normal text-zinc-600">
+                    <span className="hv-badge hv-badge-muted ml-2 font-normal">
                       {duelBadge(outcome)}
                     </span>
                   )}
                 </p>
-                <p className="text-sm text-zinc-600">
+                <p className="text-sm text-vv-text2">
                   {who}
                   {done && ` · ${r.status === "approved" ? "approvata" : "rifiutata"}`}
                 </p>
               </div>
               {url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={url} alt={`Prova: ${m?.title ?? "missione"}`} className="max-h-96 w-full rounded-lg object-contain bg-zinc-100" />
+                <img src={url} alt={`Prova: ${m?.title ?? "missione"}`} className="max-h-96 w-full rounded-lg object-contain bg-vv-bg" />
               ) : r.photo_path || !r.note ? (
-                <p className="text-sm text-zinc-600">{r.photo_path ? "Foto non disponibile" : "Nessuna foto"}</p>
+                <p className="text-sm text-vv-text2">{r.photo_path ? "Foto non disponibile" : "Nessuna foto"}</p>
               ) : null}
               {r.note && <p className="whitespace-pre-wrap break-words text-sm">{r.note}</p>}
               <ReviewButtons id={r.id} current={r.status} />
@@ -142,16 +142,16 @@ async function ReviewContent({
           );
         })}
         {rows.length === 0 && (
-          <li className="text-zinc-600">{done ? "Nessuna prova revisionata." : "Nessuna prova da revisionare."}</li>
+          <li className="text-vv-text2">{done ? "Nessuna prova revisionata." : "Nessuna prova da revisionare."}</li>
         )}
       </ul>
-      <h2 className="text-lg font-semibold">Contestazioni malus</h2>
+      <h2 className="hv-section-title">Contestazioni malus</h2>
       <ul className="flex flex-col gap-3">
         {contests.map((c) => (
           <ContestCard key={c.id} row={c} decided={done} />
         ))}
         {contests.length === 0 && (
-          <li className="text-zinc-600">{done ? "Nessuna contestazione decisa." : "Nessuna contestazione da decidere."}</li>
+          <li className="text-vv-text2">{done ? "Nessuna contestazione decisa." : "Nessuna contestazione da decidere."}</li>
         )}
       </ul>
     </>
@@ -160,7 +160,7 @@ async function ReviewContent({
 
 export default function ReviewPage({ searchParams }: PageProps<"/host/review">) {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <ReviewContent searchParams={searchParams} />
     </Suspense>
   );

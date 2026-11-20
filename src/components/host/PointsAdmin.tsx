@@ -13,8 +13,8 @@ import { contestFlag, type BonusHistoryRow, type MalusRowData, type PointsHistor
 type Guest = { id: string; label: string };
 type Mode = "bonus" | "malus";
 
-const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
-const btn = "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 disabled:opacity-50";
+const field = "hv-input";
+const btn = "hv-btn-quiet hv-btn-sm";
 
 const time = formatTime;
 
@@ -24,13 +24,13 @@ function Triangle({ r }: { r: MalusRowData }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className={`h-4 w-4 ${flag === "pending" ? "text-amber-500" : "text-zinc-400"}`}
+      className={`h-4 w-4 ${flag === "pending" ? "text-vv-warn" : "text-vv-text2"}`}
       role="img"
       aria-label={flag === "pending" ? "Contestato" : "Contestazione decisa"}
     >
       <path d="M12 2.5 22.5 21h-21z" fill="currentColor" />
-      <path d="M12 9v5" stroke="white" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="12" cy="17.4" r="1.2" fill="white" />
+      <path d="M12 9v5" stroke="#0b0711" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="12" cy="17.4" r="1.2" fill="#0b0711" />
     </svg>
   );
 }
@@ -51,7 +51,7 @@ function BonusActions({ row }: { row: BonusHistoryRow }) {
         Annulla
       </button>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-vv-ko">
           {error}
         </p>
       )}
@@ -62,20 +62,20 @@ function BonusActions({ row }: { row: BonusHistoryRow }) {
 function MalusDetails({ r }: { r: MalusRowData }) {
   return (
     <>
-      {r.note && <p className="break-words text-zinc-700">{r.note}</p>}
-      <p className="text-zinc-600">
+      {r.note && <p className="break-words text-vv-text2">{r.note}</p>}
+      <p className="text-vv-text2">
         Segnalato alle {time(r.createdAt)} da {r.reporter ?? "Host"}
       </p>
-      {r.contestedAt && <p className="text-zinc-600">Contestato alle {time(r.contestedAt)}</p>}
-      {r.contestNote && <p className="break-words text-zinc-700">Nota della contestazione: {r.contestNote}</p>}
+      {r.contestedAt && <p className="text-vv-text2">Contestato alle {time(r.contestedAt)}</p>}
+      {r.contestNote && <p className="break-words text-vv-text2">Nota della contestazione: {r.contestNote}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {r.status === "contested" || r.status === "active" ? (
           <>
-            <span className="text-zinc-600">{malusStatusLabel(r.status)}</span>
+            <span className="text-vv-text2">{malusStatusLabel(r.status)}</span>
             <MalusReviewButtons id={r.id} status={r.status} />
           </>
         ) : (
-          <span className="text-zinc-600">
+          <span className="text-vv-text2">
             {malusStatusLabel(r.status)}
             {r.penaltyTo ? ` · penalità ${formatMalusPoints(r.points)} a ${r.penaltyTo}` : ""}
           </span>
@@ -91,7 +91,7 @@ function HistoryRow({ item, open, onToggle }: { item: PointsHistoryItem; open: b
   const title = isBonus ? "Bonus" : item.row.title;
   const panelId = `panel-${item.key}`;
   return (
-    <li className="py-1 text-sm text-zinc-900">
+    <li className="py-1 text-sm">
       <button
         type="button"
         aria-expanded={open}
@@ -106,15 +106,15 @@ function HistoryRow({ item, open, onToggle }: { item: PointsHistoryItem; open: b
           <span className="font-semibold">{name}</span> <span>{title}</span>
         </span>
         {isBonus ? (
-          <span className="shrink-0 font-semibold text-green-700">+{item.row.points}</span>
+          <span className="shrink-0 font-semibold text-vv-ok">+{item.row.points}</span>
         ) : (
           <span
-            className={`shrink-0 font-semibold ${item.row.status === "annulled" ? "line-through text-zinc-400" : ""}`}
+            className={`shrink-0 font-semibold ${item.row.status === "annulled" ? "line-through text-vv-text2" : ""}`}
           >
             {formatMalusPoints(item.row.points)}
           </span>
         )}
-        <span className="shrink-0 text-zinc-600">{time(item.createdAt)}</span>
+        <span className="shrink-0 text-vv-text2">{time(item.createdAt)}</span>
         <Chevron open={open} />
       </button>
       {open && (
@@ -199,9 +199,7 @@ export function PointsAdmin({
       type="button"
       aria-pressed={mode === m}
       onClick={() => switchMode(m)}
-      className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-medium ${
-        mode === m ? "bg-zinc-900 text-white" : "bg-white text-zinc-900"
-      }`}
+      className="flex-1"
     >
       {label}
     </button>
@@ -210,19 +208,20 @@ export function PointsAdmin({
   return (
     <>
       {warnSavedEvenings && (
-        <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <p role="alert" className="hv-note-warn">
           Attenzione: le modifiche non aggiornano le serate già salvate.
         </p>
       )}
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3">
-        <div className="flex gap-1 rounded-xl border border-zinc-300 bg-white p-1">
+      <form onSubmit={onSubmit} className="hv-card flex flex-col gap-3">
+        <div className="hv-seg flex w-full">
           {seg("bonus", "Bonus")}
           {seg("malus", "Malus")}
         </div>
-        <label className="flex items-center gap-2 text-sm font-medium text-zinc-900">
+        <label className="flex items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
+            className="hv-check"
             checked={allSelected}
             onChange={() => setSelected(allSelected ? new Set() : new Set(guests.map((g) => g.id)))}
           />
@@ -231,15 +230,15 @@ export function PointsAdmin({
         <ul className="flex flex-col gap-1">
           {guests.map((g) => (
             <li key={g.id}>
-              <label className="flex items-center gap-2 text-sm text-zinc-900">
-                <input type="checkbox" checked={selected.has(g.id)} onChange={() => toggle(g.id)} />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="hv-check" checked={selected.has(g.id)} onChange={() => toggle(g.id)} />
                 <span className="min-w-0 truncate">{g.label}</span>
               </label>
             </li>
           ))}
         </ul>
         {mode === "bonus" ? (
-          <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+          <label className="hv-label flex flex-col gap-1">
             Punti
             <input
               type="number"
@@ -254,7 +253,7 @@ export function PointsAdmin({
           </label>
         ) : (
           <>
-            <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+            <label className="hv-label flex flex-col gap-1">
               Malus
               <select value={typeId} onChange={(e) => setTypeId(e.target.value)} required className={field}>
                 {types.map((t) => (
@@ -264,7 +263,7 @@ export function PointsAdmin({
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+            <label className="hv-label flex flex-col gap-1">
               Nota (facoltativa)
               <input value={note} onChange={(e) => setNote(e.target.value)} className={field} />
             </label>
@@ -273,29 +272,29 @@ export function PointsAdmin({
         <button
           type="submit"
           disabled={pending || selectedIds.length === 0 || noTypes}
-          className="rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+          className="hv-btn"
         >
           Assegna
         </button>
-        {noTypes && <p className="text-sm text-zinc-600">Crea prima i malus in Info.</p>}
+        {noTypes && <p className="text-sm text-vv-text2">Crea prima i malus in Info.</p>}
         {message && (
-          <p role={isError ? "alert" : "status"} className={`text-sm ${isError ? "text-red-600" : "text-green-700"}`}>
+          <p role={isError ? "alert" : "status"} className={`text-sm ${isError ? "text-vv-ko" : "text-vv-ok"}`}>
             {message}
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-vv-ko">
             {error}
           </p>
         )}
       </form>
 
-      <section className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3">
-        <h2 className="font-semibold text-zinc-900">Storico</h2>
+      <section className="hv-card flex flex-col gap-2">
+        <h2 className="hv-section-title">Storico</h2>
         {history.length === 0 ? (
-          <p className="text-sm text-zinc-600">Nessun bonus o malus.</p>
+          <p className="text-sm text-vv-text2">Nessun bonus o malus.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-zinc-200">
+          <ul className="flex flex-col divide-y divide-vv-violet/20">
             {history.map((item) => (
               <HistoryRow
                 key={item.key}

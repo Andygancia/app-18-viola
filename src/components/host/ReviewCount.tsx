@@ -25,7 +25,7 @@ export async function ReviewCount() {
   return (
     <span
       aria-label={`${count} da revisionare`}
-      className="ml-1.5 inline-block min-w-5 rounded-full bg-vv-fuchsia px-1.5 text-center text-xs text-white"
+      className="ml-1.5 inline-block min-w-5 rounded-full bg-vv-fuchsia px-1.5 text-center text-xs text-vv-text"
     >
       {count}
     </span>

@@ -24,7 +24,7 @@ export function ReviewButtons({
     });
   }
 
-  const base = "flex-1";
+  const base = "min-h-11 flex-1";
   return (
     <div className="flex flex-col gap-1">
       <div className="flex gap-2">
@@ -33,7 +33,7 @@ export function ReviewButtons({
             type="button"
             disabled={pending}
             onClick={() => decide("approved")}
-            className={`${base} hv-btn`}
+            className={`${base} hv-btn-ok`}
           >
             Approva
           </button>

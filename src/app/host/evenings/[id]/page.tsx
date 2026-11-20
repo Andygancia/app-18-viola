@@ -59,38 +59,38 @@ async function EveningContent({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <Link href="/host/evenings" className="text-sm text-zinc-700 underline">
+      <Link href="/host/evenings" className="hv-link text-sm">
         Tutte le serate
       </Link>
-      <h1 className="text-2xl font-bold">{evening.name}</h1>
-      <p className="text-zinc-600">{dateFmt.format(new Date(`${evening.event_date}T00:00:00Z`))}</p>
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-        <table className="w-full text-left text-sm text-zinc-900">
-          <thead className="bg-zinc-100 text-zinc-700">
+      <h1 className="hv-page-title">{evening.name}</h1>
+      <p className="text-vv-text2">{dateFmt.format(new Date(`${evening.event_date}T00:00:00Z`))}</p>
+      <div className="hv-card overflow-x-auto p-0">
+        <table className="hv-table">
+          <thead>
             <tr>
-              <th className="p-2">Pos.</th>
-              <th className="p-2">Nome</th>
-              <th className="p-2">Arrivato alle</th>
-              <th className="p-2">Punti</th>
-              <th className="p-2">Missioni</th>
+              <th>Pos.</th>
+              <th>Nome</th>
+              <th>Arrivato alle</th>
+              <th>Punti</th>
+              <th>Missioni</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-zinc-200">
-                <td className="p-2">{r.rank}</td>
-                <td className="p-2">{guestLabel(r.display_name, r.nickname)}</td>
-                <td className="p-2">
+              <tr key={r.id}>
+                <td>{r.rank}</td>
+                <td>{guestLabel(r.display_name, r.nickname)}</td>
+                <td>
                   {r.checked_in_at ? timeFmt.format(new Date(r.checked_in_at)) : "non arrivato"}
                 </td>
-                <td className="p-2">{r.points}</td>
-                <td className="p-2">{r.completed}</td>
+                <td>{r.points}</td>
+                <td>{r.completed}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <h2 className="text-xl font-semibold">Foto ({photos.length})</h2>
+      <h2 className="hv-section-title">Foto ({photos.length})</h2>
       <PhotoGallery photos={photos} zipName={zipName} allowDelete={false} />
       <div>
         <DeleteEveningButton id={evening.id} redirectTo="/host/evenings" />
@@ -101,7 +101,7 @@ async function EveningContent({ params }: { params: Promise<{ id: string }> }) {
 
 export default function EveningDetailPage(props: PageProps<"/host/evenings/[id]">) {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <EveningContent params={props.params} />
     </Suspense>
   );

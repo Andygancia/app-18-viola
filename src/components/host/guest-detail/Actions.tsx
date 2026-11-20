@@ -218,7 +218,7 @@ export function PhotoActions({ id, status }: { id: string; status: "pending" | "
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap gap-1">
         {status !== "approved" && (
-          <button type="button" disabled={pending} onClick={() => run(() => reviewSubmission(id, "approved"))} className={`${sm} hv-btn`}>
+          <button type="button" disabled={pending} onClick={() => run(() => reviewSubmission(id, "approved"))} className={`${sm} hv-btn-ok`}>
             Approva
           </button>
         )}

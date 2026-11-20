@@ -39,12 +39,12 @@ async function PhotosContent({
     .filter((p) => p.url);
 
   const chip = (active: boolean) =>
-    `rounded-full border px-3 py-1.5 ${active ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-900"}`;
+    `hv-btn-sm rounded-full ${active ? "hv-btn" : "hv-btn-quiet"}`;
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Foto ({photos.length})</h1>
-      <p className="text-sm text-zinc-600">
+      <h1 className="hv-page-title">Foto ({photos.length})</h1>
+      <p className="text-sm text-vv-text2">
         Le foto inviate come prova delle missioni (le rifiutate sono escluse). Tocca una foto per aprirla a
         grandezza piena.
       </p>
@@ -63,7 +63,7 @@ async function PhotosContent({
 
 export default function PhotosPage({ searchParams }: PageProps<"/host/photos">) {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <PhotosContent searchParams={searchParams} />
     </Suspense>
   );

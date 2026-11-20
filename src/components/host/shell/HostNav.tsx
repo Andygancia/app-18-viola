@@ -97,7 +97,7 @@ export function HostNav({ reviewBadge, logout }: { reviewBadge: ReactNode; logou
 
       {open && (
         // Outside click: the backdrop covers everything but the drawer and the top bar.
-        <div aria-hidden="true" onClick={() => setOpenOn(null)} className="fixed inset-0 z-30 bg-black/60 lg:hidden print:hidden" />
+        <div aria-hidden="true" onClick={() => setOpenOn(null)} className="fixed inset-0 z-30 bg-vv-bg/70 lg:hidden print:hidden" />
       )}
 
       <aside

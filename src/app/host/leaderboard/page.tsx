@@ -58,7 +58,7 @@ async function HostLeaderboardContent({
   return (
     <>
       <AutoRefresh seconds={30} />
-      <h1 className="text-2xl font-bold">Classifica</h1>
+      <h1 className="hv-page-title">Classifica</h1>
       <div className="flex flex-wrap items-center gap-2">
         <ToggleButton
           on={!!settings?.leaderboard_visible}
@@ -68,7 +68,7 @@ async function HostLeaderboardContent({
         />
         <Link
           href="/host/leaderboard?proiettore=1"
-          className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900"
+          className="hv-btn-quiet hv-btn-sm"
         >
           Proiettore
         </Link>
@@ -80,7 +80,7 @@ async function HostLeaderboardContent({
 
 export default function HostLeaderboardPage(props: PageProps<"/host/leaderboard">) {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <HostLeaderboardContent searchParams={props.searchParams} />
     </Suspense>
   );

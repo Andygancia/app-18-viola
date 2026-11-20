@@ -19,10 +19,10 @@ async function EveningsContent() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Serate salvate</h1>
+      <h1 className="hv-page-title">Serate salvate</h1>
       <SaveEveningForm />
       {evenings.length === 0 ? (
-        <p className="text-zinc-600">Nessuna serata salvata.</p>
+        <p className="text-vv-text2">Nessuna serata salvata.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {evenings.map((e) => {
@@ -31,11 +31,11 @@ async function EveningsContent() {
             return (
               <li
                 key={e.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900"
+                className="hv-card flex items-center justify-between gap-2"
               >
                 <Link href={`/host/evenings/${e.id}`} className="flex flex-col">
                   <span className="font-semibold">{e.name}</span>
-                  <span className="text-sm text-zinc-600">
+                  <span className="text-sm text-vv-text2">
                     {dateFmt.format(new Date(`${e.event_date}T00:00:00Z`))} · {guests.length} invitati ·{" "}
                     {arrived} arrivati
                   </span>
@@ -52,7 +52,7 @@ async function EveningsContent() {
 
 export default function EveningsPage() {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <EveningsContent />
     </Suspense>
   );

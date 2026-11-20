@@ -109,7 +109,7 @@ export function PhotoGallery({
     setBusy(false);
   }
 
-  if (photos.length === 0) return <p className="text-zinc-600">Nessuna foto per ora.</p>;
+  if (photos.length === 0) return <p className="text-vv-text2">Nessuna foto per ora.</p>;
 
   return (
     <>
@@ -118,28 +118,28 @@ export function PhotoGallery({
           type="button"
           onClick={downloadAll}
           disabled={busy}
-          className="min-h-11 rounded-xl bg-zinc-900 px-4 font-medium text-white disabled:opacity-50"
+          className="hv-btn min-h-11"
         >
           Scarica tutte ({photos.length}) in un file zip
         </button>
-        {progress && <p role="status" className="text-sm text-zinc-600">{progress}</p>}
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {progress && <p role="status" className="text-sm text-vv-text2">{progress}</p>}
+        {error && <p role="alert" className="text-sm text-vv-ko">{error}</p>}
       </div>
       <ul className="grid grid-cols-2 gap-3">
         {photos.map((p) => (
-          <li key={p.id} className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-zinc-900">
-            <a href={p.url} target="_blank" rel="noopener noreferrer" className="block aspect-square bg-zinc-100">
+          <li key={p.id} className="hv-card flex flex-col overflow-hidden p-0">
+            <a href={p.url} target="_blank" rel="noopener noreferrer" className="block aspect-square bg-vv-bg">
               {/* eslint-disable-next-line @next/next/no-img-element -- signed Supabase URLs, no Next image optimisation */}
               <img src={p.url} alt={`${p.mission} - ${p.who}`} loading="lazy" className="h-full w-full object-cover" />
             </a>
             <div className="flex flex-1 flex-col gap-1 p-2">
               <p className="line-clamp-2 text-sm font-medium">{p.mission}</p>
               {p.duel && (
-                <span className="self-start rounded-full border border-zinc-300 px-2 py-0.5 text-xs text-zinc-600">
+                <span className="hv-badge hv-badge-muted self-start">
                   {p.duel}
                 </span>
               )}
-              <p className="text-xs text-zinc-600">
+              <p className="text-xs text-vv-text2">
                 {p.who} · {STATUS[p.status]}
               </p>
               <div className="mt-auto flex gap-2">
@@ -147,7 +147,7 @@ export function PhotoGallery({
                   type="button"
                   onClick={() => downloadOne(p)}
                   disabled={busy}
-                  className="min-h-9 flex-1 rounded-lg border border-zinc-300 text-sm disabled:opacity-50"
+                  className="hv-btn-quiet hv-btn-sm min-h-9 flex-1"
                 >
                   Scarica
                 </button>
@@ -158,7 +158,7 @@ export function PhotoGallery({
                     disabled={busy}
                     aria-label={`Elimina la foto di ${p.mission} (${p.who})`}
                     title="Elimina foto"
-                    className="flex min-h-9 w-10 items-center justify-center rounded-lg border border-red-200 text-red-600 disabled:opacity-50"
+                    className="hv-btn-danger hv-btn-sm min-h-9 w-10 px-0"
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />

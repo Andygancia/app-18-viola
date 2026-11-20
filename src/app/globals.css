@@ -265,7 +265,8 @@ body.vv-body {
 
   .hv-btn,
   .hv-btn-quiet,
-  .hv-btn-danger {
+  .hv-btn-danger,
+  .hv-btn-ok {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -308,6 +309,13 @@ body.vv-body {
   .hv-btn-danger:hover:not(:disabled) {
     background: rgb(255 102 122 / 0.22);
   }
+  .hv-btn-ok {
+    background: var(--vv-ok);
+    color: #0b0711;
+  }
+  .hv-btn-ok:hover:not(:disabled) {
+    background: #4bd69f;
+  }
   .hv-btn-sm {
     min-height: 32px;
     padding: 4px 10px;
@@ -317,6 +325,7 @@ body.vv-body {
   .hv-btn:focus-visible,
   .hv-btn-quiet:focus-visible,
   .hv-btn-danger:focus-visible,
+  .hv-btn-ok:focus-visible,
   .hv-link:focus-visible,
   .hv-seg > *:focus-visible {
     outline: 2px solid var(--vv-lilac);
@@ -324,7 +333,8 @@ body.vv-body {
   }
   .hv-btn:disabled,
   .hv-btn-quiet:disabled,
-  .hv-btn-danger:disabled {
+  .hv-btn-danger:disabled,
+  .hv-btn-ok:disabled {
     opacity: 0.5;
     cursor: default;
   }
