@@ -522,6 +522,8 @@ export type PlanView = {
     released: number;
     cancelled: number;
   };
+  /** Points each eligible guest can earn from their individual plan rows (cancelled rows excluded). */
+  points: { level: number | null; guests: { id: string; label: string; points: number }[] };
 };
 
 /** True when a window end is saved and already past: the host should update it before starting. */
@@ -543,6 +545,7 @@ export async function loadPlanCore(admin: SupabaseClient, now: Date = new Date()
       planned_at: string;
       status: PlanRowView["status"];
       released_at: string | null;
+      points: number | null;
     }[]
   >(await admin.from("mission_plan").select("*").order("planned_at").order("id"));
   const missions = check<{ id: number; title: string; kind: MissionRow["kind"] }[]>(
@@ -599,6 +602,11 @@ export async function loadPlanCore(admin: SupabaseClient, now: Date = new Date()
         (r.target === "user" && r.mission_id !== null && kinds.get(r.mission_id) !== "specific"),
     };
   });
+  const earned = new Map<string, number>();
+  for (const r of rows) {
+    if (r.target !== "user" || r.status === "cancelled" || r.user_id === null) continue;
+    earned.set(r.user_id, (earned.get(r.user_id) ?? 0) + (r.points ?? 0));
+  }
   const count = (s: PlanRowView["status"]) => rowViews.filter((r) => r.status === s).length;
   return {
     window: { start: settings.plan_window_start, end: settings.plan_window_end },
@@ -622,6 +630,10 @@ export async function loadPlanCore(admin: SupabaseClient, now: Date = new Date()
       waiting: count("waiting"),
       released: count("released"),
       cancelled: count("cancelled"),
+    },
+    points: {
+      level: settings.plan_points_level,
+      guests: eligible.map((g) => ({ id: g.id, label: g.label, points: earned.get(g.id) ?? 0 })),
     },
   };
 }

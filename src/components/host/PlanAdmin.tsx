@@ -218,6 +218,34 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
   );
 }
 
+function PointsSummary({ plan }: { plan: PlanView }) {
+  const { level, guests } = plan.points;
+  const max = Math.max(0, ...guests.map((g) => g.points));
+  const below = guests.filter((g) => g.points < max);
+  return (
+    <section className="hv-card flex flex-col gap-2">
+      <h2 className="hv-section-title">Punti ottenibili</h2>
+      {level !== null && <p className="text-sm text-vv-text2">Livello comune: {level} punti</p>}
+      {guests.map((g) => (
+        <p key={g.id} className="text-sm">
+          <span className="font-medium">{g.label}</span>: {g.points}
+        </p>
+      ))}
+      {below.length > 0 && (
+        <div role="status" className="hv-note-warn flex flex-col gap-1">
+          <p>Non tutti hanno gli stessi punti ottenibili.</p>
+          <p>{below.map((g) => `${g.label} −${max - g.points}`).join(", ")}</p>
+          <p>
+            {plan.locked
+              ? "A fine serata usa «Bilancia punti» nella pagina Punti."
+              : "Aggiungi una missione e rigenera il piano, oppure usa «Bilancia punti» a fine serata."}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function PlanAdmin({ plan }: { plan: PlanView }) {
   const [message, setMessage] = useState<string | null>(null);
   const { pending, error, run } = useSafeTransition();
@@ -273,6 +301,7 @@ export function PlanAdmin({ plan }: { plan: PlanView }) {
               <Row key={`${r.id}-${r.plannedAt}-${r.userId}-${r.userId2}-${r.groupId}-${r.status}`} row={r} plan={plan} />
             ))}
           </ul>
+          <PointsSummary plan={plan} />
           <section className="hv-card flex flex-col gap-2">
             <h2 className="hv-section-title">Squadre</h2>
             {plan.teams.map((t) => (

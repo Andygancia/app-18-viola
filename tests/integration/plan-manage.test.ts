@@ -341,6 +341,24 @@ describe("plan cores", () => {
     expect(view.window.start).not.toBeNull();
   });
 
+  it("loadPlanCore reports achievable points per guest", async () => {
+    const { guests } = await setup();
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
+    const { data: settings } = await admin.from("event_settings").select("plan_points_level").eq("id", 1).single();
+    const { data: rows } = await admin.from("mission_plan").select("user_id, points, status").eq("target", "user");
+    const view = await loadPlanCore(admin);
+    expect(view.points.level).toBe(settings!.plan_points_level);
+    expect(view.points.guests.map((g) => g.id).sort()).toEqual(guests.map((g) => g.id).sort());
+    for (const g of view.points.guests) {
+      const expected = rows!
+        .filter((r) => r.user_id === g.id && r.status !== "cancelled")
+        .reduce((sum, r) => sum + (r.points ?? 0), 0);
+      expect(g.points).toBe(expected);
+    }
+    const labels = view.points.guests.map((g) => g.label);
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, "it")));
+  });
+
   describe("duel rows", () => {
     async function duelSetup() {
       const ctx = await setup(4);
