@@ -147,7 +147,7 @@ export async function upsertMissionCore(
   if (specific) {
     const mode =
       input.id === undefined ? "created" : previousTarget !== input.targetUserId ? "retargeted" : "edited";
-    await syncSpecificPlan(client, engine ?? client, id, input.targetUserId!, mode);
+    await syncSpecificPlan(client, engine ?? client, id, input.targetUserId!, mode, input.points);
   }
   return { ok: true, id };
 }
@@ -167,6 +167,7 @@ async function syncSpecificPlan(
   missionId: number,
   targetUserId: string,
   mode: "created" | "retargeted" | "edited",
+  points: number,
 ): Promise<void> {
   if (mode === "edited") return;
   const s = await client
@@ -193,7 +194,7 @@ async function syncSpecificPlan(
   if (mode === "retargeted") {
     const up = await client
       .from("mission_plan")
-      .update({ user_id: targetUserId })
+      .update({ user_id: targetUserId, points })
       .eq("mission_id", missionId)
       .in("status", ["planned", "waiting"])
       .select("id");
@@ -205,7 +206,7 @@ async function syncSpecificPlan(
     if (t.error) throw new Error(t.error.message);
     const ins = await client
       .from("mission_plan")
-      .insert({ mission_id: missionId, target: "user", user_id: targetUserId, planned_at: t.data });
+      .insert({ mission_id: missionId, target: "user", user_id: targetUserId, planned_at: t.data, points });
     if (ins.error) throw new Error(ins.error.message);
   }
   if (phase === "missions") {

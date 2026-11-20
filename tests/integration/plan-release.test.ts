@@ -643,6 +643,16 @@ describe("specific missions saved while a plan exists", () => {
     expect(await count("notifications")).toBe(0);
   });
 
+  it("created through upsertMissionCore: the plan row carries the mission points", async () => {
+    const { a } = await base();
+    await mission({ title: "i0" });
+    expect((await generatePlanCore(admin, new Date(), Math.random, { allowDefaultWindow: true })).error).toBeNull();
+    const res = await upsertMissionCore(admin, { ...specific(a.id), points: 37 });
+    if (!res.ok) throw new Error("upsert failed");
+    const { data: rows } = await admin.from("mission_plan").select("points").eq("mission_id", res.id);
+    expect(rows).toEqual([{ points: 37 }]);
+  });
+
   it("created mid-game: released now through the plan to a present target, waiting for an absent one", async () => {
     const { a, c } = await base();
     await mission({ title: "i0" });
