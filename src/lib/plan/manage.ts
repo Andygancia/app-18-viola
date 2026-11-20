@@ -1,14 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   audienceAllows,
-  pickIndividualMissions,
   pickTeamFor,
   type Audiences,
   type Rng,
 } from "@/lib/missions/assign";
 import { teamLabel } from "@/lib/missions/commands";
 import { guestLabel } from "@/lib/profile/label";
-import { generatePlan, planTimesForLateGuest, type PlanMission } from "./generate";
+import {
+  generatePlan,
+  mandatoryPointsByGuest,
+  planTimesForLateGuest,
+  type PlanMission,
+} from "./generate";
+import { pickPointsMissions, planLevel } from "./points";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -26,13 +31,14 @@ type Settings = {
   plan_window_end: string | null;
   plan_generated_at: string | null;
   plan_stale: boolean;
+  plan_points_level: number | null;
 };
 
 async function loadSettings(admin: SupabaseClient): Promise<Settings> {
   const res = await admin
     .from("event_settings")
     .select(
-      "phase, individual_per_player, group_size, plan_window_start, plan_window_end, plan_generated_at, plan_stale",
+      "phase, individual_per_player, group_size, plan_window_start, plan_window_end, plan_generated_at, plan_stale, plan_points_level",
     )
     .eq("id", 1)
     .single();
@@ -227,6 +233,7 @@ export async function generatePlanCore(
         group_id: r.teamIndex === undefined ? null : groupIds[r.teamIndex],
         random_count: r.randomCount ?? null,
         planned_at: r.plannedAt,
+        points: r.points ?? null,
       })),
     );
     if (ins.error) throw new Error(ins.error.message);
@@ -239,6 +246,7 @@ export async function generatePlanCore(
       plan_window_start: win.start,
       plan_window_end: win.end,
       plan_generated_at: now.toISOString(),
+      plan_points_level: plan.level,
       plan_stale: false,
     })
     .eq("id", 1);
@@ -425,33 +433,49 @@ export async function addGuestToPlanCore(
   for (const r of usageRows) {
     if (r.mission_id !== null) usage.set(r.mission_id, (usage.get(r.mission_id) ?? 0) + 1);
   }
-  const picks = pickIndividualMissions(
-    poolMissions.map((m) => m.id),
-    [userId],
-    Math.max(0, settings.individual_per_player),
+  const mandatory = mandatoryPointsByGuest(missions, [userId]).get(userId) ?? 0;
+  let level = settings.plan_points_level;
+  if (level === null) {
+    const everyone = (await eligibleGuests(admin)).map((g) => g.id);
+    level = planLevel({
+      poolPoints: poolMissions.map((m) => m.points),
+      perPlayer: Math.max(0, settings.individual_per_player),
+      mandatoryByGuest: [...mandatoryPointsByGuest(missions, everyone).values()],
+    });
+  }
+  const picked = pickPointsMissions(
+    {
+      pool: poolMissions
+        .filter((m) => audienceAllows(audiences, m.id, [userId]))
+        .map((m) => ({ id: m.id, points: m.points })),
+      target: level - mandatory,
+      perPlayer: Math.max(0, settings.individual_per_player),
+      usage,
+    },
     rng,
-    usage,
-    (missionId, id) => audienceAllows(audiences, missionId, [id]),
   );
-  const ids = [
-    ...(picks.get(userId) ?? []),
-    ...missions
-      .filter(
-        (m) =>
-          m.kind === "individual" &&
-          m.recipients === "normal" &&
-          m.audience === "only" &&
-          m.audienceUsers.includes(userId),
-      )
-      .map((m) => m.id),
-  ];
+  const onlyMissions = missions.filter(
+    (m) =>
+      m.kind === "individual" &&
+      m.recipients === "normal" &&
+      m.audience === "only" &&
+      m.audienceUsers.includes(userId),
+  );
+  const ids = [...picked, ...onlyMissions.map((m) => m.id)];
+  const pointsOf = new Map(missions.map((m) => [m.id, m.points]));
   if (ids.length === 0) return;
   const times = planTimesForLateGuest(
     { individualMissionIds: ids, windowStart: win.start, windowEnd: win.end, now: now.toISOString() },
     rng,
   );
   const ins = await admin.from("mission_plan").insert(
-    ids.map((mission_id, i) => ({ mission_id, target: "user", user_id: userId, planned_at: times[i] })),
+    ids.map((mission_id, i) => ({
+      mission_id,
+      target: "user",
+      user_id: userId,
+      planned_at: times[i],
+      points: pointsOf.get(mission_id) ?? null,
+    })),
   );
   if (ins.error) throw new Error(ins.error.message);
 }

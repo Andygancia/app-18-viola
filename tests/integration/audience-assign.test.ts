@@ -159,7 +159,11 @@ describe("mission audience in the plan and its release", () => {
     await assignLateJoiner(admin, excluded.id);
     await releaseWholePlan();
 
-    expect(await missionsOf(chosen.id)).toEqual(sorted([m1, exc, only]));
+    // The only mission counts toward the level (20): it fills half, one pool mission the rest.
+    const got = await missionsOf(chosen.id);
+    expect(got).toContain(only);
+    expect(got).toHaveLength(2);
+    expect(got.filter((id) => id !== only).every((id) => id === m1 || id === exc)).toBe(true);
     expect(await missionsOf(excluded.id)).toEqual([m1]);
   });
 
