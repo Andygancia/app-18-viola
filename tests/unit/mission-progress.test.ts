@@ -11,6 +11,7 @@ function card(status: MissionCard["status"], id: number, kind: MissionCard["kind
     requiresPhoto: false,
     requiresText: false,
     active: true,
+    vote: false,
     kind,
     status,
     releasedAt: null,

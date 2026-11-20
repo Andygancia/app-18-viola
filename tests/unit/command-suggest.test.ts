@@ -36,7 +36,7 @@ describe("findCommandQuery", () => {
 
 describe("filterCommands", () => {
   it("returns all commands for an empty query", () => {
-    expect(filterCommands("").map((c) => c.token)).toEqual(["/persona-random", "/squadra-random"]);
+    expect(filterCommands("").map((c) => c.token)).toEqual(["/persona-random", "/squadra-random", "/votazione"]);
   });
   it("prefix-matches the token without /", () => {
     expect(filterCommands("sq").map((c) => c.token)).toEqual(["/squadra-random"]);

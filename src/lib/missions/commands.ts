@@ -11,6 +11,11 @@ export const MISSION_COMMANDS: MissionCommand[] = [
     label: "Squadra a caso",
     description: "Al suo posto chi riceve la missione vede una squadra estratta a caso.",
   },
+  {
+    token: "/votazione",
+    label: "Votazione",
+    description: "Decidono gli altri invitati votando dalla loro app.",
+  },
 ];
 
 export const PERSONA_RANDOM_FALLBACK = "una persona a caso";
@@ -32,5 +37,13 @@ export function resolveMissionCommands(
   if (text === null) return null;
   const person = drawn.person ?? PERSONA_RANDOM_FALLBACK;
   const team = drawn.team ?? SQUADRA_RANDOM_FALLBACK;
-  return text.replace(/\/persona-random/gi, () => person).replace(/\/squadra-random/gi, () => team);
+  const replaced = text.replace(/\/persona-random/gi, () => person).replace(/\/squadra-random/gi, () => team);
+  return hasVoteCommand(replaced) ? replaced.replace(VOTE_TOKEN, "").replace(/ {2,}/g, " ").trim() : replaced;
+}
+
+const VOTE_TOKEN = /\/votazione/gi;
+
+/** True when the text contains the /votazione token (case-insensitive). */
+export function hasVoteCommand(text: string | null): boolean {
+  return text !== null && /\/votazione/i.test(text);
 }

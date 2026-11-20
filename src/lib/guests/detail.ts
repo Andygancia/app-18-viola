@@ -14,6 +14,7 @@ export type MissionStatusLabel = "Da fare" | "In attesa" | "Approvata" | "Rifiut
 const STATUS_LABELS: Record<MissionStatus, MissionStatusLabel> = {
   todo: "Da fare",
   pending: "In attesa",
+  voting: "In attesa",
   approved: "Approvata",
   rejected: "Rifiutata",
 };

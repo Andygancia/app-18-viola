@@ -9,6 +9,7 @@ const card = (assignmentId: number, kind: MissionCard["kind"]): MissionCard => (
   requiresPhoto: false,
   requiresText: false,
   active: true,
+    vote: false,
   kind,
   status: "todo",
   releasedAt: null,

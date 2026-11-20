@@ -6,6 +6,7 @@ describe("missionStatusLabel", () => {
   const all: Record<MissionStatus, string> = {
     todo: "Da fare",
     pending: "In attesa",
+    voting: "In attesa",
     approved: "Approvata",
     rejected: "Rifiutata",
   };

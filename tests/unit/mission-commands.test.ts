@@ -1,14 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { MISSION_COMMANDS, resolveMissionCommands, teamLabel } from "@/lib/missions/commands";
+import { hasVoteCommand, MISSION_COMMANDS, resolveMissionCommands, teamLabel } from "@/lib/missions/commands";
 
 const none = { person: null, team: null };
 
 describe("mission commands", () => {
   it("registers both tokens", () => {
-    expect(MISSION_COMMANDS.map((c) => c.token)).toEqual(["/persona-random", "/squadra-random"]);
-    expect(MISSION_COMMANDS.map((c) => c.label)).toEqual(["Persona a caso", "Squadra a caso"]);
+    expect(MISSION_COMMANDS.map((c) => c.token)).toEqual(["/persona-random", "/squadra-random", "/votazione"]);
+    expect(MISSION_COMMANDS.map((c) => c.label)).toEqual(["Persona a caso", "Squadra a caso", "Votazione"]);
     expect(MISSION_COMMANDS[0].description).toBe("Al suo posto chi riceve la missione vede un invitato estratto a caso.");
     expect(MISSION_COMMANDS[1].description).toBe("Al suo posto chi riceve la missione vede una squadra estratta a caso.");
+  });
+  it("describes the vote command", () => {
+    expect(MISSION_COMMANDS[2].description).toBe("Decidono gli altri invitati votando dalla loro app.");
+  });
+  it("removes the vote token and collapses spaces", () => {
+    expect(resolveMissionCommands("Sfida /votazione a braccio", none)).toBe("Sfida a braccio");
+    expect(resolveMissionCommands("Sfida a braccio /VOTAZIONE", none)).toBe("Sfida a braccio");
+  });
+  it("detects the vote token", () => {
+    expect(hasVoteCommand("x /VOTAZIONE")).toBe(true);
+    expect(hasVoteCommand("x")).toBe(false);
+    expect(hasVoteCommand(null)).toBe(false);
   });
   it("replaces the person token", () => {
     expect(resolveMissionCommands("Selfie con /persona-random", { ...none, person: "Marta" })).toBe("Selfie con Marta");

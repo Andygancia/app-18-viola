@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deriveMissionStatus } from "@/lib/missions/status";
 
-const sub = (status: "pending" | "approved" | "rejected", created_at: string) => ({
+const sub = (status: "pending" | "approved" | "rejected" | "voting", created_at: string) => ({
   status,
   created_at,
 });
@@ -9,6 +9,9 @@ const sub = (status: "pending" | "approved" | "rejected", created_at: string) =>
 describe("deriveMissionStatus", () => {
   it("is todo with no submissions", () => {
     expect(deriveMissionStatus([])).toBe("todo");
+  });
+  it("is voting while the vote is open", () => {
+    expect(deriveMissionStatus([{ status: "voting", created_at: "2026-11-13T10:00:00Z" }])).toBe("voting");
   });
   it("uses the most recent submission", () => {
     expect(

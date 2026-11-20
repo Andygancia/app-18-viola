@@ -11,6 +11,8 @@ export type MissionCard = {
   requiresPhoto: boolean;
   requiresText: boolean;
   active: boolean;
+  /** True when the mission is decided by the other guests voting (/votazione). */
+  vote: boolean;
   kind: "individual" | "specific" | "group" | "duel";
   status: MissionStatus;
   releasedAt: string | null;
@@ -40,7 +42,7 @@ type DuelStatusRow = { assignment_id: number; opponent_name: string | null; outc
 
 type Sub = {
   assignment_id: number;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "voting";
   created_at: string | null;
   submitted_by: string;
   photo_path: string | null;
@@ -58,7 +60,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     client
       .from("assignments")
       .select(
-        "id, user_id, group_id, duel_id, released_at, expires_at, random_person_id, random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), missions(kind, title, description, points, requires_photo, requires_text, active, duration_minutes)",
+        "id, user_id, group_id, duel_id, released_at, expires_at, random_person_id, random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), missions(kind, title, description, points, requires_photo, requires_text, active, vote, duration_minutes)",
       )
       .order("id"),
     client.from("group_members").select("user_id, group_id, profiles(display_name, nickname), groups(name)"),
@@ -96,6 +98,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
           requires_photo: boolean;
           requires_text: boolean;
           active: boolean;
+          vote: boolean;
           duration_minutes: number | null;
         }
       | null;
@@ -122,6 +125,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
       requiresPhoto: m.requires_photo,
       requiresText: m.requires_text,
       active: m.active,
+      vote: m.vote ?? false,
       kind: m.kind,
       status,
       releasedAt: (r.released_at as string | null) ?? null,

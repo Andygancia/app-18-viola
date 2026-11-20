@@ -36,6 +36,7 @@ const ARCHIVE_COLOR: Record<MissionOutcome, string> = {
   "non-disponibile": "text-vv-text2",
   "duello-vinto": "text-vv-ok",
   "duello-perso": "text-vv-ko/80",
+  "non-superata": "text-vv-ko/80",
 };
 
 function CardRow({ m, filter, nowMs, teamName }: { m: MissionCard; filter: MissionFilter; nowMs: number; teamName: string | null }) {

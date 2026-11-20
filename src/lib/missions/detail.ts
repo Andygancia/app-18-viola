@@ -3,14 +3,15 @@ import type { MissionCard } from "./load";
 import { isMissed } from "./timing";
 
 export type MissionView = "active" | "pending" | "archive";
-export type MissionOutcome = "completata" | "scaduta" | "rifiutata" | "non-disponibile" | "duello-vinto" | "duello-perso";
+export type MissionOutcome = "completata" | "scaduta" | "rifiutata" | "non-disponibile" | "duello-vinto" | "duello-perso" | "non-superata";
 
 /**
  * Which detail view a mission gets: active (still doable, same rule as the ATTIVE filter),
  * pending (in review, shared by the team) or archive. A closed evening archives everything.
  */
 export function missionView(m: MissionCard, nowMs: number, closed: boolean): MissionView {
-  if (m.status === "pending") return "pending";
+  if (m.status === "pending" || m.status === "voting") return "pending";
+  if (m.vote && m.status === "rejected") return "archive";
   if (!closed && activeMissions([m], nowMs).length === 1) return "active";
   return "archive";
 }
@@ -21,7 +22,7 @@ export function missionOutcome(m: MissionCard, nowMs: number): MissionOutcome {
   if (m.duel?.outcome === "lost") return "duello-perso";
   if (m.status === "approved") return "completata";
   if (!m.active && m.status === "todo") return "non-disponibile";
-  if (m.status === "rejected") return "rifiutata";
+  if (m.status === "rejected") return m.vote ? "non-superata" : "rifiutata";
   if (isMissed(m, nowMs)) return "scaduta";
   return "non-disponibile";
 }
@@ -34,6 +35,7 @@ export const OUTCOME_TEXT: Record<MissionOutcome, string> = {
   "non-disponibile": "Non più disponibile",
   "duello-vinto": "Duello vinto",
   "duello-perso": "Duello perso",
+  "non-superata": "Non superata",
 };
 
 /** Status label of an ARCHIVIO card: "COMPLETATA", "RIFIUTATA", "SCADUTA", "NON PIÙ DISPONIBILE". */

@@ -22,6 +22,7 @@ function card(id: number, over: Partial<MissionCard> = {}): MissionCard {
     requiresPhoto: false,
     requiresText: false,
     active: true,
+    vote: false,
     kind: "individual",
     status: "todo",
     releasedAt: null,

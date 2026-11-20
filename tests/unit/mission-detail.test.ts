@@ -15,6 +15,7 @@ function card(over: Partial<MissionCard> = {}): MissionCard {
     requiresPhoto: true,
     requiresText: false,
     active: true,
+    vote: false,
     kind: "individual",
     status: "todo",
     releasedAt: null,
@@ -26,6 +27,23 @@ function card(over: Partial<MissionCard> = {}): MissionCard {
     ...over,
   };
 }
+
+describe("vote missions", () => {
+  it("voting is shown as pending", () => {
+    expect(missionView(card({ status: "voting", vote: true }), now, false)).toBe("pending");
+  });
+  it("a rejected vote mission is archived as non superata", () => {
+    const m = card({ status: "rejected", vote: true });
+    expect(missionView(m, now, false)).toBe("archive");
+    expect(missionOutcome(m, now)).toBe("non-superata");
+    expect(OUTCOME_TEXT["non-superata"]).toBe("Non superata");
+  });
+  it("a rejected normal mission is unchanged", () => {
+    const m = card({ status: "rejected" });
+    expect(missionOutcome(m, now)).toBe("rifiutata");
+    expect(missionView(m, now, false)).toBe("active");
+  });
+});
 
 describe("duel outcomes", () => {
   it("duel outcomes label the archive", () => {
@@ -90,6 +108,7 @@ describe("archiveLabel (list) matches the detail outcome", () => {
       "non-disponibile": "Non più disponibile",
       "duello-vinto": "Duello vinto",
       "duello-perso": "Duello perso",
+      "non-superata": "Non superata",
     });
   });
 });
