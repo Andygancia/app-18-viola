@@ -9,6 +9,7 @@ import { createDebouncedRefresh, createRejoinRefresh } from "@/lib/vv/refresh-ga
 import { playSound } from "@/lib/vv/sound";
 import { BonusOverlay } from "@/components/vv/BonusOverlay";
 import { MalusOverlay } from "@/components/vv/MalusOverlay";
+import { VOTE_EVENT } from "@/components/vv/VoteOverlay";
 import { parseMalusNotice } from "@/lib/malus/notice";
 import { enqueueBonus, parseBonusPoints, type BonusItem } from "@/lib/vv/bonus-queue";
 import { setMalusPending } from "@/lib/vv/malus-gate";
@@ -124,6 +125,12 @@ export function NotificationListener({ initialNotifications }: { initialNotifica
                 debounced.trigger();
                 return;
               }
+            }
+            // A vote that just opened: VoteOverlay shows it (with its own sound), no toast here.
+            if (n.kind === "vote") {
+              window.dispatchEvent(new Event(VOTE_EVENT));
+              debounced.trigger();
+              return;
             }
             if (n.kind === "malus") {
               const parsed = parseMalusNotice(n.body);

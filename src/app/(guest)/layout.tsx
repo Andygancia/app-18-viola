@@ -11,6 +11,7 @@ import { PageSkeleton } from "@/components/vv/PageSkeleton";
 import { SwipeTabs } from "@/components/vv/SwipeTabs";
 import { TutorialFlow } from "@/components/tutorial/TutorialFlow";
 import { TabBar } from "@/components/vv/TabBar";
+import { VoteOverlay } from "@/components/vv/VoteOverlay";
 import { VvBodyTheme } from "@/components/vv/VvBodyTheme";
 import { isPasskeyConfigured } from "@/lib/auth/passkey";
 import { isLeaderboardLocked } from "@/lib/live-settings";
@@ -126,6 +127,8 @@ async function Shell({ children }: { children: ReactNode }) {
         <div className="flex flex-1 flex-col pb-[calc(80px+env(safe-area-inset-bottom))]">{children}</div>
       </SwipeTabs>
       <TabBar leaderboardLocked={leaderboardLocked} />
+      {/* Votes on other guests' challenges: only during the missions phase. */}
+      {phase === "missions" && <VoteOverlay serverNow={new Date().toISOString()} />}
       {missions && (
         <MissionAlarm
           missions={flattenMissions(missions)}
