@@ -3,8 +3,11 @@ import { listBonusesCore } from "@/lib/bonus/manage";
 import { applyBalanceCore, previewBalanceCore } from "@/lib/points/balance";
 import { admin, createGuest, resetDb } from "./helpers";
 
+let missionId: number;
+
 async function planRow(userId: string, points: number) {
   const { error } = await admin.from("mission_plan").insert({
+    mission_id: missionId,
     target: "user",
     user_id: userId,
     points,
@@ -22,6 +25,10 @@ describe("balance points core", () => {
     await resetDb();
     a = await createGuest("anna");
     b = await createGuest("bruno");
+    const m = await admin.from("missions").insert({ kind: "individual", title: "m", points: 10 }).select("id").single();
+    if (m.error) throw m.error;
+    missionId = m.data.id as number;
+    await admin.from("event_settings").update({ phase: "finished" }).eq("id", 1);
     await planRow(a.id, 60);
     await planRow(b.id, 53);
   });
@@ -37,5 +44,11 @@ describe("balance points core", () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ user_id: b.id, points: 7, kind: "balance" });
     expect(await applyBalanceCore(admin)).toEqual([]);
+  });
+
+  it("apply outside the finished phase throws wrong_phase and writes nothing", async () => {
+    await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    await expect(applyBalanceCore(admin)).rejects.toThrow("wrong_phase");
+    expect(await listBonusesCore(admin)).toEqual([]);
   });
 });

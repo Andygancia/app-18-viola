@@ -392,11 +392,19 @@ export async function previewBalance(): Promise<BalanceCredit[]> {
   return previewBalanceCore(createAdminClient());
 }
 
-export async function applyBalance(): Promise<{ credited: number }> {
+export async function applyBalance(): Promise<{ credited: number } | { error: string }> {
   await requireHostForAction();
-  const credits = await applyBalanceCore(createAdminClient());
-  revalidatePath("/host", "layout");
-  return { credited: credits.length };
+  try {
+    const credits = await applyBalanceCore(createAdminClient());
+    revalidatePath("/host", "layout");
+    return { credited: credits.length };
+  } catch (e) {
+    // Errors thrown by actions lose their message in production: return it instead.
+    if (e instanceof Error && e.message.includes("wrong_phase")) {
+      return { error: "Il bilanciamento si può fare solo a serata finita." };
+    }
+    throw e;
+  }
 }
 
 const MALUS_MESSAGES: Partial<Record<MalusError, string>> = {

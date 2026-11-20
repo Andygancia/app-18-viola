@@ -72,8 +72,10 @@ declare
   r record;
 begin
   if p_apply then
-    -- Serializza i click concorrenti.
-    perform 1 from public.event_settings where id = 1 for update;
+    -- Serializza i click concorrenti; l'accredito vale solo a serata finita.
+    if (select phase from public.event_settings where id = 1 for update) <> 'finished' then
+      raise exception 'wrong_phase';
+    end if;
   end if;
 
   for r in
@@ -84,7 +86,8 @@ begin
     totals as (
       select pr.uid,
              coalesce((select sum(coalesce(mp.points, 0)) from public.mission_plan mp
-                       where mp.target = 'user' and mp.status <> 'cancelled' and mp.user_id = pr.uid), 0) as t,
+                       where mp.target = 'user' and mp.status <> 'cancelled' and mp.mission_id is not null
+                         and mp.user_id = pr.uid), 0) as t,
              coalesce((select sum(b.points) from public.bonus_points b
                        where b.user_id = pr.uid and b.kind = 'balance'), 0) as bal
       from present pr
