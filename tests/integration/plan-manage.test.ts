@@ -359,6 +359,78 @@ describe("plan cores", () => {
     expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, "it")));
   });
 
+  it("a user row cannot move to a guest who already holds the mission", async () => {
+    const { guests } = await setup();
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
+    const { data: u } = await admin
+      .from("mission_plan")
+      .select("id, mission_id, user_id")
+      .eq("target", "user")
+      .limit(1)
+      .single();
+    const other = guests.find((g) => g.id !== u!.user_id)!.id;
+    const t = "2026-11-20T21:07:00.000Z";
+    // other already has a planned row for the same mission
+    const { data: dup, error: dErr } = await admin
+      .from("mission_plan")
+      .insert({ mission_id: u!.mission_id, target: "user", user_id: other, planned_at: t, points: 10 })
+      .select("id")
+      .single();
+    if (dErr) throw dErr;
+    expect(await editPlanRowCore(admin, u!.id, { userId: other })).toEqual({ error: "duplicate" });
+    // a cancelled duplicate does not block
+    await admin.from("mission_plan").update({ status: "cancelled" }).eq("id", dup!.id);
+    expect(await editPlanRowCore(admin, u!.id, { userId: other })).toEqual({ error: null });
+    // an existing assignment blocks too
+    const { data: u2 } = await admin
+      .from("mission_plan")
+      .select("id, mission_id, user_id")
+      .eq("target", "user")
+      .neq("id", u!.id)
+      .neq("status", "cancelled")
+      .limit(1)
+      .single();
+    const third = guests.find((g) => g.id !== u2!.user_id)!.id;
+    await admin.from("mission_plan").delete().eq("mission_id", u2!.mission_id).eq("user_id", third);
+    const { error: aErr } = await admin.from("assignments").insert({ mission_id: u2!.mission_id, user_id: third });
+    if (aErr) throw aErr;
+    expect(await editPlanRowCore(admin, u2!.id, { userId: third })).toEqual({ error: "duplicate" });
+  });
+
+  it("loadPlanCore points ignore cancelled rows and rows of deleted missions", async () => {
+    const { guests } = await setup();
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
+    const before = await loadPlanCore(admin);
+    expect(before.points.guests.some((g) => g.points > 0)).toBe(true);
+    const pts = (v: typeof before, id: string) => v.points.guests.find((g) => g.id === id)!.points;
+
+    const { data: rows } = await admin
+      .from("mission_plan")
+      .select("id, user_id, points, mission_id")
+      .eq("target", "user")
+      .order("id");
+    const cancelled = rows![0];
+    const orphanMission = rows!.find((r) => r.mission_id !== cancelled.mission_id)!.mission_id as number;
+    const expected = (skipOrphan: boolean) =>
+      new Map(
+        guests.map((g) => [
+          g.id,
+          rows!
+            .filter((r) => r.user_id === g.id && r.id !== cancelled.id && !(skipOrphan && r.mission_id === orphanMission))
+            .reduce((a, r) => a + r.points, 0),
+        ]),
+      );
+
+    await admin.from("mission_plan").update({ status: "cancelled" }).eq("id", cancelled.id);
+    const mid = await loadPlanCore(admin);
+    for (const [id, p] of expected(false)) expect(pts(mid, id)).toBe(p);
+    expect(pts(mid, cancelled.user_id)).toBeLessThan(pts(before, cancelled.user_id));
+
+    await admin.from("missions").delete().eq("id", orphanMission);
+    const after = await loadPlanCore(admin);
+    for (const [id, p] of expected(true)) expect(pts(after, id)).toBe(p);
+  });
+
   describe("duel rows", () => {
     async function duelSetup() {
       const ctx = await setup(4);

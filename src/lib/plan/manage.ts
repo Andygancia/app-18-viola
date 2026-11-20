@@ -307,6 +307,24 @@ export async function editPlanRowCore(
     if (patch.userId !== undefined) {
       const id1 = pick(patch.userId);
       if (id1 === null) return { error: "invalid" };
+      if (!isDuel && row.mission_id !== null && id1 !== row.user_id) {
+        // A guest who already holds the mission would make this row a no-op "Partita".
+        const held = await admin
+          .from("mission_plan")
+          .select("id", { count: "exact", head: true })
+          .eq("mission_id", row.mission_id)
+          .eq("user_id", id1)
+          .neq("id", id)
+          .neq("status", "cancelled");
+        if (held.error) throw new Error(held.error.message);
+        const assigned = await admin
+          .from("assignments")
+          .select("id", { count: "exact", head: true })
+          .eq("mission_id", row.mission_id)
+          .eq("user_id", id1);
+        if (assigned.error) throw new Error(assigned.error.message);
+        if ((held.count ?? 0) > 0 || (assigned.count ?? 0) > 0) return { error: "duplicate" };
+      }
       update.user_id = id1;
     }
     if (patch.userId2 !== undefined) {
@@ -604,7 +622,7 @@ export async function loadPlanCore(admin: SupabaseClient, now: Date = new Date()
   });
   const earned = new Map<string, number>();
   for (const r of rows) {
-    if (r.target !== "user" || r.status === "cancelled" || r.user_id === null) continue;
+    if (r.target !== "user" || r.status === "cancelled" || r.user_id === null || r.mission_id === null) continue;
     earned.set(r.user_id, (earned.get(r.user_id) ?? 0) + (r.points ?? 0));
   }
   const count = (s: PlanRowView["status"]) => rowViews.filter((r) => r.status === s).length;
