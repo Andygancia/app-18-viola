@@ -38,7 +38,7 @@ export type ShuttleGuest = {
 
 function ErrorLine({ error }: { error: string | null }) {
   return error ? (
-    <p role="alert" className="text-sm text-red-600">
+    <p role="alert" className="text-sm text-vv-ko">
       {error}
     </p>
   ) : null;
@@ -55,13 +55,13 @@ function ModeSelector({ mode }: { mode: ShuttleMode }) {
   const { pending, error, run } = useSafeTransition();
   return (
     <div className="space-y-2">
-      <p className="text-sm font-semibold text-zinc-900" id="shuttle-trip-label">
+      <p className="hv-label" id="shuttle-trip-label">
         Navetta per l&apos;autista
       </p>
       <div
         role="group"
         aria-labelledby="shuttle-trip-label"
-        className="inline-flex max-w-full overflow-hidden rounded-lg border border-zinc-300"
+        className="hv-seg max-w-full"
       >
         {MODES.map((t) => (
           <button
@@ -70,9 +70,6 @@ function ModeSelector({ mode }: { mode: ShuttleMode }) {
             aria-pressed={mode === t.value}
             disabled={pending}
             onClick={() => mode !== t.value && run(() => setShuttleMode(t.value))}
-            className={`border-l border-zinc-300 px-2.5 py-1.5 text-sm first:border-l-0 disabled:opacity-50 sm:px-3 ${
-              mode === t.value ? "bg-zinc-900 text-white" : "bg-white text-zinc-900"
-            }`}
           >
             {t.label}
           </button>
@@ -93,11 +90,10 @@ function ReturnTimeField({ returnAt }: { returnAt: string | null }) {
     setLastSaved(saved);
     setValue(saved);
   }
-  const btn =
-    "rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50 border-zinc-300 bg-white text-zinc-900";
+  const btn = "hv-btn-quiet hv-btn-sm";
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-semibold text-zinc-900" htmlFor="shuttle-return-at">
+      <label className="hv-label" htmlFor="shuttle-return-at">
         Ritorno dalle
       </label>
       <div className="flex flex-wrap items-center gap-2">
@@ -107,13 +103,13 @@ function ReturnTimeField({ returnAt }: { returnAt: string | null }) {
           value={value}
           disabled={pending}
           onChange={(e) => setValue(e.target.value)}
-          className="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900"
+          className="hv-input w-auto"
         />
         <button
           type="button"
           disabled={pending || value === ""}
           onClick={() => run(() => setShuttleReturnAt(value))}
-          className="rounded-lg border border-zinc-900 bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+          className="hv-btn hv-btn-sm"
         >
           Salva
         </button>
@@ -133,10 +129,10 @@ function ReturnTimeField({ returnAt }: { returnAt: string | null }) {
 
 function GuestRow({ guest, trip }: { guest: ShuttleGuest; trip: ShuttleTrip }) {
   const { pending, error, run } = useSafeTransition();
-  const box = "h-4 w-4 justify-self-center accent-zinc-900";
+  const box = "hv-check justify-self-center";
   const canBoard = trip === "back" && guest.back;
   return (
-    <li className="border-t border-zinc-200 px-3 py-2 text-sm text-zinc-900 first:border-t-0">
+    <li className="border-t border-vv-card2 px-3 py-2 text-sm first:border-t-0">
       <div className={GRID}>
         <span className="line-clamp-2 min-w-0 break-words" title={guest.label}>
           {guest.label}
@@ -163,14 +159,14 @@ function GuestRow({ guest, trip }: { guest: ShuttleGuest; trip: ShuttleTrip }) {
               type="button"
               disabled={pending}
               onClick={() => run(() => setBackBoardedByHost(guest.id, !guest.boarded))}
-              className="rounded-lg border border-zinc-300 bg-white px-1 py-0.5 text-[11px] leading-tight text-zinc-900 disabled:opacity-50 sm:px-2 sm:py-1 sm:text-xs"
+              className="hv-btn-quiet hv-btn-sm min-h-0 px-1 py-0.5 text-[11px] leading-tight sm:px-2 sm:py-1 sm:text-xs"
             >
               {guest.boarded ? "Annulla salito" : "Segna salito"}
             </button>
           ) : guest.boarded ? (
-            <span className="text-green-800">Salito</span>
+            <span className="text-vv-ok">Salito</span>
           ) : (
-            <span className="text-zinc-500">—</span>
+            <span className="text-vv-text2">—</span>
           )}
         </span>
       </div>
@@ -181,8 +177,7 @@ function GuestRow({ guest, trip }: { guest: ShuttleGuest; trip: ShuttleTrip }) {
 
 function BulkButtons() {
   const { pending, error, run } = useSafeTransition();
-  const cls =
-    "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 disabled:opacity-50";
+  const cls = "hv-btn-quiet hv-btn-sm";
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
@@ -214,11 +209,11 @@ export function ShuttleAdmin({
   const backCount = guests.filter((g) => g.back).length;
   const boarded = guests.filter((g) => g.back && g.boarded).length;
   return (
-    <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4">
+    <section className="hv-card space-y-4">
       <div className="space-y-1">
-        <h2 className="text-lg font-bold text-zinc-900">Navetta</h2>
-        <p className="text-sm text-zinc-700">
-          Ora l&apos;autista vede: <strong className="text-zinc-900">{TRIP_LABEL[trip]}</strong>{" "}
+        <h2 className="hv-section-title">Navetta</h2>
+        <p className="text-sm text-vv-text2">
+          Ora l&apos;autista vede: <strong className="text-vv-text">{TRIP_LABEL[trip]}</strong>{" "}
           {statusSuffix(mode, returnAt)}
         </p>
       </div>
@@ -226,13 +221,13 @@ export function ShuttleAdmin({
         <ModeSelector mode={mode} />
         <ReturnTimeField returnAt={returnAt} />
       </div>
-      <p className="text-sm font-medium text-zinc-900">
-        Andata {outCount} · presenti {present} <span className="mx-1 text-zinc-400">|</span> Ritorno{" "}
+      <p className="text-sm font-medium">
+        Andata {outCount} · presenti {present} <span className="mx-1 text-vv-text2">|</span> Ritorno{" "}
         {backCount} · saliti {boarded}
       </p>
       {guests.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-zinc-200">
-          <div className={`${GRID} bg-zinc-100 px-3 py-2 text-xs font-semibold text-zinc-700`}>
+        <div className="hv-card-inner overflow-hidden p-0">
+          <div className={`${GRID} border-b border-vv-card2 px-3 py-2 text-xs font-semibold text-vv-text2`}>
             <span>Nome</span>
             <span className="text-center">Andata</span>
             <span className="text-center">Ritorno</span>

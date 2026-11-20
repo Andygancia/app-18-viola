@@ -36,7 +36,7 @@ async function GuestDetailContent({ params }: { params: Promise<{ id: string }> 
   const otherGroups = detail.groups.filter((g) => g.id !== detail.team?.id);
   return (
     <>
-      <Link href="/host/guests" className="text-sm text-zinc-700 underline">
+      <Link href="/host/guests" className="hv-link text-sm">
         ← Invitati
       </Link>
       <ProfileSection
@@ -97,7 +97,7 @@ async function GuestDetailContent({ params }: { params: Promise<{ id: string }> 
 
 export default function GuestDetailPage({ params }: PageProps<"/host/guests/[id]">) {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <GuestDetailContent params={params} />
     </Suspense>
   );

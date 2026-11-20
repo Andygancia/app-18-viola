@@ -19,8 +19,6 @@ const PRINT_TOKEN = /[^\s"'`{}]*print:[^\s"'`{}]*/g;
 const PENDING: string[] = [
   "src/app/host/evenings/[id]/page.tsx",
   "src/app/host/evenings/page.tsx",
-  "src/app/host/guests/[id]/page.tsx",
-  "src/app/host/guests/page.tsx",
   "src/app/host/missions/page.tsx",
   "src/app/host/photos/page.tsx",
   "src/app/host/plan/page.tsx",
@@ -31,7 +29,6 @@ const PENDING: string[] = [
   "src/components/host/CommandField.tsx",
   "src/components/host/DeleteMissionButton.tsx",
   "src/components/host/EveningAdmin.tsx",
-  "src/components/host/GuestAdmin.tsx",
   "src/components/host/MissionForm.tsx",
   "src/components/host/MissionsTable.tsx",
   "src/components/host/NewMissionDialog.tsx",
@@ -39,11 +36,6 @@ const PENDING: string[] = [
   "src/components/host/PlanAdmin.tsx",
   "src/components/host/PointsAdmin.tsx",
   "src/components/host/ReviewCount.tsx",
-  "src/components/host/ShuttleAdmin.tsx",
-  "src/components/host/guest-detail/Actions.tsx",
-  "src/components/host/guest-detail/PhotoGrid.tsx",
-  "src/components/host/guest-detail/Section.tsx",
-  "src/components/host/guest-detail/Sections.tsx",
   "src/components/host/shell/HostContent.tsx",
   "src/components/host/shell/HostNav.tsx",
 ];

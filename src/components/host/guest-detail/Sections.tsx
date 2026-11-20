@@ -19,7 +19,7 @@ type Slots = { actions?: ReactNode };
 
 function Pill({ on, children }: { on: boolean; children: ReactNode }) {
   return (
-    <li className={`rounded-full border px-3 py-1 text-sm ${on ? "border-green-300 bg-green-50 text-green-900" : "border-zinc-300 bg-zinc-50 text-zinc-700"}`}>
+    <li className={`hv-badge ${on ? "hv-badge-ok" : "hv-badge-muted"}`}>
       {children}
     </li>
   );
@@ -31,11 +31,11 @@ export function ProfileSection({ d, actions }: { d: GuestDetail } & Slots) {
       <div className="flex items-center gap-3">
         {d.avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={d.avatarUrl} alt="" className="h-14 w-14 rounded-full border border-zinc-200 object-cover" />
+          <img src={d.avatarUrl} alt="" className="h-14 w-14 rounded-full border border-vv-card2 object-cover" />
         ) : null}
         <div className="min-w-0">
           <p className="break-words text-xl font-bold">{d.label}</p>
-          <p className="break-words text-sm text-zinc-600">
+          <p className="break-words text-sm text-vv-text2">
             {d.displayName}
             {d.nickname ? ` · ${d.nickname}` : ""} · <span className="font-mono">{d.loginName}</span>
             {d.pin ? <> · PIN <span className="font-mono">{d.pin}</span></> : null}
@@ -62,13 +62,13 @@ export function PointsSection({ d, actions, renderBonusActions, renderMalusActio
       <p className="text-lg font-semibold">
         {total} punti{rank !== null ? ` · ${rank}° in classifica` : ""}
       </p>
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-vv-text2">
         Missioni {missions} · Bonus {bonus} · Malus {malus > 0 ? formatMalusPoints(malus) : 0}
       </p>
       {d.bonuses.length === 0 ? (
         <Empty>Nessun bonus.</Empty>
       ) : (
-        <ul className="divide-y divide-zinc-200 text-sm">
+        <ul className="divide-y divide-vv-card2 text-sm">
           {d.bonuses.map((b) => (
             <li key={b.id} className="flex items-center justify-between gap-2 py-1.5">
               <span>
@@ -79,17 +79,17 @@ export function PointsSection({ d, actions, renderBonusActions, renderMalusActio
           ))}
         </ul>
       )}
-      <h3 className="text-sm font-semibold text-zinc-700">Malus</h3>
+      <h3 className="text-sm font-semibold text-vv-text2">Malus</h3>
       {d.malus.length === 0 && d.malusPenalties.length === 0 ? (
         <Empty>Nessun malus.</Empty>
       ) : (
-        <ul className="divide-y divide-zinc-200 text-sm">
+        <ul className="divide-y divide-vv-card2 text-sm">
           {d.malus.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
               <span className="min-w-0 break-words">
                 {formatMalusPoints(m.points)} · {m.title}
                 {m.note ? ` · ${m.note}` : ""} · {fmt.format(new Date(m.created_at))}{" "}
-                <span className="text-zinc-500">({malusStatusLabel(m.status)})</span>
+                <span className="text-vv-text2">({malusStatusLabel(m.status)})</span>
                 {m.contest_note && (
                   <span className="block break-words">Nota della contestazione: {m.contest_note}</span>
                 )}
@@ -116,7 +116,7 @@ export function TeamSection({ d, actions }: { d: GuestDetail } & Slots) {
       {d.team ? (
         <>
           <p className="font-semibold">{d.team.name}</p>
-          {d.team.teammates.length > 0 && <p className="break-words text-sm text-zinc-600">{d.team.teammates.join(", ")}</p>}
+          {d.team.teammates.length > 0 && <p className="break-words text-sm text-vv-text2">{d.team.teammates.join(", ")}</p>}
         </>
       ) : (
         <Empty>Nessuna squadra</Empty>
@@ -134,13 +134,13 @@ const KINDS: { key: "individual" | "specific" | "group" | "duel"; title: string 
 ];
 
 const STATUS_STYLE: Record<string, string> = {
-  "Da fare": "bg-zinc-100 text-zinc-800",
-  "In attesa": "bg-amber-100 text-amber-900",
-  Approvata: "bg-green-100 text-green-900",
-  Rifiutata: "bg-red-100 text-red-900",
-  Scaduta: "bg-zinc-200 text-zinc-700",
-  "Duello vinto": "bg-green-100 text-green-900",
-  "Duello perso": "bg-red-100 text-red-900",
+  "Da fare": "hv-badge-muted",
+  "In attesa": "hv-badge-warn",
+  Approvata: "hv-badge-ok",
+  Rifiutata: "hv-badge-ko",
+  Scaduta: "hv-badge-muted",
+  "Duello vinto": "hv-badge-ok",
+  "Duello perso": "hv-badge-ko",
 };
 
 export function MissionsSection({ d, now, renderActions }: { d: GuestDetail; now: Date; renderActions?: (m: MissionCard) => ReactNode }) {
@@ -152,8 +152,8 @@ export function MissionsSection({ d, now, renderActions }: { d: GuestDetail; now
       ) : (
         groups.map((g) => (
           <div key={g.key} className="space-y-1">
-            <h3 className="text-sm font-semibold text-zinc-700">{g.title}</h3>
-            <ul className="divide-y divide-zinc-200">
+            <h3 className="text-sm font-semibold text-vv-text2">{g.title}</h3>
+            <ul className="divide-y divide-vv-card2">
               {g.cards.map((m) => {
                 const label =
                   m.duel?.outcome === "won"
@@ -164,10 +164,10 @@ export function MissionsSection({ d, now, renderActions }: { d: GuestDetail; now
                 return (
                   <li key={m.assignmentId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                     <span className="min-w-0 break-words">
-                      {m.title} <span className="text-zinc-500">· {m.points} pt</span>
+                      {m.title} <span className="text-vv-text2">· {m.points} pt</span>
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[label]}`}>{label}</span>
+                      <span className={`hv-badge ${STATUS_STYLE[label]}`}>{label}</span>
                       {renderActions?.(m)}
                     </span>
                   </li>
@@ -199,12 +199,12 @@ export function ShuttleSection({ d, actions }: { d: GuestDetail } & Slots) {
   return (
     <Section title="Navetta" actions={actions}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-zinc-600">Andata</dt>
+        <dt className="text-vv-text2">Andata</dt>
         <dd>{out ? "Sì" : "No"}</dd>
-        <dt className="text-zinc-600">Ritorno</dt>
+        <dt className="text-vv-text2">Ritorno</dt>
         <dd>{back ? "Sì" : "No"}</dd>
-        <dt className="text-zinc-600">Salito</dt>
-        <dd>{boarded ? <span className="text-green-800">Sì</span> : "No"}</dd>
+        <dt className="text-vv-text2">Salito</dt>
+        <dd>{boarded ? <span className="text-vv-ok">Sì</span> : "No"}</dd>
       </dl>
     </Section>
   );
@@ -216,7 +216,7 @@ export function SongsSection({ d }: { d: GuestDetail }) {
       {d.songs.length === 0 ? (
         <Empty>Nessuna canzone.</Empty>
       ) : (
-        <ul className="divide-y divide-zinc-200 text-sm">
+        <ul className="divide-y divide-vv-card2 text-sm">
           {d.songs.map((s) => (
             <li key={s.id} className="break-words py-1.5">
               {s.artist ? `${s.title} — ${s.artist}` : s.title}

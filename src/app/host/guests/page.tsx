@@ -18,7 +18,7 @@ const fmt = new Intl.DateTimeFormat("it-IT", {
 });
 
 function Row({ id, children }: { id: string | null; children: React.ReactNode }) {
-  const cls = "border-t border-zinc-200 align-top";
+  const cls = "align-top";
   return id ? (
     <ClickableRow href={`/host/guests/${id}`} className={cls}>
       {children}
@@ -66,19 +66,19 @@ async function GuestsPageContent() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Invitati ({guests.filter((g) => !g.is_host).length})</h1>
+      <h1 className="hv-page-title">Invitati ({guests.filter((g) => !g.is_host).length})</h1>
       <ShuttleAdmin mode={shuttle.mode} returnAt={shuttle.returnAt} trip={shuttle.trip} guests={shuttleGuests} />
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-        <table className="w-full text-left text-sm text-zinc-900">
-          <thead className="bg-zinc-100 text-zinc-700">
+      <div className="hv-card overflow-x-auto">
+        <table className="hv-table">
+          <thead>
             <tr>
-              <th className="p-2">Nome</th>
-              <th className="p-2">PIN</th>
-              <th className="p-2">Arrivato alle</th>
-              <th className="p-2">Presenza</th>
-              <th className="p-2">Regole</th>
-              <th className="p-2">Punti</th>
-              <th className="p-2">
+              <th>Nome</th>
+              <th>PIN</th>
+              <th>Arrivato alle</th>
+              <th>Presenza</th>
+              <th>Regole</th>
+              <th>Punti</th>
+              <th>
                 <div className="flex items-center justify-between gap-2">
                   Azioni
                   <AddGuestButton role="guest" initialPin={initialPin} />
@@ -89,24 +89,24 @@ async function GuestsPageContent() {
           <tbody>
             {guests.map((g) => (
               <Row key={g.id} id={g.is_host ? null : g.id}>
-                <td className="p-2">
+                <td>
                   {g.is_host ? (
                     guestLabel(g.display_name, g.nickname)
                   ) : (
-                    <Link href={`/host/guests/${g.id}`} className="underline">
+                    <Link href={`/host/guests/${g.id}`} className="hv-link">
                       {guestLabel(g.display_name, g.nickname)}
                     </Link>
                   )}
                   {g.is_host && (
-                    <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs">host</span>
+                    <span className="hv-badge hv-badge-accent ml-2">host</span>
                   )}
                   {!g.is_host && g.disabled_at && <DisabledBadge />}
                 </td>
-                <td className="p-2 font-mono">{pins.get(g.id) ?? "—"}</td>
-                <td className="p-2">
+                <td className="font-mono">{pins.get(g.id) ?? "—"}</td>
+                <td>
                   {g.checked_in_at ? fmt.format(new Date(g.checked_in_at)) : "—"}
                 </td>
-                <td className="p-2">
+                <td>
                   <ToggleButton
                     on={!!g.checked_in_at}
                     labelOn="Presente"
@@ -114,9 +114,13 @@ async function GuestsPageContent() {
                     action={setCheckedIn.bind(null, g.id)}
                   />
                 </td>
-                <td className="p-2">{g.rules_accepted_at ? "Lette" : "No"}</td>
-                <td className="p-2">{g.is_host ? "—" : (points.get(g.id) ?? 0)}</td>
-                <td className="p-2">
+                <td>
+                  <span className={`hv-badge ${g.rules_accepted_at ? "hv-badge-ok" : "hv-badge-muted"}`}>
+                    {g.rules_accepted_at ? "Lette" : "No"}
+                  </span>
+                </td>
+                <td>{g.is_host ? "—" : (points.get(g.id) ?? 0)}</td>
+                <td>
                   <GuestActions
                     guest={{
                       id: g.id,
@@ -134,14 +138,14 @@ async function GuestsPageContent() {
           </tbody>
         </table>
       </div>
-      <h2 className="text-xl font-bold">Accessi ({accessUsers.length})</h2>
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-        <table className="w-full text-left text-sm text-zinc-900">
-          <thead className="bg-zinc-100 text-zinc-700">
+      <h2 className="hv-section-title">Accessi ({accessUsers.length})</h2>
+      <div className="hv-card overflow-x-auto">
+        <table className="hv-table">
+          <thead>
             <tr>
-              <th className="p-2">Nome</th>
-              <th className="p-2">PIN</th>
-              <th className="p-2">
+              <th>Nome</th>
+              <th>PIN</th>
+              <th>
                 <div className="flex items-center justify-between gap-2">
                   Azioni
                   <AddGuestButton role="access" initialPin={initialPin} />
@@ -151,20 +155,20 @@ async function GuestsPageContent() {
           </thead>
           <tbody>
             {accessUsers.length === 0 && (
-              <tr className="border-t border-zinc-200">
-                <td colSpan={3} className="p-2 text-zinc-600">
+              <tr>
+                <td colSpan={3} className="text-vv-text2">
                   Nessun accesso
                 </td>
               </tr>
             )}
             {accessUsers.map((g) => (
-              <tr key={g.id} className="border-t border-zinc-200 align-top">
-                <td className="p-2">
+              <tr key={g.id} className="align-top">
+                <td>
                   {g.display_name}
                   {g.disabled_at && <DisabledBadge />}
                 </td>
-                <td className="p-2 font-mono">{pins.get(g.id) ?? "—"}</td>
-                <td className="p-2">
+                <td className="font-mono">{pins.get(g.id) ?? "—"}</td>
+                <td>
                   <GuestActions
                     guest={{
                       id: g.id,
@@ -188,7 +192,7 @@ async function GuestsPageContent() {
 
 export default function GuestsPage() {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <GuestsPageContent />
     </Suspense>
   );

@@ -14,12 +14,12 @@ import { GUEST_MESSAGES } from "@/lib/auth/messages";
 import { useSafeTransition } from "@/lib/client/safe-action";
 import type { GuestError, GuestRole } from "@/lib/guests/manage";
 
-const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
-const btn = "rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 disabled:opacity-50";
+const field = "hv-input";
+const btn = "hv-btn-quiet hv-btn-sm";
 
 function ErrorLine({ error }: { error: string | null }) {
   return error ? (
-    <p role="alert" className="text-sm text-red-600">
+    <p role="alert" className="text-sm text-vv-ko">
       {error}
     </p>
   ) : null;
@@ -69,7 +69,7 @@ export function AddGuestButton({ role, initialPin }: { role: GuestRole; initialP
         type="button"
         aria-label={title}
         onClick={openDialog}
-        className="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300 bg-white text-base leading-none text-zinc-900"
+        className="hv-btn-quiet h-7 min-h-0 w-7 rounded-full p-0 text-base leading-none"
       >
         +
       </button>
@@ -81,14 +81,14 @@ export function AddGuestButton({ role, initialPin }: { role: GuestRole; initialP
           onClick={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center hv-backdrop p-4"
         >
           <form
             onSubmit={onSubmit}
-            className="flex w-full max-w-sm flex-col gap-3 rounded-xl bg-white p-4 text-left font-normal text-zinc-900"
+            className="hv-dialog flex w-full max-w-sm flex-col gap-3 text-left font-normal"
           >
-            <h2 className="text-lg font-bold">{title}</h2>
-            <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+            <h2 className="hv-section-title">{title}</h2>
+            <label className="hv-label flex flex-col gap-1">
               Nome
               <input
                 value={name}
@@ -99,7 +99,7 @@ export function AddGuestButton({ role, initialPin }: { role: GuestRole; initialP
                 className={field}
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-zinc-900">
+            <label className="hv-label flex flex-col gap-1">
               PIN
               <span className="flex gap-2">
                 <input
@@ -127,14 +127,14 @@ export function AddGuestButton({ role, initialPin }: { role: GuestRole; initialP
                 type="button"
                 onClick={() => setOpen(false)}
                 disabled={pending}
-                className="flex-1 rounded-xl border border-zinc-300 px-4 py-2 disabled:opacity-50"
+                className="hv-btn-quiet flex-1"
               >
                 Annulla
               </button>
               <button
                 type="submit"
                 disabled={pending}
-                className="flex-1 rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+                className="hv-btn flex-1"
               >
                 Aggiungi
               </button>
@@ -158,7 +158,7 @@ export type GuestRowData = {
 
 /** "Disabilitato" label for disabled non-host accounts. */
 export function DisabledBadge() {
-  return <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-800">Disabilitato</span>;
+  return <span className="hv-badge hv-badge-ko ml-2">Disabilitato</span>;
 }
 
 export function GuestActions({ guest, onDeleted }: { guest: GuestRowData; onDeleted?: () => void }) {
