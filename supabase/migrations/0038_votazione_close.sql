@@ -290,6 +290,7 @@ declare
   a record;
   m record;
   recipients uuid[];
+  host_decided boolean;
 begin
   if new.status is not distinct from old.status or new.status not in ('approved', 'rejected') then
     return new;
@@ -302,10 +303,17 @@ begin
     recipients := array(select user_id from public.group_members where group_id = a.group_id);
   end if;
   if coalesce(m.vote, false) then
+    -- Pareggio (o nessun voto) di una missione normale: ha deciso l'host, non il pubblico.
+    host_decided := a.duel_id is null and exists (
+      select 1 from public.polls p
+      where p.assignment_id = new.assignment_id
+        and p.closed_at is not null and p.count_a = p.count_b);
     perform public.notify_users(recipients, 'submission_reviewed',
       case
         when a.duel_id is not null and new.status = 'approved' then 'Hai vinto il duello! 🏆'
         when a.duel_id is not null then 'Duello perso'
+        when host_decided and new.status = 'approved' then 'Missione approvata ✓'
+        when host_decided then 'Missione non superata'
         when new.status = 'approved' then 'Il pubblico ha deciso: superata ✓'
         else 'Il pubblico ha deciso: non superata'
       end,

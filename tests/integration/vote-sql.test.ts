@@ -373,6 +373,34 @@ describe("vote closing", () => {
     ]);
   });
 
+  it("host settling a normal tie (or no votes) uses the host texts, not the public ones", async () => {
+    const { asg, poll } = await normalPoll();
+    await castVote(v1, poll, "yes");
+    await castVote(v2, poll, "no");
+    await castVote(v3, poll, "skip");
+    const { error } = await host.client.from("submissions").update({ status: "approved" }).eq("assignment_id", asg);
+    if (error) throw error;
+
+    const zero = await assign(await mission("individual", "Karaoke /votazione"), { user_id: anna.id });
+    expect(await startVote(anna, zero)).toBe("ok");
+    const [zp] = await pollFor(zero);
+    const { error: uErr } = await admin
+      .from("polls")
+      .update({ closes_at: new Date(Date.now() - 1000).toISOString() })
+      .eq("id", zp.id);
+    if (uErr) throw uErr;
+    await admin.rpc("close_due_polls");
+    expect(await statusOf(zero)).toEqual(["pending"]);
+    const { error: rErr } = await host.client.from("submissions").update({ status: "rejected" }).eq("assignment_id", zero);
+    if (rErr) throw rErr;
+
+    const notes = (await notesOf(anna.id)).filter((n) => n.kind === "submission_reviewed" && n.title !== "Pareggio");
+    expect(notes).toEqual([
+      { kind: "submission_reviewed", title: "Missione approvata ✓", body: "Braccio di ferro" },
+      { kind: "submission_reviewed", title: "Missione non superata", body: "Karaoke" },
+    ]);
+  });
+
   it("duel: the most picked wins, points only to the winner, one result notice each", async () => {
     const d = await duelPoll();
     expect(await castVote(v1, d.poll, "pick", d.b)).toBe("ok");
