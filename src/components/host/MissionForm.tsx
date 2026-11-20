@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { upsertMission } from "@/app/host/actions";
 import { AudiencePicker } from "@/components/host/AudiencePicker";
 import { CommandField } from "@/components/host/CommandField";
+import { hasVoteCommand } from "@/lib/missions/commands";
 import { audienceLabel, nextAudienceSelection, type Audience } from "@/lib/missions/audience";
 
 type Kind = "individual" | "specific" | "group" | "duel";
@@ -58,6 +59,7 @@ export function MissionForm({
   const [audience, setAudience] = useState<Audience>(savedAudience.audience);
   const [selected, setSelected] = useState<Set<string>>(new Set(savedAudience.userIds));
   const [audienceError, setAudienceError] = useState(false);
+  const [voteNote, setVoteNote] = useState(hasVoteCommand(mission.title) || hasVoteCommand(mission.description));
   const [savedAsNew, setSavedAsNew] = useState(false);
   const pickerGuests = guests.map((g) => ({ id: g.id, name: g.display_name }));
   const savedNames = pickerGuests.filter((g) => savedAudience.userIds.includes(g.id)).map((g) => g.name);
@@ -143,11 +145,13 @@ export function MissionForm({
   return (
     <form
       onSubmit={onSubmit}
-      onChange={() => {
+      onChange={(e) => {
         editCount.current += 1;
         setDirty(true);
         if (saved) setSaved(false);
         if (audienceError) setAudienceError(false);
+        const f = new FormData(e.currentTarget);
+        setVoteNote(hasVoteCommand(String(f.get("title") ?? "")) || hasVoteCommand(String(f.get("description") ?? "")));
       }}
       className={
         embedded ? "flex flex-col gap-2" : "hv-card flex flex-col gap-2"
@@ -180,6 +184,11 @@ export function MissionForm({
       <p className="text-xs text-vv-text2">
         Scrivi / nel nome o nella descrizione per vedere i comandi, come /persona-random e /squadra-random.
       </p>
+      {voteNote && (
+        <p className="hv-note-info">
+          Con /votazione decidono gli invitati votando: prova foto/testo e approvazione automatica non si applicano.
+        </p>
+      )}
       {mission.kind === "specific" && (
         <select name="target" defaultValue={mission.target_user_id ?? ""} required className={field}>
           <option value="" disabled>

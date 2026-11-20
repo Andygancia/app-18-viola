@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadMissions } from "@/lib/missions/load";
-import { castVoteCore, loadOpenVotes, startVoteCore } from "@/lib/missions/vote";
+import { castVoteCore, decideDuelVoteCore, loadOpenVotes, startVoteCore } from "@/lib/missions/vote";
 import { admin, createGuest, resetDb } from "./helpers";
 
 type Guest = Awaited<ReturnType<typeof createGuest>>;
@@ -88,5 +88,31 @@ describe("vote core", () => {
       { assignmentId: bId, name: await nameOf(paolo) },
     ]);
     expect(await castVoteCore(third.client, open[0].pollId, { pick: aId })).toBe("ok");
+  });
+
+  it("decideDuelVoteCore lets the host settle a tied duel vote", async () => {
+    const host = await createGuest("capo", { host: true });
+    const m = await mission("duel", "Duello /votazione");
+    const { data: d, error } = await admin.from("duels").insert({ mission_id: m }).select("id").single();
+    if (error) throw error;
+    const now = new Date().toISOString();
+    const { data: rows, error: aErr } = await admin
+      .from("assignments")
+      .insert([
+        { mission_id: m, user_id: anna.id, duel_id: d.id, released_at: now },
+        { mission_id: m, user_id: paolo.id, duel_id: d.id, released_at: now },
+      ])
+      .select("id, user_id");
+    if (aErr) throw aErr;
+    const aId = rows!.find((r) => r.user_id === anna.id)!.id as number;
+    expect(await startVoteCore(anna.client, aId)).toBe("ok");
+    const { data: poll, error: pErr } = await admin.from("polls").select("id").single();
+    if (pErr) throw pErr;
+    // Nobody else can vote, so the poll closed at once as a 0 - 0 tie with both proofs pending.
+    expect(await decideDuelVoteCore(host.client, poll.id as number, 999999)).toBe(false);
+    expect(await decideDuelVoteCore(host.client, poll.id as number, aId)).toBe(true);
+    const { data: subs } = await admin.from("submissions").select("assignment_id, status");
+    expect(subs!.find((s) => s.assignment_id === aId)!.status).toBe("approved");
+    expect(subs!.filter((s) => s.status === "rejected")).toHaveLength(1);
   });
 });

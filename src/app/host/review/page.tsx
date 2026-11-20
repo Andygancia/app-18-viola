@@ -3,6 +3,8 @@ import { guestLabel } from "@/lib/profile/label";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
+import { DuelVoteButtons } from "@/components/host/DuelVoteButtons";
+import { voteTieBadge, votePublicBadge } from "@/lib/missions/vote";
 import { ReviewButtons } from "@/components/host/ReviewButtons";
 import { ContestCard } from "@/components/host/ContestCard";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -74,6 +76,37 @@ async function ReviewContent({
     }
   }
 
+  // Closed votes touching the listed proofs: by the presser's assignment, or by the duel opponent's.
+  type Poll = {
+    id: number;
+    assignment_id: number;
+    other_assignment_id: number | null;
+    closed_at: string | null;
+    count_a: number | null;
+    count_b: number | null;
+  };
+  const pollByAssignment = new Map<number, Poll>();
+  const assignmentIds = rows.map((r) => one(r.assignments)?.id).filter((x): x is number => x != null);
+  if (assignmentIds.length) {
+    const list = assignmentIds.join(",");
+    const { data: polls, error: pErr } = await supabase
+      .from("polls")
+      .select("id, assignment_id, other_assignment_id, closed_at, count_a, count_b")
+      .not("closed_at", "is", null)
+      .or(`assignment_id.in.(${list}),other_assignment_id.in.(${list})`)
+      .order("id", { ascending: true });
+    if (pErr) console.error("polls failed", pErr);
+    for (const p of (polls ?? []) as Poll[]) {
+      pollByAssignment.set(p.assignment_id, p);
+      if (p.other_assignment_id != null) pollByAssignment.set(p.other_assignment_id, p);
+    }
+  }
+  const rowByAssignment = new Map<number, Row>();
+  for (const r of rows) {
+    const id = one(r.assignments)?.id;
+    if (id != null) rowByAssignment.set(id, r);
+  }
+
   const paths = rows.map((r) => r.photo_path).filter((p): p is string => !!p);
   const urls = new Map<string, string>();
   if (paths.length) {
@@ -99,45 +132,88 @@ async function ReviewContent({
       <ul className="flex flex-col gap-3">
         {rows.map((r) => {
           const a = one(r.assignments);
+          const poll = a ? pollByAssignment.get(a.id) : undefined;
+          const tied = !done && poll != null && poll.count_a === poll.count_b;
+          const decidedByPublic = done && poll != null && poll.count_a !== poll.count_b;
+          const voteBadge = tied
+            ? voteTieBadge(poll.count_a, poll.count_b)
+            : decidedByPublic
+              ? votePublicBadge(poll.count_a, poll.count_b)
+              : null;
+          const isDuelTie = tied && poll.other_assignment_id != null;
+          // A tied duel is one card for the pair, shown at the first row; the second is skipped.
+          if (
+            isDuelTie &&
+            rows.findIndex((x) => {
+              const id = one(x.assignments)?.id;
+              return id === poll.assignment_id || id === poll.other_assignment_id;
+            }) !== rows.indexOf(r)
+          ) {
+            return null;
+          }
+          const pair = isDuelTie
+            ? [poll.assignment_id, poll.other_assignment_id as number].map((id) => rowByAssignment.get(id))
+            : [r];
+          const both = pair.every((x) => x != null);
           const m = one(a?.missions ?? null);
-          const who = a?.group_id
-            ? teamLabel({ id: a.group_id, name: one(a.groups)?.name ?? null })
-            : profileLabel(one(a?.profiles ?? null), "?");
           const drawn = one(a?.random_person ?? null);
           const drawnGroup = one(a?.random_group ?? null);
           const title = resolveMissionCommands(m?.title ?? null, {
             person: drawn ? publicName(drawn) : null,
             team: drawnGroup ? teamLabel(drawnGroup) : null,
           });
-          const outcome = a?.duel_id != null ? outcomes.get(a.id) : undefined;
-          const url = r.photo_path ? urls.get(r.photo_path) : undefined;
+          const outcome = a?.duel_id != null && !isDuelTie ? outcomes.get(a.id) : undefined;
+          const whoOf = (x: Row | undefined | null) => {
+            const xa = one(x?.assignments ?? null);
+            return xa?.group_id
+              ? teamLabel({ id: xa.group_id, name: one(xa.groups)?.name ?? null })
+              : profileLabel(one(xa?.profiles ?? null), "?");
+          };
           return (
-            <li
-              key={r.id}
-              className="hv-card flex flex-col gap-2"
-            >
+            <li key={r.id} className="hv-card flex flex-col gap-2">
               <div>
                 <p className="font-medium">
                   {title ?? "Missione"} <span className="font-normal text-vv-text2">· {m?.points ?? 0} punti</span>
                   {outcome && (
-                    <span className="hv-badge hv-badge-muted ml-2 font-normal">
-                      {duelBadge(outcome)}
-                    </span>
+                    <span className="hv-badge hv-badge-muted ml-2 font-normal">{duelBadge(outcome)}</span>
                   )}
+                  {voteBadge && <span className="hv-badge hv-badge-muted ml-2 font-normal">{voteBadge}</span>}
                 </p>
-                <p className="text-sm text-vv-text2">
-                  {who}
-                  {done && ` · ${r.status === "approved" ? "approvata" : "rifiutata"}`}
-                </p>
+                {!isDuelTie && (
+                  <p className="text-sm text-vv-text2">
+                    {whoOf(r)}
+                    {done && ` · ${r.status === "approved" ? "approvata" : "rifiutata"}`}
+                  </p>
+                )}
               </div>
-              {url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={url} alt={`Prova: ${m?.title ?? "missione"}`} className="max-h-96 w-full rounded-lg object-contain bg-vv-bg" />
-              ) : r.photo_path || !r.note ? (
-                <p className="text-sm text-vv-text2">{r.photo_path ? "Foto non disponibile" : "Nessuna foto"}</p>
-              ) : null}
-              {r.note && <p className="whitespace-pre-wrap break-words text-sm">{r.note}</p>}
-              <ReviewButtons id={r.id} current={r.status} />
+              {pair.map((x, i) => {
+                if (!x) return null;
+                const url = x.photo_path ? urls.get(x.photo_path) : undefined;
+                return (
+                  <div key={x.id} className="flex flex-col gap-2">
+                    {isDuelTie && <p className="text-sm font-medium">{whoOf(x)}</p>}
+                    {url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={url} alt={`Prova: ${m?.title ?? "missione"}${isDuelTie ? ` (${i + 1})` : ""}`} className="max-h-96 w-full rounded-lg object-contain bg-vv-bg" />
+                    ) : x.photo_path || !x.note ? (
+                      <p className="text-sm text-vv-text2">{x.photo_path ? "Foto non disponibile" : "Nessuna foto"}</p>
+                    ) : null}
+                    {x.note && <p className="whitespace-pre-wrap break-words text-sm">{x.note}</p>}
+                  </div>
+                );
+              })}
+              {isDuelTie ? (
+                both ? (
+                  <DuelVoteButtons
+                    pollId={poll.id}
+                    options={pair.map((x) => ({ assignmentId: one(x!.assignments)!.id, name: whoOf(x) }))}
+                  />
+                ) : (
+                  <p className="text-sm text-vv-text2">L&apos;altra prova del duello non è più in attesa.</p>
+                )
+              ) : (
+                <ReviewButtons id={r.id} current={r.status} />
+              )}
             </li>
           );
         })}

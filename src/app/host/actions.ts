@@ -16,6 +16,7 @@ import {
 import { moveGuestToGroupCore } from "@/lib/guests/move-group";
 import { setUserDisabledCore, type DisableError } from "@/lib/guests/disable";
 import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
+import { decideDuelVoteCore } from "@/lib/missions/vote";
 import { deleteProofCore } from "@/lib/missions/delete-proof";
 import { removeEveningPhotos } from "@/lib/evenings/photos";
 import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
@@ -208,6 +209,17 @@ export async function reviewSubmission(
     .update({ status: decision, reviewed_at: new Date().toISOString() })
     .eq("id", id);
   if (error) fail(error.message);
+  revalidatePath("/host", "layout");
+  revalidatePath("/home");
+}
+
+/** Tied duel vote: the host picks the winning assignment; the other proof is rejected. */
+export async function decideDuelVote(pollId: number, winnerAssignmentId: number): Promise<void> {
+  const { supabase } = await requireHostForAction();
+  if (!Number.isSafeInteger(pollId) || !Number.isSafeInteger(winnerAssignmentId)) fail("invalid");
+  const ok = await decideDuelVoteCore(supabase, pollId, winnerAssignmentId);
+  if (!ok) fail("not_decidable");
+  revalidatePath("/host/review");
   revalidatePath("/host", "layout");
   revalidatePath("/home");
 }

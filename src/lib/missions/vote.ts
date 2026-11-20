@@ -37,6 +37,29 @@ export async function castVoteCore(client: SupabaseClient, pollId: number, answe
   return CAST_RESULTS.find((r) => r === data) ?? "unknown";
 }
 
+/** Host only: settles a tied duel vote in favour of one contender. false when it cannot be decided. */
+export async function decideDuelVoteCore(
+  client: SupabaseClient,
+  pollId: number,
+  winnerAssignmentId: number,
+): Promise<boolean> {
+  const { data, error } = await client.rpc("decide_duel_vote", { p_poll: pollId, p_winner: winnerAssignmentId });
+  if (error) return false;
+  return data === true;
+}
+
+/** Badge text for a vote that ended without a winner: "Nessun voto" or "Pareggio 2 – 2". */
+export function voteTieBadge(countA: number | null, countB: number | null): string {
+  const a = countA ?? 0;
+  const b = countB ?? 0;
+  return a === 0 && b === 0 ? "Nessun voto" : `Pareggio ${a} – ${b}`;
+}
+
+/** Badge text for a vote the public decided, e.g. "Deciso dal pubblico 3 – 1". */
+export function votePublicBadge(countA: number | null, countB: number | null): string {
+  return `Deciso dal pubblico ${countA ?? 0} – ${countB ?? 0}`;
+}
+
 type OpenVoteRow = {
   poll_id: number;
   is_duel: boolean;
