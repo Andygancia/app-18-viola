@@ -14,6 +14,7 @@ function card(id: number, over: Partial<MissionCard> = {}): MissionCard {
     points: 10,
     requiresPhoto: false,
     requiresText: false,
+    difficulty: 1,
     active: true,
     vote: false,
     kind: "individual",

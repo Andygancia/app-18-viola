@@ -8,6 +8,7 @@ const card = (assignmentId: number, kind: MissionCard["kind"]): MissionCard => (
   points: 10,
   requiresPhoto: false,
   requiresText: false,
+  difficulty: 1,
   active: true,
     vote: false,
   kind,

@@ -370,6 +370,27 @@ describe("host mission management", () => {
     });
   });
 
+  it("saves difficulty, defaults to 1 and rejects out of range", async () => {
+    const base = { kind: "individual" as const, title: "Diff", description: "", points: 5, requiresPhoto: true, active: true };
+    const read = async (id: number) =>
+      (await admin.from("missions").select("difficulty").eq("id", id).single()).data?.difficulty;
+    const def = await upsertMissionCore(admin, base);
+    expect(def.ok).toBe(true);
+    if (!def.ok) return;
+    expect(await read(def.id)).toBe(1);
+    const hard = await upsertMissionCore(admin, { ...base, difficulty: 3 });
+    expect(hard.ok).toBe(true);
+    if (!hard.ok) return;
+    expect(await read(hard.id)).toBe(3);
+    expect(await upsertMissionCore(admin, { ...base, id: def.id, difficulty: 2 })).toEqual({ ok: true, id: def.id });
+    expect(await read(def.id)).toBe(2);
+    expect(await upsertMissionCore(admin, { ...base, id: def.id })).toEqual({ ok: true, id: def.id });
+    expect(await read(def.id)).toBe(2);
+    for (const difficulty of [0, 4, 2.5]) {
+      expect(await upsertMissionCore(admin, { ...base, difficulty })).toEqual({ ok: false, error: "invalid" });
+    }
+  });
+
   it("db refuses a mission with both proof kinds", async () => {
     const res = await upsertMissionCore(admin, {
       kind: "individual",

@@ -72,6 +72,23 @@ describe("loadMissions", () => {
     expect(cards.find((c) => c.title === "Foto")?.requiresText).toBe(false);
   });
 
+  it("exposes difficulty on mission cards", async () => {
+    const a = await createGuest("anna");
+    const h = await insert("missions", { kind: "individual", title: "Dura", points: 5, requires_photo: true, difficulty: 3 });
+    const e = await insert("missions", { kind: "individual", title: "Base", points: 5, requires_photo: true });
+    const now = new Date().toISOString();
+    const { error } = await admin.from("assignments").insert([
+      { mission_id: h.id, user_id: a.id, released_at: now },
+      { mission_id: e.id, user_id: a.id, released_at: now },
+    ]);
+    if (error) throw error;
+    const { error: pErr } = await admin.from("event_settings").update({ phase: "missions" }).eq("id", 1);
+    if (pErr) throw pErr;
+    const cards = (await loadMissions(a.client, a.id)).individual;
+    expect(cards.find((c) => c.title === "Dura")?.difficulty).toBe(3);
+    expect(cards.find((c) => c.title === "Base")?.difficulty).toBe(1);
+  });
+
   it("resolves /persona-random to the drawn person's public name, readable by a guest", async () => {
     const a = await createGuest("anna");
     const b = await createGuest("bruno");

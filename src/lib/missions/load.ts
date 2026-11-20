@@ -10,6 +10,8 @@ export type MissionCard = {
   points: number;
   requiresPhoto: boolean;
   requiresText: boolean;
+  /** 1 (easy) to 3 (hard). */
+  difficulty: number;
   active: boolean;
   /** True when the mission is decided by the other guests voting (/votazione). */
   vote: boolean;
@@ -60,7 +62,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
     client
       .from("assignments")
       .select(
-        "id, user_id, group_id, duel_id, released_at, expires_at, random_person_id, random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), missions(kind, title, description, points, requires_photo, requires_text, active, vote, duration_minutes)",
+        "id, user_id, group_id, duel_id, released_at, expires_at, random_person_id, random_person:profiles!assignments_random_person_id_fkey(display_name, nickname), random_group:groups!assignments_random_group_id_fkey(id, name), missions(kind, title, description, points, requires_photo, requires_text, active, vote, duration_minutes, difficulty)",
       )
       .order("id"),
     client.from("group_members").select("user_id, group_id, profiles(display_name, nickname), groups(name)"),
@@ -97,6 +99,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
           points: number;
           requires_photo: boolean;
           requires_text: boolean;
+          difficulty: number;
           active: boolean;
           vote: boolean;
           duration_minutes: number | null;
@@ -124,6 +127,7 @@ export async function loadMissions(client: SupabaseClient, userId: string): Prom
       points: m.points,
       requiresPhoto: m.requires_photo,
       requiresText: m.requires_text,
+      difficulty: m.difficulty ?? 1,
       active: m.active,
       vote: m.vote ?? false,
       kind: m.kind,

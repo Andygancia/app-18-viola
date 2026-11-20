@@ -10,6 +10,7 @@ function card(status: MissionCard["status"], id: number, kind: MissionCard["kind
     points: 10,
     requiresPhoto: false,
     requiresText: false,
+    difficulty: 1,
     active: true,
     vote: false,
     kind,

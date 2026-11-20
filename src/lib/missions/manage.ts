@@ -17,6 +17,8 @@ export type MissionInput = {
   randomCount?: number | null;
   /** Per-mission approval; omitted on update keeps the stored value. Duels are always approved. */
   autoApprove?: boolean;
+  /** 1-3; omitted means 1 on create and leaves the stored value on update. */
+  difficulty?: number;
 };
 
 export type UpsertResult = { ok: true; id: number } | { ok: false; error: "invalid" };
@@ -72,6 +74,12 @@ export async function upsertMissionCore(
   if (input.autoApprove !== undefined && typeof input.autoApprove !== "boolean") return invalid;
   if (input.requiresText !== undefined && typeof input.requiresText !== "boolean") return invalid;
   if (input.requiresPhoto && input.requiresText) return invalid;
+  if (
+    input.difficulty !== undefined &&
+    (!Number.isInteger(input.difficulty) || input.difficulty < 1 || input.difficulty > 3)
+  ) {
+    return invalid;
+  }
   const isDuel = input.kind === "duel";
 
   const row: {
@@ -88,6 +96,7 @@ export async function upsertMissionCore(
     recipients: string;
     random_count: number | null;
     auto_approve?: boolean;
+    difficulty?: number;
   } = {
     kind: input.kind,
     title,
@@ -102,6 +111,7 @@ export async function upsertMissionCore(
     recipients,
     random_count: randomCount,
   };
+  if (input.difficulty !== undefined) row.difficulty = input.difficulty;
   if (isDuel) row.auto_approve = false;
   else if (input.autoApprove !== undefined) row.auto_approve = input.autoApprove;
 
