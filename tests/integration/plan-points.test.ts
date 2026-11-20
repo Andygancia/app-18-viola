@@ -63,4 +63,15 @@ describe("plan points and level", () => {
     await addGuestToPlanCore(admin, late.id, NOW);
     expect(await pointsOf(late.id)).toBe(40);
   });
+
+  it("a late guest targeted by a specific mission still reaches the full level", async () => {
+    await setup();
+    await generatePlanCore(admin, NOW, Math.random, AUTO);
+    const late = await createGuest("late", { checkedIn: false });
+    await admin
+      .from("missions")
+      .insert({ kind: "specific", title: "s", points: 30, target_user_id: late.id });
+    await addGuestToPlanCore(admin, late.id, NOW);
+    expect(await pointsOf(late.id)).toBe(await storedLevel());
+  });
 });

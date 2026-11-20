@@ -433,7 +433,15 @@ export async function addGuestToPlanCore(
   for (const r of usageRows) {
     if (r.mission_id !== null) usage.set(r.mission_id, (usage.get(r.mission_id) ?? 0) + 1);
   }
-  const mandatory = mandatoryPointsByGuest(missions, [userId]).get(userId) ?? 0;
+  const onlyMissions = missions.filter(
+    (m) =>
+      m.kind === "individual" &&
+      m.recipients === "normal" &&
+      m.audience === "only" &&
+      m.audienceUsers.includes(userId),
+  );
+  // Specific missions are not inserted for a late guest, so only the "only" ones count.
+  const mandatory = onlyMissions.reduce((sum, m) => sum + m.points, 0);
   let level = settings.plan_points_level;
   if (level === null) {
     const everyone = (await eligibleGuests(admin)).map((g) => g.id);
@@ -453,13 +461,6 @@ export async function addGuestToPlanCore(
       usage,
     },
     rng,
-  );
-  const onlyMissions = missions.filter(
-    (m) =>
-      m.kind === "individual" &&
-      m.recipients === "normal" &&
-      m.audience === "only" &&
-      m.audienceUsers.includes(userId),
   );
   const ids = [...picked, ...onlyMissions.map((m) => m.id)];
   const pointsOf = new Map(missions.map((m) => [m.id, m.points]));
