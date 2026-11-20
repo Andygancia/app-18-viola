@@ -255,3 +255,360 @@ describe("vote sql", () => {
     }
   });
 });
+
+async function castVote(g: Guest, pollId: number, answer: string, pick: number | null = null): Promise<string> {
+  const { data, error } = await g.client.rpc("cast_vote", { p_poll: pollId, p_answer: answer, p_pick: pick });
+  if (error) throw error;
+  return data as string;
+}
+
+async function pollById(pollId: number) {
+  const { data, error } = await admin.from("polls").select("*").eq("id", pollId).single();
+  if (error) throw error;
+  return data!;
+}
+
+async function statusOf(assignmentId: number): Promise<string[]> {
+  return (await submissionsOf(assignmentId)).map((s) => s.status as string);
+}
+
+async function notesOf(userId: string) {
+  const { data, error } = await admin
+    .from("notifications")
+    .select("kind, title, body")
+    .eq("user_id", userId)
+    .order("id");
+  if (error) throw error;
+  return data!;
+}
+
+describe("vote closing", () => {
+  let host: Guest;
+  let anna: Guest;
+  let bruno: Guest;
+  let v1: Guest;
+  let v2: Guest;
+  let v3: Guest;
+  beforeEach(async () => {
+    await resetDb();
+    const { error } = await admin
+      .from("event_settings")
+      .update({ phase: "missions", auto_approve: false })
+      .eq("id", 1);
+    if (error) throw error;
+    host = await createGuest("host", { host: true });
+    anna = await createGuest("anna");
+    // Bruno serve solo come duellante: non presente, quindi mai votante.
+    bruno = await createGuest("bruno", { checkedIn: false });
+    v1 = await createGuest("uno");
+    v2 = await createGuest("due");
+    v3 = await createGuest("tre");
+  });
+
+  async function normalPoll(): Promise<{ asg: number; poll: number }> {
+    const asg = await assign(await mission("individual"), { user_id: anna.id });
+    expect(await startVote(anna, asg)).toBe("ok");
+    const [p] = await pollFor(asg);
+    return { asg, poll: p.id as number };
+  }
+
+  async function duelPoll() {
+    const d = await makeDuel(await mission("duel"), anna.id, bruno.id);
+    expect(await startVote(anna, d.a)).toBe("ok");
+    const [p] = await pollFor(d.a);
+    return { ...d, poll: p.id as number };
+  }
+
+  it("normal poll: yes, yes, no closes on the last answer and approves", async () => {
+    const { asg, poll } = await normalPoll();
+    expect(await castVote(v1, poll, "yes")).toBe("ok");
+    expect(await castVote(v2, poll, "yes")).toBe("ok");
+    expect((await pollById(poll)).closed_at).toBeNull();
+    expect(await statusOf(asg)).toEqual(["voting"]);
+    expect(await castVote(v3, poll, "no")).toBe("ok");
+
+    const p = await pollById(poll);
+    expect(p.closed_at).not.toBeNull();
+    expect(p.count_a).toBe(2);
+    expect(p.count_b).toBe(1);
+    const [s] = await submissionsOf(asg);
+    expect(s.status).toBe("approved");
+    expect(s.reviewed_at).not.toBeNull();
+
+    const notes = (await notesOf(anna.id)).filter((n) => n.kind === "submission_reviewed");
+    expect(notes).toEqual([
+      { kind: "submission_reviewed", title: "Il pubblico ha deciso: superata ✓", body: "Braccio di ferro" },
+    ]);
+    const { data: pts, error } = await anna.client.rpc("my_points");
+    if (error) throw error;
+    expect(pts).toBe(10);
+  });
+
+  it("normal poll: a majority of no rejects", async () => {
+    const { asg, poll } = await normalPoll();
+    await castVote(v1, poll, "no");
+    await castVote(v2, poll, "no");
+    await castVote(v3, poll, "yes");
+    expect(await statusOf(asg)).toEqual(["rejected"]);
+    const notes = (await notesOf(anna.id)).filter((n) => n.kind === "submission_reviewed");
+    expect(notes.map((n) => n.title)).toEqual(["Il pubblico ha deciso: non superata"]);
+  });
+
+  it("normal poll tie (yes, no, skip) waits for the host and tells the involved", async () => {
+    const { asg, poll } = await normalPoll();
+    await castVote(v1, poll, "yes");
+    await castVote(v2, poll, "no");
+    await castVote(v3, poll, "skip");
+    const p = await pollById(poll);
+    expect(p.closed_at).not.toBeNull();
+    expect([p.count_a, p.count_b]).toEqual([1, 1]);
+    expect(await statusOf(asg)).toEqual(["pending"]);
+
+    const { data, error } = await host.client.from("submissions").select("assignment_id").eq("status", "pending");
+    if (error) throw error;
+    expect(data!.map((r) => r.assignment_id)).toEqual([asg]);
+    const notes = (await notesOf(anna.id)).filter((n) => n.kind === "submission_reviewed");
+    expect(notes).toEqual([
+      { kind: "submission_reviewed", title: "Pareggio", body: "Braccio di ferro – decide l'host" },
+    ]);
+  });
+
+  it("duel: the most picked wins, points only to the winner, one result notice each", async () => {
+    const d = await duelPoll();
+    expect(await castVote(v1, d.poll, "pick", d.b)).toBe("ok");
+    expect(await castVote(v2, d.poll, "pick", d.b)).toBe("ok");
+    expect(await castVote(v3, d.poll, "pick", d.a)).toBe("ok");
+
+    const p = await pollById(d.poll);
+    expect([p.count_a, p.count_b]).toEqual([1, 2]);
+    expect(await statusOf(d.b)).toEqual(["approved"]);
+    expect(await statusOf(d.a)).toEqual(["rejected"]);
+
+    const { data: dsA, error: e1 } = await anna.client.rpc("duel_status");
+    if (e1) throw e1;
+    const { data: dsB, error: e2 } = await bruno.client.rpc("duel_status");
+    if (e2) throw e2;
+    expect(dsA![0].outcome).toBe("lost");
+    expect(dsB![0].outcome).toBe("won");
+
+    const { data: lb, error: e3 } = await host.client.rpc("leaderboard");
+    if (e3) throw e3;
+    const pts = new Map(lb!.map((r: { user_id: string; points: number }) => [r.user_id, r.points]));
+    expect(pts.get(bruno.id)).toBe(10);
+    expect(pts.get(anna.id)).toBe(0);
+
+    const result = (n: { kind: string }) => n.kind === "submission_reviewed" || n.kind === "duel";
+    expect((await notesOf(bruno.id)).filter(result)).toEqual([
+      { kind: "submission_reviewed", title: "Hai vinto il duello! 🏆", body: "Braccio di ferro" },
+    ]);
+    expect((await notesOf(anna.id)).filter(result)).toEqual([
+      { kind: "submission_reviewed", title: "Duello perso", body: "Braccio di ferro" },
+    ]);
+  });
+
+  it("duel tie: both wait, only the host decides", async () => {
+    const d = await duelPoll();
+    await castVote(v1, d.poll, "pick", d.a);
+    await castVote(v2, d.poll, "pick", d.b);
+    await castVote(v3, d.poll, "skip");
+    expect(await statusOf(d.a)).toEqual(["pending"]);
+    expect(await statusOf(d.b)).toEqual(["pending"]);
+    for (const u of [anna, bruno]) {
+      expect((await notesOf(u.id)).filter((n) => n.title === "Pareggio")).toHaveLength(1);
+    }
+
+    const { error: gErr } = await anna.client.rpc("decide_duel_vote", { p_poll: d.poll, p_winner: d.a });
+    expect(gErr).not.toBeNull();
+    expect(await statusOf(d.a)).toEqual(["pending"]);
+
+    const { data: bad, error: bErr } = await host.client.rpc("decide_duel_vote", { p_poll: d.poll, p_winner: 999999 });
+    if (bErr) throw bErr;
+    expect(bad).toBe(false);
+
+    const { data, error } = await host.client.rpc("decide_duel_vote", { p_poll: d.poll, p_winner: d.a });
+    if (error) throw error;
+    expect(data).toBe(true);
+    expect(await statusOf(d.a)).toEqual(["approved"]);
+    expect(await statusOf(d.b)).toEqual(["rejected"]);
+    const [s] = await submissionsOf(d.a);
+    expect(s.reviewed_at).not.toBeNull();
+
+    const { data: again, error: aErr } = await host.client.rpc("decide_duel_vote", { p_poll: d.poll, p_winner: d.b });
+    if (aErr) throw aErr;
+    expect(again).toBe(false);
+  });
+
+  it("cast_vote refuses repeats, non-voters, invalid answers and expired polls", async () => {
+    const { asg, poll } = await normalPoll();
+    expect(await castVote(v1, poll, "yes")).toBe("ok");
+    expect(await castVote(v1, poll, "no")).toBe("already");
+    expect(await castVote(anna, poll, "yes")).toBe("not_voter");
+    expect(await castVote(host, poll, "yes")).toBe("not_voter");
+    expect(await castVote(v2, poll, "pick", asg)).toBe("invalid");
+    expect(await castVote(v2, poll, "maybe")).toBe("invalid");
+
+    const d = await duelPoll();
+    expect(await castVote(v2, d.poll, "yes")).toBe("invalid");
+    expect(await castVote(v2, d.poll, "pick", asg)).toBe("invalid");
+    expect(await castVote(v2, d.poll, "pick")).toBe("invalid");
+
+    const { error } = await admin
+      .from("polls")
+      .update({ closes_at: new Date(Date.now() - 1000).toISOString() })
+      .eq("id", poll);
+    if (error) throw error;
+    expect(await castVote(v2, poll, "yes")).toBe("closed");
+    const p = await pollById(poll);
+    expect(p.closed_at).not.toBeNull();
+    expect([p.count_a, p.count_b]).toEqual([1, 0]);
+    expect(await statusOf(asg)).toEqual(["approved"]);
+    expect(await castVote(v3, poll, "yes")).toBe("closed");
+  });
+
+  it("open_votes lists unanswered open polls with names and closes due ones lazily", async () => {
+    const { data: g, error: gErr } = await admin.from("groups").insert({ name: "Rossi" }).select("id").single();
+    if (gErr) throw gErr;
+    const asg = await assign(await mission("individual", "Canta /votazione /persona-random"), {
+      user_id: anna.id,
+    });
+    const { error: rErr } = await admin
+      .from("assignments")
+      .update({ random_person_id: bruno.id, random_group_id: g.id })
+      .eq("id", asg);
+    if (rErr) throw rErr;
+    expect(await startVote(anna, asg)).toBe("ok");
+    const [p] = await pollFor(asg);
+
+    const { data, error } = await v1.client.rpc("open_votes");
+    if (error) throw error;
+    expect(data).toHaveLength(1);
+    expect(data![0]).toMatchObject({
+      poll_id: p.id,
+      is_duel: false,
+      mission_title: "Canta /votazione /persona-random",
+      subject_name: "anna",
+      a_assignment: asg,
+      b_assignment: null,
+      random_person_name: "bruno",
+      random_group_name: "Rossi",
+    });
+
+    const { data: none } = await anna.client.rpc("open_votes");
+    expect(none).toEqual([]);
+    await castVote(v1, p.id as number, "yes");
+    const { data: after } = await v1.client.rpc("open_votes");
+    expect(after).toEqual([]);
+
+    const { error: uErr } = await admin
+      .from("polls")
+      .update({ closes_at: new Date(Date.now() - 1000).toISOString() })
+      .eq("id", p.id);
+    if (uErr) throw uErr;
+    const { data: late, error: lErr } = await v2.client.rpc("open_votes");
+    if (lErr) throw lErr;
+    expect(late).toEqual([]);
+    expect((await pollById(p.id as number)).closed_at).not.toBeNull();
+    expect(await statusOf(asg)).toEqual(["approved"]);
+  });
+
+  it("open_votes names a group by its team label and a duel by both players", async () => {
+    const { data: g, error } = await admin.from("groups").insert({ name: null }).select("id").single();
+    if (error) throw error;
+    const { error: mErr } = await admin.from("group_members").insert({ group_id: g.id, user_id: anna.id });
+    if (mErr) throw mErr;
+    const gAsg = await assign(await mission("group"), { group_id: g.id as number });
+    expect(await startVote(anna, gAsg)).toBe("ok");
+    const d = await duelPoll();
+
+    const { data, error: oErr } = await v1.client.rpc("open_votes");
+    if (oErr) throw oErr;
+    const byPoll = new Map(data!.map((r: { poll_id: number }) => [r.poll_id, r]));
+    const [gp] = await pollFor(gAsg);
+    expect(byPoll.get(gp.id)).toMatchObject({ is_duel: false, subject_name: `Squadra ${g.id}` });
+    expect(byPoll.get(d.poll)).toMatchObject({
+      is_duel: true,
+      a_assignment: d.a,
+      a_name: "anna",
+      b_assignment: d.b,
+      b_name: "bruno",
+    });
+  });
+
+  it("zero eligible voters: ok, pending at once, no vote notification", async () => {
+    const { error } = await admin
+      .from("profiles")
+      .update({ checked_in_at: null })
+      .in("id", [bruno.id, v1.id, v2.id, v3.id]);
+    if (error) throw error;
+    const { asg, poll } = await normalPoll();
+    expect(await statusOf(asg)).toEqual(["pending"]);
+    expect((await pollById(poll)).closed_at).not.toBeNull();
+    const { data, error: nErr } = await admin.from("notifications").select("id").eq("kind", "vote");
+    if (nErr) throw nErr;
+    expect(data).toEqual([]);
+  });
+
+  it("start_vote refuses an assignment not released yet", async () => {
+    const asg = await assign(await mission("individual"), { user_id: anna.id });
+    const { error } = await admin
+      .from("assignments")
+      .update({ released_at: new Date(Date.now() + 60_000).toISOString() })
+      .eq("id", asg);
+    if (error) throw error;
+    expect(await startVote(anna, asg)).toBe("closed");
+    expect(await submissionsOf(asg)).toHaveLength(0);
+  });
+
+  it("close_due_polls closes expired polls, even after the phase changed", async () => {
+    const { asg, poll } = await normalPoll();
+    await castVote(v1, poll, "yes");
+    const { error: pErr } = await admin.from("event_settings").update({ phase: "arrival" }).eq("id", 1);
+    if (pErr) throw pErr;
+    const { data: zero, error: zErr } = await admin.rpc("close_due_polls");
+    if (zErr) throw zErr;
+    expect(zero).toBe(0);
+    expect((await pollById(poll)).closed_at).toBeNull();
+
+    const { error } = await admin
+      .from("polls")
+      .update({ closes_at: new Date(Date.now() - 1000).toISOString() })
+      .eq("id", poll);
+    if (error) throw error;
+    const { data, error: cErr } = await admin.rpc("close_due_polls");
+    if (cErr) throw cErr;
+    expect(data).toBe(1);
+    expect((await pollById(poll)).closed_at).not.toBeNull();
+    expect(await statusOf(asg)).toEqual(["approved"]);
+
+    const { error: gErr } = await anna.client.rpc("close_due_polls");
+    expect(gErr).not.toBeNull();
+  });
+
+  it("no 5-minute reminder while the vote is open", async () => {
+    const asg = await assign(await mission("individual"), { user_id: anna.id });
+    const { error } = await admin
+      .from("assignments")
+      .update({
+        released_at: new Date(Date.now() - 20 * 60_000).toISOString(),
+        expires_at: new Date(Date.now() + 3 * 60_000).toISOString(),
+      })
+      .eq("id", asg);
+    if (error) throw error;
+    expect(await startVote(anna, asg)).toBe("ok");
+    const { error: rErr } = await admin.rpc("send_expiry_reminders");
+    if (rErr) throw rErr;
+    expect((await notesOf(anna.id)).filter((n) => n.kind === "expiry_reminder")).toEqual([]);
+  });
+
+  it("reset_evening leaves no polls, voters or votes", async () => {
+    const { poll } = await normalPoll();
+    await castVote(v1, poll, "yes");
+    const { error } = await admin.rpc("reset_evening");
+    if (error) throw error;
+    for (const t of ["polls", "poll_voters", "votes"]) {
+      const { count, error: cErr } = await admin.from(t).select("*", { count: "exact", head: true });
+      if (cErr) throw cErr;
+      expect(count).toBe(0);
+    }
+  });
+});
