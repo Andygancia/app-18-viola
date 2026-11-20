@@ -400,6 +400,50 @@ body.vv-body {
     opacity: 0.5;
   }
 
+  /* Difficulty picker: native radios as dots; the chosen one and all lower ones look filled. */
+  .hv-diff {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .hv-diff legend {
+    float: left;
+    padding: 0;
+    margin-right: 8px;
+  }
+  .hv-diff label {
+    position: relative;
+    display: inline-flex;
+    cursor: pointer;
+  }
+  .hv-diff input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .hv-diff-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    border: 2px solid var(--vv-violet);
+    background: transparent;
+  }
+  .hv-diff label:has(input:checked) .hv-diff-dot,
+  .hv-diff label:has(~ label input:checked) .hv-diff-dot {
+    background: var(--vv-violet);
+  }
+  .hv-diff label:has(input:focus-visible) .hv-diff-dot {
+    outline: 2px solid var(--vv-lilac);
+    outline-offset: 2px;
+  }
+
   /* QR code: always white with a quiet zone so scanners can read it on the dark page. */
   .hv-qr {
     display: block;

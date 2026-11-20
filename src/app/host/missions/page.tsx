@@ -26,7 +26,7 @@ async function MissionsContent({
     supabase
       .from("missions")
       .select(
-        "id, kind, title, description, points, requires_photo, requires_text, target_user_id, active, duration_minutes, deadline_at, recipients, random_count, auto_approve, audience",
+        "id, kind, title, description, points, difficulty, requires_photo, requires_text, target_user_id, active, duration_minutes, deadline_at, recipients, random_count, auto_approve, audience",
       )
       .eq("kind", kind)
       .order("id"),
@@ -77,6 +77,7 @@ async function MissionsContent({
             title: m.title ?? "",
             description: m.description ?? "",
             points: m.points,
+            difficulty: m.difficulty,
             requires_photo: m.requires_photo,
             requires_text: m.requires_text,
             target_user_id: m.target_user_id,

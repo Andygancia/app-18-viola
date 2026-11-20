@@ -14,6 +14,7 @@ export type Mission = {
   title: string;
   description: string;
   points: number;
+  difficulty: number;
   requires_photo: boolean;
   requires_text: boolean;
   target_user_id: string | null;
@@ -99,6 +100,7 @@ export function MissionForm({
       title: String(fd.get("title") ?? ""),
       description: String(fd.get("description") ?? ""),
       points: Number(fd.get("points") ?? 0),
+      difficulty: Number(fd.get("difficulty") ?? 1),
       requiresPhoto: fd.get("requiresPhoto") === "on",
       requiresText: fd.get("requiresText") === "on",
       targetUserId: mission.kind === "specific" ? String(fd.get("target") ?? "") : undefined,
@@ -214,6 +216,21 @@ export function MissionForm({
             className="hv-input w-24"
           />
         </label>
+        <fieldset className="hv-diff">
+          <legend>Difficoltà</legend>
+          {[1, 2, 3].map((n) => (
+            <label key={n}>
+              <input
+                type="radio"
+                name="difficulty"
+                value={n}
+                defaultChecked={mission.difficulty === n}
+                aria-label={`Difficoltà ${n} su 3`}
+              />
+              <span className="hv-diff-dot" aria-hidden="true" />
+            </label>
+          ))}
+        </fieldset>
         <label className="flex items-center gap-2">
           <input
             name="requiresPhoto"

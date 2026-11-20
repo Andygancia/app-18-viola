@@ -54,6 +54,7 @@ export function NewMissionDialog({
                 points: 10,
                 requires_photo: true,
                 requires_text: false,
+                difficulty: 1,
                 target_user_id: null,
                 active: true,
                 auto_approve: false,
