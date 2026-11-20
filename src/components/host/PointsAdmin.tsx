@@ -214,8 +214,13 @@ export function PointsAdmin({
           ? "\n\nLa serata è già salvata o la classifica è già visibile: punti e classifica cambieranno."
           : "";
       if (!window.confirm(`Bilancia punti:\n${summary}${warn}`)) return;
-      const { credited } = await applyBalance();
-      setBalanceMsg(`Bilanciamento accreditato a ${credited} invitati.`);
+      const res = await applyBalance();
+      if ("error" in res) {
+        setBalanceMsg(res.error);
+        return;
+      }
+      const { credited } = res;
+      setBalanceMsg(`Bilanciamento accreditato a ${credited} ${credited === 1 ? "invitato" : "invitati"}.`);
     });
   }
 
