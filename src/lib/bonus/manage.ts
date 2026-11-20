@@ -8,6 +8,7 @@ export type BonusRow = {
   display_name: string;
   nickname: string | null;
   points: number;
+  kind: "bonus" | "balance";
   created_at: string;
 };
 
@@ -39,7 +40,7 @@ export async function revokeBonusCore(admin: SupabaseClient, id: number): Promis
 export async function listBonusesCore(admin: SupabaseClient): Promise<BonusRow[]> {
   const { data, error } = await admin
     .from("bonus_points")
-    .select("id, user_id, points, created_at, profiles!inner(display_name, nickname)")
+    .select("id, user_id, points, kind, created_at, profiles!inner(display_name, nickname)")
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
   if (error) throw new Error(error.message);
@@ -54,6 +55,7 @@ export async function listBonusesCore(admin: SupabaseClient): Promise<BonusRow[]
       display_name: p.display_name,
       nickname: p.nickname,
       points: r.points as number,
+      kind: r.kind as "bonus" | "balance",
       created_at: r.created_at as string,
     };
   });

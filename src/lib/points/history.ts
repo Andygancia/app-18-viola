@@ -15,7 +15,13 @@ export type MalusRowData = {
   penaltyTo: string | null;
 };
 
-export type BonusHistoryRow = { id: number; name: string; points: number; createdAt: string };
+export type BonusHistoryRow = {
+  id: number;
+  name: string;
+  points: number;
+  kind: "bonus" | "balance";
+  createdAt: string;
+};
 
 export type PointsHistoryItem =
   | { kind: "bonus"; key: string; createdAt: string; row: BonusHistoryRow }

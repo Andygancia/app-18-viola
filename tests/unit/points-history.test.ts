@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contestFlag, mergePointsHistory, type MalusRowData } from "@/lib/points/history";
+import { contestFlag, mergePointsHistory, type BonusHistoryRow, type MalusRowData } from "@/lib/points/history";
 
 const m = (id: number, createdAt: string, over: Partial<MalusRowData> = {}): MalusRowData => ({
   id,
@@ -15,7 +15,7 @@ const m = (id: number, createdAt: string, over: Partial<MalusRowData> = {}): Mal
   penaltyTo: null,
   ...over,
 });
-const b = (id: number, createdAt: string) => ({ id, name: "N", points: 10, createdAt });
+const b = (id: number, createdAt: string): BonusHistoryRow => ({ id, name: "N", points: 10, kind: "bonus", createdAt });
 
 describe("mergePointsHistory", () => {
   it("interleaves newest first", () => {

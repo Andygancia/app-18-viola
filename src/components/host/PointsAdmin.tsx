@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { assignMalus, awardBonus, revokeBonus } from "@/app/host/actions";
+import { applyBalance, assignMalus, awardBonus, previewBalance, revokeBonus } from "@/app/host/actions";
 import { Chevron } from "@/components/host/Chevron";
 import { MalusReviewButtons } from "@/components/host/guest-detail/Actions";
 import { formatTime } from "@/lib/format/time";
@@ -88,7 +88,7 @@ function MalusDetails({ r }: { r: MalusRowData }) {
 function HistoryRow({ item, open, onToggle }: { item: PointsHistoryItem; open: boolean; onToggle: () => void }) {
   const isBonus = item.kind === "bonus";
   const name = isBonus ? item.row.name : item.row.target;
-  const title = isBonus ? "Bonus" : item.row.title;
+  const title = isBonus ? (item.row.kind === "balance" ? "Bilanciamento" : "Bonus") : item.row.title;
   const panelId = `panel-${item.key}`;
   return (
     <li className="py-1 text-sm">
@@ -134,11 +134,15 @@ export function PointsAdmin({
   types,
   history,
   warnSavedEvenings,
+  phase,
+  leaderboardVisible,
 }: {
   guests: Guest[];
   types: MalusType[];
   history: PointsHistoryItem[];
   warnSavedEvenings: boolean;
+  phase?: string;
+  leaderboardVisible: boolean;
 }) {
   const [mode, setMode] = useState<Mode>("bonus");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -150,6 +154,8 @@ export function PointsAdmin({
   const [isError, setIsError] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const { pending, error, run } = useSafeTransition();
+  const [balanceMsg, setBalanceMsg] = useState<string | null>(null);
+  const balanceT = useSafeTransition();
 
   const allSelected = guests.length > 0 && guests.every((g) => selected.has(g.id));
   const selectedIds = [...selected].filter((id) => guests.some((g) => g.id === id));
@@ -191,6 +197,25 @@ export function PointsAdmin({
         setSelected(new Set());
         if (mode === "malus") setNote("");
       }
+    });
+  }
+
+  function onBalance() {
+    setBalanceMsg(null);
+    balanceT.run(async () => {
+      const credits = await previewBalance();
+      if (credits.length === 0) {
+        setBalanceMsg("Tutti hanno già gli stessi punti ottenibili.");
+        return;
+      }
+      const summary = credits.map((c) => `${c.label} +${c.points}`).join("\n");
+      const warn =
+        warnSavedEvenings || leaderboardVisible
+          ? "\n\nLa serata è già salvata o la classifica è già visibile: punti e classifica cambieranno."
+          : "";
+      if (!window.confirm(`Bilancia punti:\n${summary}${warn}`)) return;
+      const { credited } = await applyBalance();
+      setBalanceMsg(`Bilanciamento accreditato a ${credited} invitati.`);
     });
   }
 
@@ -288,6 +313,24 @@ export function PointsAdmin({
           </p>
         )}
       </form>
+
+      {phase === "finished" && (
+        <section className="hv-card flex flex-col gap-2">
+          <button type="button" className="hv-btn" disabled={balanceT.pending} onClick={onBalance}>
+            Bilancia punti
+          </button>
+          {balanceMsg && (
+            <p role="status" className="text-sm text-vv-text2">
+              {balanceMsg}
+            </p>
+          )}
+          {balanceT.error && (
+            <p role="alert" className="text-sm text-vv-ko">
+              {balanceT.error}
+            </p>
+          )}
+        </section>
+      )}
 
       <section className="hv-card flex flex-col gap-2">
         <h2 className="hv-section-title">Storico</h2>

@@ -31,6 +31,7 @@ import {
   upsertMalusTypeCore,
   type MalusError,
 } from "@/lib/malus/manage";
+import { applyBalanceCore, previewBalanceCore, type BalanceCredit } from "@/lib/points/balance";
 import { awardBonusCore, revokeBonusCore, type BonusError } from "@/lib/bonus/manage";
 import {
   setBackBoardedCore,
@@ -384,6 +385,18 @@ export async function revokeBonus(id: number): Promise<void> {
   if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) fail("invalid");
   await revokeBonusCore(createAdminClient(), id);
   revalidatePath("/host", "layout");
+}
+
+export async function previewBalance(): Promise<BalanceCredit[]> {
+  await requireHostForAction();
+  return previewBalanceCore(createAdminClient());
+}
+
+export async function applyBalance(): Promise<{ credited: number }> {
+  await requireHostForAction();
+  const credits = await applyBalanceCore(createAdminClient());
+  revalidatePath("/host", "layout");
+  return { credited: credits.length };
 }
 
 const MALUS_MESSAGES: Partial<Record<MalusError, string>> = {
