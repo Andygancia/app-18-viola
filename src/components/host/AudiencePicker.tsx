@@ -28,14 +28,15 @@ export function AudiencePicker({
   onToggle: (id: string) => void;
 }) {
   return (
-    <fieldset className="flex flex-col gap-1 text-zinc-900">
-      <legend className="text-sm font-medium">Chi la riceve</legend>
-      {savedLabel && <p className={`text-sm ${warning ? "text-red-600" : "text-zinc-700"}`}>{savedLabel}</p>}
+    <fieldset className="flex flex-col gap-1">
+      <legend className="hv-label">Chi la riceve</legend>
+      {savedLabel && <p className={`text-sm ${warning ? "text-vv-ko" : "text-vv-text2"}`}>{savedLabel}</p>}
       <div className="flex flex-wrap gap-3 text-sm">
         {OPTIONS.map((o) => (
           <label key={o.value} className="flex min-h-11 items-center gap-2">
             <input
               type="radio"
+              className="hv-check"
               name={`audience-${name}`}
               checked={audience === o.value}
               onChange={() => onAudienceChange(o.value)}
@@ -46,10 +47,10 @@ export function AudiencePicker({
       </div>
       {audience !== "all" && (
         <div role="group" aria-label="Ospiti" className="grid gap-1 sm:grid-cols-2">
-          {guests.length === 0 && <p className="text-sm text-zinc-600">Nessun invitato ancora.</p>}
+          {guests.length === 0 && <p className="text-sm text-vv-text2">Nessun invitato ancora.</p>}
           {guests.map((g) => (
             <label key={g.id} className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" checked={selected.has(g.id)} onChange={() => onToggle(g.id)} />
+              <input type="checkbox" className="hv-check" checked={selected.has(g.id)} onChange={() => onToggle(g.id)} />
               {g.name}
             </label>
           ))}

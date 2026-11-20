@@ -29,7 +29,7 @@ export function NewMissionDialog({
         type="button"
         aria-label={title}
         onClick={() => setOpen(true)}
-        className="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-300 bg-white text-base leading-none text-zinc-900"
+        className="hv-btn-quiet hv-btn-sm"
       >
         +
       </button>
@@ -41,10 +41,10 @@ export function NewMissionDialog({
           onClick={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center hv-backdrop p-4"
         >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-4 text-left font-normal text-zinc-900">
-            <h2 className="mb-3 text-lg font-bold">{title}</h2>
+          <div className="hv-dialog max-h-[90vh] w-full max-w-lg overflow-y-auto text-left font-normal">
+            <h2 className="hv-section-title mb-3">{title}</h2>
             <MissionForm
               embedded
               mission={{

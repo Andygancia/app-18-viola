@@ -19,9 +19,7 @@ const PRINT_TOKEN = /[^\s"'`{}]*print:[^\s"'`{}]*/g;
 const PENDING: string[] = [
   "src/app/host/evenings/[id]/page.tsx",
   "src/app/host/evenings/page.tsx",
-  "src/app/host/missions/page.tsx",
   "src/app/host/photos/page.tsx",
-  "src/app/host/plan/page.tsx",
   "src/app/host/punti/page.tsx",
   "src/app/host/review/page.tsx",
   "src/app/host/songs/page.tsx",

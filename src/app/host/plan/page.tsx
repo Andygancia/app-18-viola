@@ -9,7 +9,7 @@ async function PlanContent() {
   const plan = await loadPlanCore(createAdminClient());
   return (
     <>
-      <h1 className="text-2xl font-bold">Piano della serata</h1>
+      <h1 className="hv-page-title">Piano della serata</h1>
       <PlanAdmin plan={plan} />
     </>
   );
@@ -17,7 +17,7 @@ async function PlanContent() {
 
 export default function PlanPage() {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <PlanContent />
     </Suspense>
   );

@@ -138,7 +138,7 @@ export function MissionForm({
     });
   }
 
-  const field = "w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
+  const field = "hv-input";
 
   return (
     <form
@@ -150,13 +150,13 @@ export function MissionForm({
         if (audienceError) setAudienceError(false);
       }}
       className={
-        embedded ? "flex flex-col gap-2" : "flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3"
+        embedded ? "flex flex-col gap-2" : "hv-card flex flex-col gap-2"
       }
     >
       {!embedded && (
-        <h2 className="font-semibold text-zinc-900">
+        <h2 className="hv-section-title">
           {isNew ? "Nuova missione" : mission.title || "Missione"}
-          {!isNew && !mission.active && <span className="ml-2 text-sm font-normal text-zinc-600">(disattivata)</span>}
+          {!isNew && !mission.active && <span className="ml-2 text-sm font-normal text-vv-text2">(disattivata)</span>}
         </h2>
       )}
       <CommandField
@@ -177,7 +177,7 @@ export function MissionForm({
         maxLength={1000}
         className={field}
       />
-      <p className="text-xs text-zinc-600">
+      <p className="text-xs text-vv-text2">
         Scrivi / nel nome o nella descrizione per vedere i comandi, come /persona-random e /squadra-random.
       </p>
       {mission.kind === "specific" && (
@@ -192,7 +192,7 @@ export function MissionForm({
           ))}
         </select>
       )}
-      <div className="flex flex-wrap items-center gap-4 text-zinc-900">
+      <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2">
           Punti
           <input
@@ -202,7 +202,7 @@ export function MissionForm({
             max={1000}
             defaultValue={mission.points}
             required
-            className="w-24 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+            className="hv-input w-24"
           />
         </label>
         <label className="flex items-center gap-2">
@@ -214,7 +214,7 @@ export function MissionForm({
               setRequiresPhoto(e.target.checked);
               if (e.target.checked) setRequiresText(false);
             }}
-            className="size-5"
+            className="hv-check"
           />
           Serve la foto
         </label>
@@ -227,22 +227,22 @@ export function MissionForm({
               setRequiresText(e.target.checked);
               if (e.target.checked) setRequiresPhoto(false);
             }}
-            className="size-5"
+            className="hv-check"
           />
           Serve un testo
         </label>
         <label className="flex items-center gap-2">
-          <input name="active" type="checkbox" defaultChecked={mission.active} className="size-5" />
+          <input name="active" type="checkbox" defaultChecked={mission.active} className="hv-check" />
           Attiva
         </label>
         {mission.kind !== "duel" && (
           <label className="flex items-center gap-2">
-            <input name="autoApprove" type="checkbox" defaultChecked={mission.auto_approve ?? false} className="size-5" />
+            <input name="autoApprove" type="checkbox" defaultChecked={mission.auto_approve ?? false} className="hv-check" />
             Approva automaticamente
           </label>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-4 text-zinc-900">
+      <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2">
           Durata (minuti)
           <input
@@ -251,7 +251,7 @@ export function MissionForm({
             min={1}
             max={1440}
             defaultValue={mission.duration_minutes ?? ""}
-            className="w-24 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+            className="hv-input w-24"
           />
         </label>
         <label className="flex items-center gap-2">
@@ -260,7 +260,7 @@ export function MissionForm({
             ref={deadlineRef}
             name="deadline"
             type="datetime-local"
-            className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+            className="hv-input w-auto"
           />
         </label>
         {mission.kind !== "specific" && (
@@ -271,7 +271,7 @@ export function MissionForm({
                 name="recipients"
                 value={recipients}
                 onChange={(e) => setRecipients(e.target.value as "normal" | "all" | "random")}
-                className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+                className="hv-input w-auto"
               >
                 <option value="normal">{mission.kind === "duel" ? "Una coppia" : "Normale"}</option>
                 <option value="all">{mission.kind === "duel" ? "Tutti, a coppie" : "Tutti"}</option>
@@ -287,7 +287,7 @@ export function MissionForm({
                 required
                 aria-label={mission.kind === "duel" ? "Quante coppie" : "Quante persone"}
                 defaultValue={mission.random_count ?? 1}
-                className="w-24 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base"
+                className="hv-input w-24"
               />
             )}
           </>
@@ -311,7 +311,7 @@ export function MissionForm({
             type="button"
             onClick={onCancel}
             disabled={pending}
-            className="flex-1 rounded-xl border border-zinc-300 px-4 py-2 disabled:opacity-50"
+            className="hv-btn-quiet flex-1"
           >
             Annulla
           </button>
@@ -322,8 +322,8 @@ export function MissionForm({
             disabled={pending}
             className={
               onCancel
-                ? "flex-1 rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
-                : "self-start rounded-xl bg-zinc-900 px-4 py-2 text-white disabled:opacity-50"
+                ? "hv-btn flex-1"
+                : "hv-btn self-start"
             }
           >
             {pending ? "Salvo..." : "Salva"}
@@ -331,15 +331,15 @@ export function MissionForm({
         )}
         {extraAction}
       </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-vv-ko">{error}</p>}
       {audienceError && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-vv-ko">
           {savedAsNew
             ? "Missione creata, ma chi la riceve non è stato salvato: sistemalo nella sua riga in tabella."
             : "Missione salvata, ma non sono riuscito a salvare chi la riceve. Riprova."}
         </p>
       )}
-      {saved && !error && !audienceError && <p role="status" className="text-sm text-green-800">Salvato</p>}
+      {saved && !error && !audienceError && <p role="status" className="text-sm text-vv-ok">Salvato</p>}
     </form>
   );
 }

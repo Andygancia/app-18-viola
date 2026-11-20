@@ -46,22 +46,23 @@ async function MissionsContent({
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Missioni</h1>
-      <div className="flex flex-wrap gap-2 text-sm">
+      <h1 className="hv-page-title">Missioni</h1>
+      <div className="hv-seg self-start">
         {TABS.map((t) => (
           <Link
             key={t.kind}
             href={`/host/missions?kind=${t.kind}`}
-            className={`rounded-full border px-3 py-1.5 ${t.kind === kind ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-900"}`}
+            data-active={t.kind === kind}
+            className="inline-flex items-center"
           >
             {t.label}
           </Link>
         ))}
       </div>
       {kind === "specific" && (
-        <section className="rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900">
-          <h2 className="font-semibold">Senza missione specifica ({without.length})</h2>
-          <p className="text-sm text-zinc-600">
+        <section className="hv-card">
+          <h2 className="hv-section-title">Senza missione specifica ({without.length})</h2>
+          <p className="text-sm text-vv-text2">
             {without.length ? without.map((g) => g.display_name).join(", ") : "Tutti hanno una missione specifica."}
           </p>
         </section>
@@ -98,7 +99,7 @@ async function MissionsContent({
 
 export default function MissionsPage({ searchParams }: PageProps<"/host/missions">) {
   return (
-    <Suspense fallback={<p className="text-zinc-600">Caricamento...</p>}>
+    <Suspense fallback={<p className="text-vv-text2">Caricamento...</p>}>
       <MissionsContent searchParams={searchParams} />
     </Suspense>
   );

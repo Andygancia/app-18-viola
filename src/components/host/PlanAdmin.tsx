@@ -6,15 +6,15 @@ import { utcIsoToRomeLocal } from "@/lib/access/rome-time";
 import { useSafeTransition } from "@/lib/client/safe-action";
 import type { PlanRowView, PlanView } from "@/lib/plan/manage";
 
-const field = "rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900";
-const btn = "min-h-11 rounded-xl border border-zinc-300 bg-white px-4 text-sm text-zinc-900 disabled:opacity-50";
-const btnPrimary = "min-h-11 rounded-xl bg-zinc-900 px-4 text-sm font-medium text-white disabled:opacity-50";
+const field = "hv-input w-auto";
+const btn = "hv-btn-quiet";
+const btnPrimary = "hv-btn";
 
 const STATUS: Record<PlanRowView["status"], { text: string; cls: string }> = {
-  planned: { text: "In programma", cls: "bg-zinc-100 text-zinc-700" },
-  waiting: { text: "In attesa", cls: "bg-amber-100 text-amber-900" },
-  released: { text: "Partita", cls: "bg-green-100 text-green-900" },
-  cancelled: { text: "Annullata", cls: "bg-red-100 text-red-800" },
+  planned: { text: "In programma", cls: "hv-badge-muted" },
+  waiting: { text: "In attesa", cls: "hv-badge-warn" },
+  released: { text: "Partita", cls: "hv-badge-ok" },
+  cancelled: { text: "Annullata", cls: "hv-badge-ko" },
 };
 
 const ERRORS: Record<string, string> = {
@@ -62,14 +62,14 @@ function WindowForm({ plan }: { plan: PlanView }) {
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3">
-      <h2 className="font-semibold text-zinc-900">Fascia oraria</h2>
+    <form onSubmit={save} className="hv-card flex flex-col gap-3">
+      <h2 className="hv-section-title">Fascia oraria</h2>
       <div className="flex flex-wrap gap-3">
-        <label className="flex items-center gap-2 text-sm text-zinc-900">
+        <label className="flex items-center gap-2 text-sm">
           Dalle
           <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} className={field} />
         </label>
-        <label className="flex items-center gap-2 text-sm text-zinc-900">
+        <label className="flex items-center gap-2 text-sm">
           Alle
           <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} className={field} />
         </label>
@@ -78,7 +78,7 @@ function WindowForm({ plan }: { plan: PlanView }) {
         Salva fascia
       </button>
       {(message || error) && (
-        <p role="status" className="text-sm text-zinc-700">
+        <p role="status" className="text-sm text-vv-text2">
           {error ?? message}
         </p>
       )}
@@ -119,15 +119,15 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900">
+    <li className="hv-card flex flex-col gap-2">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-medium break-words">{row.missionTitle}</p>
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-vv-text2">
             {timeFmt.format(new Date(row.plannedAt))} · {row.recipientLabel}
           </p>
         </div>
-        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${status.cls}`}>{status.text}</span>
+        <span className={`hv-badge ${status.cls} shrink-0`}>{status.text}</span>
       </div>
       {editable && !editing && (
         <button type="button" onClick={() => setEditing(true)} className={`${btn} self-start`}>
@@ -210,7 +210,7 @@ function Row({ row, plan }: { row: PlanRowView; plan: PlanView }) {
         </div>
       )}
       {(message || error) && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-vv-ko">
           {error ?? message}
         </p>
       )}
@@ -236,19 +236,19 @@ export function PlanAdmin({ plan }: { plan: PlanView }) {
     <>
       <WindowForm plan={plan} />
       {plan.windowPassed && plan.phase === "arrival" && (
-        <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+        <p role="status" className="hv-note-warn">
           La fascia oraria è già passata: aggiornala prima di avviare le missioni.
         </p>
       )}
 
       {plan.locked ? (
-        <p role="status" className="rounded-xl bg-zinc-100 p-3 text-sm text-zinc-800">
+        <p role="status" className="hv-note-info">
           Il gioco è partito: il piano non si può più rigenerare.
         </p>
       ) : (
         <>
           {plan.stale && (
-            <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            <p role="status" className="hv-note-warn">
               Piano non aggiornato: rigenera.
             </p>
           )}
@@ -258,14 +258,14 @@ export function PlanAdmin({ plan }: { plan: PlanView }) {
         </>
       )}
       {(message || error) && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-vv-ko">
           {error ?? message}
         </p>
       )}
 
       {generated && (
         <>
-          <p className="text-sm text-zinc-700">
+          <p className="text-sm text-vv-text2">
             {plan.counts.scheduled} missioni in programma · {plan.counts.released} partite · {plan.counts.cancelled} annullate
           </p>
           <ul className="flex flex-col gap-2">
@@ -273,8 +273,8 @@ export function PlanAdmin({ plan }: { plan: PlanView }) {
               <Row key={`${r.id}-${r.plannedAt}-${r.userId}-${r.userId2}-${r.groupId}-${r.status}`} row={r} plan={plan} />
             ))}
           </ul>
-          <section className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 text-zinc-900">
-            <h2 className="font-semibold">Squadre</h2>
+          <section className="hv-card flex flex-col gap-2">
+            <h2 className="hv-section-title">Squadre</h2>
             {plan.teams.map((t) => (
               <p key={t.id} className="text-sm">
                 <span className="font-medium">{t.name}</span>: {t.members.map((m) => m.label).join(", ") || "nessuno"}

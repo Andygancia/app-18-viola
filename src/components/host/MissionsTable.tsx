@@ -29,22 +29,22 @@ export function MissionsTable({
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3">
+    <section className="hv-card flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold text-zinc-900">Missioni create</h2>
+        <h2 className="hv-section-title">Missioni create</h2>
         {headerAction}
       </div>
       {missions.length === 0 ? (
-        <p className="text-sm text-zinc-600">Nessuna missione.</p>
+        <p className="text-sm text-vv-text2">Nessuna missione.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-zinc-200">
+        <ul className="flex flex-col divide-y divide-vv-violet/20">
           {missions.map((mission) => {
             const id = mission.id;
             const open = expanded.has(id);
             const panelId = `panel-mission-${id}`;
             const s = missionRowSummary(mission, guests);
             return (
-              <li key={id} className="py-1 text-sm text-zinc-900">
+              <li key={id} className="py-1 text-sm">
                 <button
                   type="button"
                   aria-expanded={open}
@@ -61,12 +61,12 @@ export function MissionsTable({
                       <span className="font-semibold">{s.title}</span>
                     )}
                   </span>
-                  {s.inactive && <span className="shrink-0 text-zinc-600">disattivata</span>}
+                  {s.inactive && <span className="shrink-0 text-vv-text2">disattivata</span>}
                   <span className="shrink-0 font-semibold">{s.points}</span>
                   <Chevron open={open} />
                 </button>
                 {open && (
-                  <div id={panelId} className="pb-2 pt-1">
+                  <div id={panelId} className="hv-card-inner mb-2 mt-1">
                     <MissionForm
                       key={id}
                       embedded

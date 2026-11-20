@@ -9,7 +9,7 @@ type Field = HTMLInputElement | HTMLTextAreaElement;
 type Menu = { start: number; caret: number; items: MissionCommand[]; active: number };
 
 /**
- * Text input / textarea that highlights mission commands in blue and shows a `/` menu.
+ * Text input / textarea that highlights mission commands in lilac and shows a `/` menu.
  * It stays uncontrolled: the real field keeps `name` and `defaultValue`, so the parent form
  * reads it with FormData and notices edits through bubbling `input` events.
  */
@@ -169,9 +169,9 @@ export function CommandField({
     "aria-controls": listId,
     "aria-activedescendant": menu ? `${listId}-${menu.active}` : undefined,
     // Text drawn by the mirror below; the field keeps caret, selection and placeholder.
-    className: `${className} relative block bg-transparent! text-transparent! caret-zinc-900 ${
+    className: `${className} leading-[22px] relative block bg-transparent! text-transparent! caret-vv-text ${
       as === "textarea" ? "[scrollbar-gutter:stable]" : ""
-    } placeholder:text-zinc-500 selection:bg-blue-200/60`,
+    } placeholder:text-vv-text2 selection:bg-vv-violet/40`,
   };
 
   // A trailing newline needs a character after it to take up its line in the mirror.
@@ -182,13 +182,13 @@ export function CommandField({
       <div
         ref={mirrorRef}
         aria-hidden
-        className={`${className} pointer-events-none absolute inset-0 overflow-hidden ${
+        className={`${className} leading-[22px] pointer-events-none absolute inset-0 overflow-hidden ${
           as === "textarea" ? "whitespace-pre-wrap break-words [scrollbar-gutter:stable]" : "whitespace-pre"
         }`}
       >
         {splitHighlights(shown).map((part, i) =>
           part.command ? (
-            <span key={i} className="rounded bg-blue-50 text-blue-600">
+            <span key={i} className="rounded bg-vv-violet/25 text-vv-lilac">
               {part.text}
             </span>
           ) : (
@@ -209,7 +209,7 @@ export function CommandField({
         <ul
           id={listId}
           role="listbox"
-          className="absolute left-0 top-full z-20 mt-1 w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg"
+          className="absolute left-0 top-full z-20 mt-1 w-full overflow-hidden rounded-xl border border-vv-violet/35 bg-vv-card shadow-[0_16px_48px_rgb(0_0_0/0.6)]"
         >
           {menu.items.map((c, i) => (
             <li
@@ -226,11 +226,11 @@ export function CommandField({
               }}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setMenu({ ...menu, active: i })}
-              className={`cursor-pointer px-3 py-2 text-left ${i === menu.active ? "bg-zinc-100" : ""}`}
+              className={`cursor-pointer px-3 py-2 text-left ${i === menu.active ? "bg-vv-violet/20" : ""}`}
             >
-              <span className="font-mono text-sm text-blue-600">{c.token}</span>
-              <span className="ml-2 text-sm font-medium text-zinc-900">{c.label}</span>
-              <span className="block text-xs text-zinc-600">{c.description}</span>
+              <span className="font-mono text-sm text-vv-lilac">{c.token}</span>
+              <span className="ml-2 text-sm font-medium text-vv-text">{c.label}</span>
+              <span className="block text-xs text-vv-text2">{c.description}</span>
             </li>
           ))}
         </ul>
