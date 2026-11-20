@@ -105,7 +105,7 @@ describe("mission audience in the plan and its release", () => {
     expect(await missionsOf(b.id)).toEqual(sorted([m1, m2]));
   });
 
-  it("start: only mission assigned to all chosen, not in random pool, on top of N", async () => {
+  it("start: only mission goes to its chosen guest, not in the random pool, and counts toward their points", async () => {
     await perPlayer(1);
     const a = await createGuest("guestA");
     const b = await createGuest("guestB");
@@ -113,7 +113,8 @@ describe("mission audience in the plan and its release", () => {
     const m2 = await mission({ audience: "only" });
     await audience(m2, [a.id]);
     await startMissionsNow();
-    expect(await missionsOf(a.id)).toEqual(sorted([m1, m2]));
+    // The only mission (same points as m1) fills a's share of the level, so m1 goes to b.
+    expect(await missionsOf(a.id)).toEqual([m2]);
     expect(await missionsOf(b.id)).toEqual([m1]);
   });
 

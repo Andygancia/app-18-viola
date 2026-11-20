@@ -39,14 +39,20 @@ describe("missions phase", () => {
     const { data: settings } = await admin.from("event_settings").select("phase").single();
     expect(settings?.phase).toBe("missions");
 
+    // Mandatory missions count toward the level: every guest reaches the same points.
+    const totals: number[] = [];
     for (const g of guests) {
       const { data } = await admin
         .from("assignments")
-        .select("id, missions!inner(kind)")
+        .select("id, missions!inner(kind, points)")
         .eq("user_id", g.id)
-        .eq("missions.kind", "individual");
-      expect(data).toHaveLength(3);
+        .in("missions.kind", ["individual", "specific"]);
+      expect(data!.length).toBeGreaterThan(0);
+      totals.push(
+        data!.reduce((sum, r) => sum + (r.missions as unknown as { points: number }).points, 0),
+      );
     }
+    expect(new Set(totals).size).toBe(1);
     const { data: aSpec } = await admin
       .from("assignments")
       .select("id")
