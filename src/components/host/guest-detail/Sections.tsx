@@ -72,7 +72,7 @@ export function PointsSection({ d, actions, renderBonusActions, renderMalusActio
           {d.bonuses.map((b) => (
             <li key={b.id} className="flex items-center justify-between gap-2 py-1.5">
               <span>
-                +{b.points} · {fmt.format(new Date(b.created_at))}
+                {b.kind === "balance" ? "Bilanciamento " : ""}+{b.points} · {fmt.format(new Date(b.created_at))}
               </span>
               {renderBonusActions?.(b)}
             </li>

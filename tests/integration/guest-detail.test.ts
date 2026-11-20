@@ -56,7 +56,10 @@ describe("loadGuestDetail", () => {
     expect(d!.points).toEqual({ total: 15, missions: 10, bonus: 5, malus: 0, rank: 1 });
     expect(d!.malus).toEqual([]);
     expect(d!.bonuses).toHaveLength(1);
-    expect(d!.bonuses[0]).toMatchObject({ points: 5 });
+    expect(d!.bonuses[0]).toMatchObject({ points: 5, kind: "bonus" });
+    await admin.from("bonus_points").insert({ user_id: anna.id, points: 7, kind: "balance" });
+    const d2 = await loadGuestDetail(admin, host.client, anna.id);
+    expect(d2!.bonuses.map((b) => b.kind).sort()).toEqual(["balance", "bonus"]);
     expect(d!.team?.id).toBe(g1);
     expect(d!.team?.teammates).toEqual(["bruno"]);
     expect(d!.groups).toHaveLength(2);

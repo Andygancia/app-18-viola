@@ -86,7 +86,7 @@ export type GuestDetail = {
   faceId: boolean;
   pushEnabled: boolean;
   points: { total: number; missions: number; bonus: number; malus: number; rank: number | null };
-  bonuses: { id: number; points: number; created_at: string }[];
+  bonuses: { id: number; points: number; created_at: string; kind: "bonus" | "balance" }[];
   malus: MalusReportRow[];
   malusPenalties: { id: number; points: number; reason: MalusPenaltyReason; title: string; created_at: string }[];
   team: { id: number; name: string; teammates: string[] } | null;
@@ -153,7 +153,7 @@ export async function loadGuestDetail(
     admin.from("guest_pins").select("pin").eq("user_id", userId).maybeSingle(),
     admin.from("passkeys").select("id", { count: "exact", head: true }).eq("user_id", userId),
     admin.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", userId),
-    admin.from("bonus_points").select("id, points, created_at").eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }),
+    admin.from("bonus_points").select("id, points, created_at, kind").eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }),
     admin.from("group_members").select("group_id").eq("user_id", userId).maybeSingle(),
     admin.from("groups").select("id, name").order("id"),
     admin.from("event_settings").select("phase, shuttle_trip, shuttle_return_at").eq("id", 1).single(),
@@ -195,7 +195,7 @@ export async function loadGuestDetail(
 
   const set = ok(settings);
   if (!set) throw new Error("event_settings missing");
-  const bonuses = (ok(bonusRows) ?? []) as { id: number; points: number; created_at: string }[];
+  const bonuses = (ok(bonusRows) ?? []) as GuestDetail["bonuses"];
   const bonusSum = bonuses.reduce((a, b) => a + b.points, 0);
   if (board.error) throw new Error(board.error.message);
   const boardRows = (board.data ?? []) as { user_id: string; points: number }[];
