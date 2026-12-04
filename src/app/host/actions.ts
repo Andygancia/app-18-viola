@@ -326,7 +326,11 @@ export async function changeHostCode(input: {
     String(input.current),
     String(input.next),
   );
+  // Revoke the refresh token the throwaway sign-in created (global scope, server-side).
+  const { error: outErr } = await client.auth.signOut();
+  if (outErr) console.error("changeHostCode signOut failed", outErr);
   if (!res.ok) {
+    if (res.error === "locked") return { error: "Troppi tentativi, riprova tra qualche minuto" };
     if (res.error === "wrong_code") return { error: "Codice attuale errato" };
     if (res.error === "invalid_code") return { error: "Il nuovo codice deve avere 8 cifre" };
     throw new Error("forbidden");

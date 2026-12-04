@@ -76,9 +76,25 @@ describe("host code", () => {
 
   it("updateGuestCore refuses a host pin", async () => {
     const host = await createGuest("Capo", { host: true, pin: "1234" });
-    expect(await updateGuestCore(admin, { id: host.id, pin: "5555" })).toEqual({
+    for (const pin of ["5555", "24681357"]) {
+      expect(await updateGuestCore(admin, { id: host.id, pin })).toEqual({
+        ok: false,
+        error: "host_code",
+      });
+    }
+  });
+
+  it("repeated wrong current codes lock the change", async () => {
+    const host = await createGuest("Capo", { host: true, pin: "1234" });
+    for (let i = 0; i < 5; i++) {
+      expect(await changeHostCodeCore(admin, signInFn(), host.id, "9999", "24681357")).toEqual({
+        ok: false,
+        error: "wrong_code",
+      });
+    }
+    expect(await changeHostCodeCore(admin, signInFn(), host.id, "1234", "24681357")).toEqual({
       ok: false,
-      error: "host_code",
+      error: "locked",
     });
   });
 });

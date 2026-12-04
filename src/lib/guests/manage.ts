@@ -115,8 +115,15 @@ export async function updateGuestCore(
     if (!loginName || !displayName) return { ok: false, error: "invalid_name" };
     nameRow = { login_name: loginName, display_name: displayName };
   }
-  if (input.pin !== undefined && !validatePin(input.pin)) {
-    return { ok: false, error: "invalid_pin" };
+  if (input.pin !== undefined) {
+    const { data: who, error: whoErr } = await admin
+      .from("profiles")
+      .select("is_host")
+      .eq("id", input.id)
+      .maybeSingle();
+    if (whoErr) throw new Error(whoErr.message);
+    if (who?.is_host) return { ok: false, error: "host_code" };
+    if (!validatePin(input.pin)) return { ok: false, error: "invalid_pin" };
   }
 
   if (nameRow) {
@@ -132,12 +139,11 @@ export async function updateGuestCore(
 
   const { data: target, error: targetErr } = await admin
     .from("profiles")
-    .select("username, login_name, is_host")
+    .select("username, login_name")
     .eq("id", input.id)
     .maybeSingle();
   if (targetErr) throw new Error(targetErr.message);
   if (!target) throw new Error("guest_not_found");
-  if (target.is_host && input.pin !== undefined) return { ok: false, error: "host_code" };
   const username = target.username as string;
 
   let oldPin: string | null = null;
