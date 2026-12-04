@@ -1,17 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { assignLateJoiner } from "../missions/phase";
-import { pinToPassword, usernameToEmail } from "./credentials";
+import { pinToPassword, usernameToEmail, validateLoginCode } from "./credentials";
+import { lockState } from "./lockout";
 import { normalizeName } from "./name";
 import { isRateLimitError } from "./rate-limit";
 
-export type LoginError = "invalid_credentials" | "locked" | "rate_limited" | "disabled";
+export type LoginError = "invalid_credentials" | "locked" | "blocked" | "rate_limited" | "disabled";
 
 export type SignInFn = (
   email: string,
   password: string,
 ) => Promise<{ error: unknown | null }>;
-
-const MAX_FAILURES = 5;
 
 async function clearAttempts(admin: SupabaseClient, loginName: string): Promise<void> {
   const { error } = await admin.from("login_attempts").delete().eq("login_name", loginName);
@@ -35,12 +34,10 @@ export async function loginWithNameCore(
     console.error("register_login_attempt failed", attemptErr);
     return { ok: false, error: "invalid_credentials" };
   }
-  if (
-    attempt.failures > MAX_FAILURES ||
-    (attempt.locked_until && new Date(attempt.locked_until).getTime() > Date.now())
-  ) {
-    return { ok: false, error: "locked" };
-  }
+  const state = lockState(attempt, Date.now());
+  if (state === "blocked") return { ok: false, error: "blocked" };
+  if (state === "locked") return { ok: false, error: "locked" };
+  if (!validateLoginCode(input.pin)) return { ok: false, error: "invalid_credentials" };
 
   const { data: profile, error: profileErr } = await admin
     .from("profiles")

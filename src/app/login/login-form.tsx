@@ -43,8 +43,8 @@ export function LoginForm() {
             name="pin"
             type="password"
             inputMode="numeric"
-            pattern="\d{4}"
-            maxLength={4}
+            pattern="\d{4}|\d{8}"
+            maxLength={8}
             required
             autoComplete="current-password"
             className="vv-input font-vv-mono tracking-[0.4em]"
