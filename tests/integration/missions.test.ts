@@ -1,9 +1,27 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createGuestCore } from "@/lib/guests/manage";
 import { loginWithNameCore } from "@/lib/auth/login";
 import { upsertMissionCore } from "@/lib/missions/manage";
 import { createSubmissionCore } from "@/lib/missions/submit";
 import { admin, createGuest, resetDb, startMissionsNow } from "./helpers";
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
+const uploadedProofs: string[] = [];
+
+afterEach(async () => {
+  if (uploadedProofs.length) await admin.storage.from("proofs").remove(uploadedProofs.splice(0));
+});
+
+/** Uploads a real proof file as the guest (the database requires it for photo missions). */
+async function uploadProof(g: { id: string; client: SupabaseClient }): Promise<{ id: string; path: string }> {
+  const id = crypto.randomUUID();
+  const path = `${g.id}/${id}.jpg`;
+  const up = await g.client.storage.from("proofs").upload(path, JPEG, { contentType: "image/jpeg" });
+  if (up.error) throw up.error;
+  uploadedProofs.push(path);
+  return { id, path };
+}
 
 async function count(table: string): Promise<number> {
   const { count, error } = await admin
@@ -153,11 +171,16 @@ describe("submissions", () => {
     if (error) throw error;
   }
 
+  async function photoRow(g: Parameters<typeof uploadProof>[0], assignmentId: number) {
+    const { id, path } = await uploadProof(g);
+    return { id, assignment_id: assignmentId, submitted_by: g.id, photo_path: path };
+  }
+
   it("group submission visible to all members", async () => {
     const { ga, gb, assignmentId } = await groupAssignment();
     const { error } = await ga.client
       .from("submissions")
-      .insert({ assignment_id: assignmentId, submitted_by: ga.id });
+      .insert(await photoRow(ga, assignmentId));
     expect(error).toBeNull();
     const { data } = await gb.client
       .from("submissions")
@@ -166,7 +189,7 @@ describe("submissions", () => {
     expect(data).toEqual([{ status: "pending" }]);
     const { error: dup } = await gb.client
       .from("submissions")
-      .insert({ assignment_id: assignmentId, submitted_by: gb.id });
+      .insert(await photoRow(gb, assignmentId));
     expect(dup?.code).toBe("23505");
   });
 
@@ -175,7 +198,7 @@ describe("submissions", () => {
     await setMissionAutoApprove(missionId);
     const { data, error } = await ga.client
       .from("submissions")
-      .insert({ assignment_id: assignmentId, submitted_by: ga.id, status: "rejected" })
+      .insert({ ...(await photoRow(ga, assignmentId)), status: "rejected" })
       .select("status, reviewed_at")
       .single();
     expect(error).toBeNull();
@@ -188,7 +211,7 @@ describe("submissions", () => {
     await admin.from("event_settings").update({ auto_approve: true }).eq("id", 1);
     const { data, error } = await ga.client
       .from("submissions")
-      .insert({ assignment_id: assignmentId, submitted_by: ga.id })
+      .insert(await photoRow(ga, assignmentId))
       .select("status")
       .single();
     expect(error).toBeNull();
@@ -199,7 +222,7 @@ describe("submissions", () => {
     const { ga, assignmentId, missionId } = await groupAssignment();
     const { error } = await ga.client
       .from("submissions")
-      .insert({ assignment_id: assignmentId, submitted_by: ga.id });
+      .insert(await photoRow(ga, assignmentId));
     expect(error).toBeNull();
     await setMissionAutoApprove(missionId);
     const { data } = await admin.from("submissions").select("status").eq("assignment_id", assignmentId);
@@ -209,7 +232,7 @@ describe("submissions", () => {
   it("core returns the stored status: approved with auto approve", async () => {
     const { ga, assignmentId, missionId } = await groupAssignment();
     await setMissionAutoApprove(missionId);
-    const id = crypto.randomUUID();
+    const { id } = await uploadProof(ga);
     expect(
       await createSubmissionCore(ga.client, ga.id, { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` }),
     ).toEqual({ ok: true, status: "approved" });
@@ -217,7 +240,7 @@ describe("submissions", () => {
 
   it("core returns the stored status: pending without auto approve", async () => {
     const { ga, assignmentId } = await groupAssignment();
-    const id = crypto.randomUUID();
+    const { id } = await uploadProof(ga);
     expect(
       await createSubmissionCore(ga.client, ga.id, { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` }),
     ).toEqual({ ok: true, status: "pending" });
@@ -247,16 +270,16 @@ describe("submissions", () => {
   it("core treats a retry with the same submission id as success (lost response)", async () => {
     const { ga, gb, assignmentId, missionId } = await groupAssignment();
     await setMissionAutoApprove(missionId);
-    const id = crypto.randomUUID();
+    const { id } = await uploadProof(ga);
     const input = { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` };
     expect(await createSubmissionCore(ga.client, ga.id, input)).toEqual({ ok: true, status: "approved" });
     expect(await createSubmissionCore(ga.client, ga.id, input)).toEqual({ ok: true, status: "approved" });
     // A different id on the already-submitted assignment is still a duplicate, for anyone.
-    const id2 = crypto.randomUUID();
+    const { id: id2 } = await uploadProof(ga);
     expect(
       await createSubmissionCore(ga.client, ga.id, { id: id2, assignmentId, photoPath: `${ga.id}/${id2}.jpg` }),
     ).toEqual({ ok: false, error: "already_submitted" });
-    const id3 = crypto.randomUUID();
+    const { id: id3 } = await uploadProof(gb);
     expect(
       await createSubmissionCore(gb.client, gb.id, { id: id3, assignmentId, photoPath: `${gb.id}/${id3}.jpg` }),
     ).toEqual({ ok: false, error: "already_submitted" });
@@ -269,10 +292,9 @@ describe("submissions", () => {
 
   it("submission rejected when phase finished", async () => {
     const { ga, assignmentId } = await groupAssignment();
+    const row = await photoRow(ga, assignmentId);
     await admin.from("event_settings").update({ phase: "finished" }).eq("id", 1);
-    const { error } = await ga.client
-      .from("submissions")
-      .insert({ assignment_id: assignmentId, submitted_by: ga.id });
+    const { error } = await ga.client.from("submissions").insert(row);
     expect(error).not.toBeNull();
     const id = crypto.randomUUID();
     const res = await createSubmissionCore(ga.client, ga.id, {
@@ -287,19 +309,19 @@ describe("submissions", () => {
     const { ga, gb, assignmentId } = await groupAssignment();
     const { data: first } = await ga.client
       .from("submissions")
-      .insert({ assignment_id: assignmentId, submitted_by: ga.id })
+      .insert(await photoRow(ga, assignmentId))
       .select("id")
       .single();
     await admin.from("submissions").update({ status: "rejected" }).eq("id", first!.id);
     const { error } = await gb.client
       .from("submissions")
-      .insert({ assignment_id: assignmentId, submitted_by: gb.id });
+      .insert(await photoRow(gb, assignmentId));
     expect(error).toBeNull();
   });
 
   it("core validates photo path and maps duplicates", async () => {
     const { ga, gb, assignmentId } = await groupAssignment();
-    const id = crypto.randomUUID();
+    const { id } = await uploadProof(ga);
     // wrong path (another user's folder)
     expect(
       await createSubmissionCore(ga.client, ga.id, {
@@ -316,7 +338,7 @@ describe("submissions", () => {
     expect(
       await createSubmissionCore(ga.client, ga.id, { id, assignmentId, photoPath: `${ga.id}/${id}.jpg` }),
     ).toEqual({ ok: true, status: "pending" });
-    const id2 = crypto.randomUUID();
+    const { id: id2 } = await uploadProof(gb);
     expect(
       await createSubmissionCore(gb.client, gb.id, {
         id: id2,

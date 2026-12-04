@@ -136,7 +136,7 @@ describe("timed missions", () => {
   it("submission made in time can be approved after expiry", async () => {
     const { guests } = await setup(2);
     await setPhase("missions");
-    const a = await assign(await mission({ duration_minutes: 15 }), guests[0].id);
+    const a = await assign(await mission({ duration_minutes: 15, requires_photo: false }), guests[0].id);
     const { data: sub, error } = await guests[0].client
       .from("submissions")
       .insert({ assignment_id: a.id, submitted_by: guests[0].id })

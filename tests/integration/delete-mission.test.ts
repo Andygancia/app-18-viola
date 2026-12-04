@@ -25,6 +25,10 @@ async function setup() {
 
 async function submit(guest: { id: string; client: SupabaseClient }, assignmentId: number) {
   const id = crypto.randomUUID();
+  const up = await guest.client.storage
+    .from("proofs")
+    .upload(`${guest.id}/${id}.jpg`, new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { contentType: "image/jpeg" });
+  expect(up.error).toBeNull();
   const res = await createSubmissionCore(guest.client, guest.id, {
     id,
     assignmentId,

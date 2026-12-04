@@ -106,6 +106,10 @@ describe("loadMission", () => {
 
     const id = randomUUID();
     const photoPath = `${g1.id}/${id}.jpg`;
+    const up = await g1.client.storage
+      .from("proofs")
+      .upload(photoPath, new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { contentType: "image/jpeg" });
+    expect(up.error).toBeNull();
     const sub = await createSubmissionCore(g1.client, g1.id, { id, assignmentId: a.id, photoPath });
     expect(sub.ok).toBe(true);
 
@@ -121,5 +125,6 @@ describe("loadMission", () => {
     expect(approved!.card.status).toBe("approved");
     expect(approved!.card.myPhotoPath).toBe(photoPath);
     expect(approved!.card.pointsAwarded).toBe(40);
+    await admin.storage.from("proofs").remove([photoPath]);
   });
 });

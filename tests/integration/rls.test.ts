@@ -13,7 +13,7 @@ async function setPhase(phase: "arrival" | "missions" | "finished") {
 async function mission(kind = "individual") {
   const { data, error } = await admin
     .from("missions")
-    .insert({ kind, title: "t", description: "d", points: 10 })
+    .insert({ kind, title: "t", description: "d", points: 10, requires_photo: false })
     .select()
     .single();
   if (error) throw error;

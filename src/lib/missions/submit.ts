@@ -78,6 +78,7 @@ export async function createSubmissionCore(
   }
   if (/vote_mission/.test(error.message)) return { ok: false, error: "vote_mission" };
   if (/duel_lost/.test(error.message)) return { ok: false, error: "duel_lost" };
+  if (/inactive/.test(error.message)) return { ok: false, error: "inactive" };
   if (error.code === "42501" || /row-level security/i.test(error.message)) {
     if (await phaseClosed(client)) return { ok: false, error: "phase_closed" };
     const { data: again } = await client
