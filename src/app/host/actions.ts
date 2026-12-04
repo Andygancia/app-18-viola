@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { changeHostCodeCore } from "@/lib/auth/host-code";
 import { requireHostForAction } from "@/lib/auth/require-host";
@@ -312,7 +313,7 @@ export async function changeHostCode(input: {
   current: string;
   next: string;
 }): Promise<{ error: string | null }> {
-  const { userId } = await requireHostForAction();
+  const { userId, supabase } = await requireHostForAction();
   // Verify the current code on a throwaway client: it must never touch the session cookies.
   const client = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -328,15 +329,22 @@ export async function changeHostCode(input: {
   );
   // Revoke only the throwaway session (scope "local" = this client's own session, not the host's browser).
   const { error: outErr } = await client.auth.signOut({ scope: "local" });
-  if (outErr) console.error("changeHostCode signOut failed", outErr);
+  // session_not_found is expected after a successful change (the password update revokes it).
+  if (outErr && (outErr as { code?: string }).code !== "session_not_found") {
+    console.error("changeHostCode signOut failed", outErr);
+  }
   if (!res.ok) {
     if (res.error === "locked") return { error: "Troppi tentativi, riprova tra qualche minuto" };
     if (res.error === "wrong_code") return { error: "Codice attuale errato" };
     if (res.error === "invalid_code") return { error: "Il nuovo codice deve avere 8 cifre" };
     throw new Error("forbidden");
   }
-  revalidatePath("/host", "layout");
-  return { error: null };
+  // The password update revoked every session of this host: end the browser one explicitly.
+  const { error: ownErr } = await supabase.auth.signOut({ scope: "local" });
+  if (ownErr && (ownErr as { code?: string }).code !== "session_not_found") {
+    console.error("changeHostCode own signOut failed", ownErr);
+  }
+  redirect("/login?codice=cambiato");
 }
 
 export async function deleteGuest(id: string): Promise<void> {

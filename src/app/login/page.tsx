@@ -6,11 +6,11 @@ import { AUTH_MESSAGES } from "@/lib/auth/messages";
 import { isPasskeyConfigured } from "@/lib/auth/passkey";
 import { LoginForm } from "./login-form";
 
-type SearchParams = Promise<{ disabled?: string | string[] }>;
+type SearchParams = Promise<{ disabled?: string | string[]; codice?: string | string[] }>;
 
 async function LoginContent({ searchParams }: { searchParams: SearchParams }) {
   await connection();
-  const { disabled } = await searchParams;
+  const { disabled, codice } = await searchParams;
   return (
     <>
       {disabled === "1" && (
@@ -19,6 +19,11 @@ async function LoginContent({ searchParams }: { searchParams: SearchParams }) {
           className="rounded-xl border border-vv-ko/50 bg-vv-ko/10 px-3 py-2 text-sm text-vv-ko"
         >
           {AUTH_MESSAGES.disabled}
+        </p>
+      )}
+      {codice === "cambiato" && (
+        <p role="status" className="rounded-xl border border-vv-violet/40 bg-vv-card px-3 py-2 text-sm text-vv-text2">
+          Codice cambiato. Accedi con il nuovo codice.
         </p>
       )}
       <PasskeyLoginButton configured={isPasskeyConfigured()} />
