@@ -326,8 +326,8 @@ export async function changeHostCode(input: {
     String(input.current),
     String(input.next),
   );
-  // Revoke the refresh token the throwaway sign-in created (global scope, server-side).
-  const { error: outErr } = await client.auth.signOut();
+  // Revoke only the throwaway session (scope "local" = this client's own session, not the host's browser).
+  const { error: outErr } = await client.auth.signOut({ scope: "local" });
   if (outErr) console.error("changeHostCode signOut failed", outErr);
   if (!res.ok) {
     if (res.error === "locked") return { error: "Troppi tentativi, riprova tra qualche minuto" };
