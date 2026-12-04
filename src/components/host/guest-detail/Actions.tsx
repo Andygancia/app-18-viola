@@ -12,6 +12,7 @@ import {
   setBackBoardedByHost,
   setCheckedIn,
   setGuestShuttle,
+  unlockLogin,
 } from "@/app/host/actions";
 import { GuestActions, type GuestRowData } from "@/components/host/GuestAdmin";
 import { ToggleButton } from "@/components/host/ToggleButton";
@@ -28,10 +29,47 @@ function ErrorLine({ error }: { error: string | null }) {
   ) : null;
 }
 
-export function ProfileActions({ guest, checkedIn }: { guest: GuestRowData; checkedIn: boolean }) {
+function UnlockLogin({ userId, blocked }: { userId: string; blocked: boolean }) {
+  const router = useRouter();
+  const { pending, error, run } = useSafeTransition();
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-semibold text-vv-ko">
+        {blocked ? "Accesso bloccato" : "Accesso bloccato per qualche minuto"}
+      </p>
+      <div>
+        <button
+          type="button"
+          className={btn}
+          disabled={pending}
+          onClick={() =>
+            run(async () => {
+              await unlockLogin(userId);
+              router.refresh();
+            })
+          }
+        >
+          Sblocca accesso
+        </button>
+      </div>
+      <ErrorLine error={error} />
+    </div>
+  );
+}
+
+export function ProfileActions({
+  guest,
+  checkedIn,
+  loginLock,
+}: {
+  guest: GuestRowData;
+  checkedIn: boolean;
+  loginLock: "open" | "locked" | "blocked";
+}) {
   const router = useRouter();
   return (
     <div className="flex flex-col gap-3">
+      {loginLock !== "open" && <UnlockLogin userId={guest.id} blocked={loginLock === "blocked"} />}
       <ToggleButton on={checkedIn} labelOn="Presente" labelOff="Assente" action={setCheckedIn.bind(null, guest.id)} />
       <GuestActions guest={guest} onDeleted={() => router.replace("/host/guests")} />
     </div>

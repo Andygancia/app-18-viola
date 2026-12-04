@@ -89,6 +89,21 @@ describe("passkeys", () => {
     expect(data!.last_used_at).not.toBeNull();
   });
 
+  it("passkey login clears the lock", async () => {
+    const a = await createGuest("anna");
+    await addPasskey(a.id, "cred-a");
+    const { error } = await admin
+      .from("login_attempts")
+      .insert({ login_name: "anna", failures: 20, locked_until: "infinity" });
+    if (error) throw error;
+    const id = await addChallenge("login", future());
+    const verify = vi.fn().mockResolvedValue({ verified: true, authenticationInfo: { newCounter: 2 } });
+    const res = await finishPasskeyLoginCore(admin, id, loginResponse("cred-a"), verify as unknown as VerifyLogin, cfg);
+    expect(res).toEqual({ ok: true, userId: a.id });
+    const { data } = await admin.from("login_attempts").select("login_name").eq("login_name", "anna");
+    expect(data).toEqual([]);
+  });
+
   it("registration stores passkey for user", async () => {
     const a = await createGuest("anna");
     const id = await addChallenge("register", future(), a.id);

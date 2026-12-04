@@ -102,11 +102,15 @@ export async function finishPasskeyLoginCore(
 
   const { data: owner, error: ownerErr } = await admin
     .from("profiles")
-    .select("disabled_at")
+    .select("disabled_at, login_name")
     .eq("id", passkey.user_id)
     .maybeSingle();
   if (ownerErr || !owner) return { ok: false, error: "verification_failed" };
   if (owner.disabled_at) return { ok: false, error: "disabled" };
+
+  // A passkey login proves who they are: clear any PIN lock. Never fail the login on cleanup.
+  const { error: clearErr } = await admin.from("login_attempts").delete().eq("login_name", owner.login_name);
+  if (clearErr) console.error("login_attempts cleanup failed", clearErr);
 
   await admin
     .from("passkeys")

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { loginLockStates } from "@/lib/auth/unlock";
 import { requireHost } from "@/lib/auth/require-host";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generatePin } from "@/lib/auth/name";
@@ -55,6 +56,10 @@ async function GuestsPageContent() {
   // Access users only show the entry QR: no check-in, points or moderation.
   const guests = all.filter((g) => g.is_host || g.role !== "access");
   const accessUsers = all.filter((g) => !g.is_host && g.role === "access");
+  const lockStates = await loginLockStates(
+    createAdminClient(),
+    guests.filter((g) => !g.is_host).map((g) => g.login_name),
+  );
   const pins = new Map<string, string>((pinRows ?? []).map((r) => [r.user_id, r.pin]));
   const points = new Map<string, number>(
     ((board ?? []) as { user_id: string; points: number }[]).map((r) => [r.user_id, r.points]),
@@ -103,6 +108,9 @@ async function GuestsPageContent() {
                     <span className="hv-badge hv-badge-accent ml-2">host</span>
                   )}
                   {!g.is_host && g.disabled_at && <DisabledBadge />}
+                  {!g.is_host && (lockStates.get(g.login_name) ?? "open") !== "open" && (
+                    <span className="hv-badge hv-badge-ko ml-2">Bloccato</span>
+                  )}
                 </td>
                 <td className="font-mono">{pins.get(g.id) ?? "—"}</td>
                 <td>

@@ -20,6 +20,7 @@ import { moveGuestToGroupCore } from "@/lib/guests/move-group";
 import { setUserDisabledCore, type DisableError } from "@/lib/guests/disable";
 import { isResetConfirmed, resetEveningCore } from "@/lib/evenings/reset";
 import { decideDuelVoteCore } from "@/lib/missions/vote";
+import { unlockLoginCore } from "@/lib/auth/unlock";
 import { deleteProofCore } from "@/lib/missions/delete-proof";
 import { removeEveningPhotos } from "@/lib/evenings/photos";
 import { saveEveningCore, type SaveEveningResult } from "@/lib/evenings/save";
@@ -661,3 +662,10 @@ export async function editPlanRow(
   return { ok: true };
 }
 
+/** Clears the PIN lock (timed or permanent) of a guest. */
+export async function unlockLogin(userId: string): Promise<void> {
+  await requireHostForAction();
+  if (typeof userId !== "string" || !UUID_RE.test(userId)) fail("invalid");
+  await unlockLoginCore(createAdminClient(), userId);
+  revalidatePath("/host", "layout");
+}

@@ -5,6 +5,7 @@ import { publicName } from "@/lib/leaderboard";
 import { resolveMissionCommands, teamLabel } from "@/lib/missions/commands";
 import { loadMissions, type MissionData } from "@/lib/missions/load";
 import type { MissionStatus } from "@/lib/missions/status";
+import { loginLockStates } from "@/lib/auth/unlock";
 import { guestLabel } from "@/lib/profile/label";
 import { signedAvatarUrls } from "@/lib/profile/signed-avatar";
 import type { Phase } from "@/lib/types";
@@ -59,6 +60,7 @@ export function pointsBreakdown(
  * Everything the host guest-detail page shows.
  * - profile fields: id, displayName, nickname, label (guestLabel), loginName, avatarUrl (signed, or null), pin (or null)
  * - checkedInAt: arrival time or null; rulesAcceptedAt; disabled (disabled_at set)
+ * - loginLock: state of the PIN lockout (login_attempts)
  * - faceId: has at least one passkey; pushEnabled: has at least one push subscription
  * - points: total and rank from the leaderboard RPC (rank is 1-based, null when not listed);
  *   missions = total - bonus + malus; bonus = sum of bonus_points; malus = received + penalties (positive)
@@ -85,6 +87,8 @@ export type GuestDetail = {
   disabled: boolean;
   faceId: boolean;
   pushEnabled: boolean;
+  /** PIN lock: "locked" = timed, "blocked" = permanent until the host unlocks. */
+  loginLock: "open" | "locked" | "blocked";
   points: { total: number; missions: number; bonus: number; malus: number; rank: number | null };
   bonuses: { id: number; points: number; created_at: string; kind: "bonus" | "balance" }[];
   malus: MalusReportRow[];
@@ -272,6 +276,8 @@ export async function loadGuestDetail(
     for (const r of pendingRows) if (!(r.assignment_id in pendingSubmissionByAssignment)) pendingSubmissionByAssignment[r.assignment_id] = r.id;
   }
 
+  const loginLock = (await loginLockStates(admin, [profile.login_name])).get(profile.login_name) ?? "open";
+
   const avatarPath = profile.avatar_path as string | null;
   const avatarUrl = avatarPath ? ((await signedAvatarUrls(admin, [avatarPath])).get(avatarPath) ?? null) : null;
 
@@ -288,6 +294,7 @@ export async function loadGuestDetail(
     disabled: profile.disabled_at !== null,
     faceId: (passkeys.count ?? 0) > 0,
     pushEnabled: (pushes.count ?? 0) > 0,
+    loginLock,
     points: { ...pointsBreakdown(total, bonusSum, malusTotals.received + malusTotals.penalties), rank },
     bonuses,
     malus: malusReports,

@@ -44,6 +44,7 @@ async function GuestDetailContent({ params }: { params: Promise<{ id: string }> 
         actions={
           <ProfileActions
             checkedIn={detail.checkedInAt !== null}
+            loginLock={detail.loginLock}
             guest={{
               id: detail.id,
               displayName: detail.displayName,
