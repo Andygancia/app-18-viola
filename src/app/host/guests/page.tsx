@@ -10,6 +10,7 @@ import { guestLabel } from "@/lib/profile/label";
 import { loadShuttleCore } from "@/lib/access/shuttle";
 import { ShuttleAdmin } from "@/components/host/ShuttleAdmin";
 import Link from "next/link";
+import { UnlockLoginButton } from "@/components/host/UnlockLoginButton";
 import { ClickableRow } from "@/components/host/ClickableRow";
 import { AddGuestButton, DisabledBadge, GuestActions } from "@/components/host/GuestAdmin";
 
@@ -58,7 +59,7 @@ async function GuestsPageContent() {
   const accessUsers = all.filter((g) => !g.is_host && g.role === "access");
   const lockStates = await loginLockStates(
     createAdminClient(),
-    guests.filter((g) => !g.is_host).map((g) => g.login_name),
+    all.filter((g) => !g.is_host).map((g) => g.login_name),
   );
   const pins = new Map<string, string>((pinRows ?? []).map((r) => [r.user_id, r.pin]));
   const points = new Map<string, number>(
@@ -176,9 +177,17 @@ async function GuestsPageContent() {
                 <td>
                   {g.display_name}
                   {g.disabled_at && <DisabledBadge />}
+                  {(lockStates.get(g.login_name) ?? "open") !== "open" && (
+                    <span className="hv-badge hv-badge-ko ml-2">Bloccato</span>
+                  )}
                 </td>
                 <td className="font-mono">{pins.get(g.id) ?? "—"}</td>
                 <td>
+                  {(lockStates.get(g.login_name) ?? "open") !== "open" && (
+                    <div className="mb-2">
+                      <UnlockLoginButton userId={g.id} />
+                    </div>
+                  )}
                   <GuestActions
                     guest={{
                       id: g.id,

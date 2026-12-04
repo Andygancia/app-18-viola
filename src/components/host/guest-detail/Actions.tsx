@@ -12,9 +12,9 @@ import {
   setBackBoardedByHost,
   setCheckedIn,
   setGuestShuttle,
-  unlockLogin,
 } from "@/app/host/actions";
 import { GuestActions, type GuestRowData } from "@/components/host/GuestAdmin";
+import { UnlockLoginButton } from "@/components/host/UnlockLoginButton";
 import { ToggleButton } from "@/components/host/ToggleButton";
 import { useSafeTransition } from "@/lib/client/safe-action";
 
@@ -30,29 +30,14 @@ function ErrorLine({ error }: { error: string | null }) {
 }
 
 function UnlockLogin({ userId, blocked }: { userId: string; blocked: boolean }) {
-  const router = useRouter();
-  const { pending, error, run } = useSafeTransition();
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm font-semibold text-vv-ko">
         {blocked ? "Accesso bloccato" : "Accesso bloccato per qualche minuto"}
       </p>
       <div>
-        <button
-          type="button"
-          className={btn}
-          disabled={pending}
-          onClick={() =>
-            run(async () => {
-              await unlockLogin(userId);
-              router.refresh();
-            })
-          }
-        >
-          Sblocca accesso
-        </button>
+        <UnlockLoginButton userId={userId} />
       </div>
-      <ErrorLine error={error} />
     </div>
   );
 }
