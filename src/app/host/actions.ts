@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { createClient } from "@supabase/supabase-js";
+import { changeHostCodeCore } from "@/lib/auth/host-code";
 import { requireHostForAction } from "@/lib/auth/require-host";
 import {
   createGuestCore,
@@ -304,6 +306,33 @@ export async function updateGuest(input: {
   const res = await updateGuestCore(createAdminClient(), input);
   if (res.ok) revalidatePath("/host", "layout");
   return res;
+}
+
+export async function changeHostCode(input: {
+  current: string;
+  next: string;
+}): Promise<{ error: string | null }> {
+  const { userId } = await requireHostForAction();
+  // Verify the current code on a throwaway client: it must never touch the session cookies.
+  const client = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const res = await changeHostCodeCore(
+    createAdminClient(),
+    (email, password) => client.auth.signInWithPassword({ email, password }),
+    userId,
+    String(input.current),
+    String(input.next),
+  );
+  if (!res.ok) {
+    if (res.error === "wrong_code") return { error: "Codice attuale errato" };
+    if (res.error === "invalid_code") return { error: "Il nuovo codice deve avere 8 cifre" };
+    throw new Error("forbidden");
+  }
+  revalidatePath("/host", "layout");
+  return { error: null };
 }
 
 export async function deleteGuest(id: string): Promise<void> {

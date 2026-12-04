@@ -4,7 +4,7 @@ import { pinToPassword, usernameToEmail, validatePin } from "../auth/credentials
 import { assignLateJoiner } from "../missions/phase";
 import { generatePin, normalizeName } from "../auth/name";
 
-export type GuestError = "invalid_name" | "invalid_pin" | "name_taken" | "pin_taken";
+export type GuestError = "invalid_name" | "invalid_pin" | "name_taken" | "pin_taken" | "host_code";
 
 /** "access" users only show the entry QR: no missions, groups, check-in or leaderboard. */
 export type GuestRole = "guest" | "access";
@@ -132,11 +132,12 @@ export async function updateGuestCore(
 
   const { data: target, error: targetErr } = await admin
     .from("profiles")
-    .select("username, login_name")
+    .select("username, login_name, is_host")
     .eq("id", input.id)
     .maybeSingle();
   if (targetErr) throw new Error(targetErr.message);
   if (!target) throw new Error("guest_not_found");
+  if (target.is_host && input.pin !== undefined) return { ok: false, error: "host_code" };
   const username = target.username as string;
 
   let oldPin: string | null = null;

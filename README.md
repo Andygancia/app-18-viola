@@ -76,10 +76,10 @@ Crea il tuo account host in locale (serve `.env.local` con `NEXT_PUBLIC_SUPABASE
 `SUPABASE_SERVICE_ROLE_KEY` e `PIN_PEPPER`):
 
 ```bash
-npm run create-host -- "Tuo Nome" 1234
+npm run create-host -- "Tuo Nome" 24681357
 ```
 
-Poi apri `http://localhost:3000/login` e accedi con nome e PIN.
+Poi apri `http://localhost:3000/login` e accedi con nome e codice (8 cifre).
 
 ---
 
@@ -237,11 +237,13 @@ Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che ch
    virgolette diventano "curve" e il Terminale resta in attesa con `dquote>`; in quel caso premi Ctrl+C):
 
    ```bash
-   node --env-file=.env.production.local scripts/create-host.mjs "Tuo Nome" 1234
+   node --env-file=.env.production.local scripts/create-host.mjs "Tuo Nome" 24681357
    ```
 
-   Il PIN è di 4 cifre. Lo script stampa `Host creato: <nome> (PIN <pin>)`. Con lo stesso comando
-   puoi creare altri host (per esempio chi ti aiuta a revisionare le foto), ognuno con nome e PIN diversi.
+   Il codice host è di **8 cifre** (gli invitati hanno un PIN di 4). Lo script stampa
+   `Host creato: <nome> (codice <codice>)`. Con lo stesso comando puoi creare altri host (per esempio
+   chi ti aiuta a revisionare le foto), ognuno con nome e codice diversi. Un host con ancora un PIN di
+   4 cifre vede un avviso in tutte le pagine host finché non lo cambia in **Impostazioni**.
 
    In alternativa esiste `npm run create-host:prod` con le variabili scritte sulla stessa riga, ma
    incollare una riga così lunga nel Terminale la spezza facilmente: il metodo col file è più sicuro.
@@ -253,6 +255,17 @@ Le notifiche nascono nel database; la push parte da un trigger (`pg_net`) che ch
 4. **Non creare ancora gli invitati veri**: prima la prova generale (sezioni 5-7). Per la prova crea
    solo invitati di prova da `/host/guests`.
 Da `/home` c'è anche il link **Area host**.
+
+### Sbloccare un accesso
+
+Dopo troppi tentativi sbagliati un nome viene bloccato. Per sbloccare un invitato usa **Sblocca accesso**
+nella pagina dell'invitato (area host). Per l'host stesso, in emergenza, scrivi a mano nel Terminale:
+
+```bash
+node --env-file=.env.production.local scripts/unlock-login.mjs "Nome"
+```
+
+Lo script stampa `Sbloccato: <nome>` oppure `Nessun blocco per <nome>`.
 
 ---
 

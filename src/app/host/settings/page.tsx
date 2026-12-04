@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireHost } from "@/lib/auth/require-host";
+import { HostCodeForm } from "@/components/host/HostCodeForm";
 import { ResetEvening } from "@/components/host/ResetEvening";
 import { SettingsForm } from "@/components/host/SettingsForm";
 
@@ -25,6 +26,7 @@ async function SettingsPageContent() {
         .
       </p>
       <SettingsForm settings={data} />
+      <HostCodeForm />
       <section className="hv-card flex flex-col gap-3 !border-vv-ko/40">
         <h2 className="hv-section-title text-vv-ko">Zona pericolosa</h2>
         <p className="text-sm text-vv-text2">

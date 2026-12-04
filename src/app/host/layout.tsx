@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { InstallExemptMarker } from "@/components/install/InstallExemptMarker";
 import { ReviewCount } from "@/components/host/ReviewCount";
+import { HostCodeBanner } from "@/components/host/shell/HostCodeBanner";
 import { HostContent } from "@/components/host/shell/HostContent";
 import { HostNav } from "@/components/host/shell/HostNav";
 import { IconLogout } from "@/components/vv/icons";
@@ -9,11 +10,12 @@ import { logoutAction } from "@/app/login/actions";
 import { requireHost } from "@/lib/auth/require-host";
 
 async function HostGuard({ children }: { children: React.ReactNode }) {
-  await requireHost();
+  const { supabase, userId } = await requireHost();
   return (
     <>
       {/* After requireHost: a host's phone is never blocked by the install guide. */}
       <InstallExemptMarker />
+      <HostCodeBanner supabase={supabase} userId={userId} />
       {children}
     </>
   );
