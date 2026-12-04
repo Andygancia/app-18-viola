@@ -191,6 +191,20 @@ describe("RLS", () => {
     expect(mem).toHaveLength(2);
   });
 
+  it("guest cannot read login_name", async () => {
+    const a = await createGuest("alice");
+    await createGuest("bob");
+    const { error } = await a.client.from("profiles").select("login_name");
+    expect(error).not.toBeNull();
+    const { error: starErr } = await a.client.from("profiles").select("*");
+    expect(starErr).not.toBeNull();
+    const { data, error: okErr } = await a.client.from("profiles").select("id, display_name, nickname");
+    expect(okErr).toBeNull();
+    expect(data!.length).toBeGreaterThan(0);
+    const { data: adm } = await admin.from("profiles").select("login_name").order("login_name");
+    expect(adm!.map((r) => r.login_name)).toEqual(expect.arrayContaining(["alice", "bob"]));
+  });
+
   describe("event settings", () => {
     it("non-host cannot update settings", async () => {
       const a = await createGuest("alice");

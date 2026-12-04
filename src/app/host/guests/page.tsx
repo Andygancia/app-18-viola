@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { requireHost } from "@/lib/auth/require-host";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { generatePin } from "@/lib/auth/name";
 import { secureRng } from "@/lib/guests/manage";
 import { ToggleButton } from "@/components/host/ToggleButton";
@@ -31,7 +32,8 @@ function Row({ id, children }: { id: string | null; children: React.ReactNode })
 async function GuestsPageContent() {
   const { supabase } = await requireHost();
   const [{ data }, { data: pinRows }, { data: board }, shuttle] = await Promise.all([
-    supabase
+    // login_name is hidden from the session client: read it with the admin client (host already verified).
+    createAdminClient()
       .from("profiles")
       .select("id, display_name, nickname, avatar_path, login_name, checked_in_at, rules_accepted_at, is_host, role, disabled_at")
       .order("login_name"),
