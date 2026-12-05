@@ -386,8 +386,8 @@ describe("notifications", () => {
     });
     const [n] = await notifs();
     await admin.from("push_subscriptions").insert([
-      { user_id: a.id, endpoint: "https://push.test/ok", p256dh: "k1", auth: "a1" },
-      { user_id: a.id, endpoint: "https://push.test/gone", p256dh: "k2", auth: "a2" },
+      { user_id: a.id, endpoint: "https://fcm.googleapis.com/fcm/send/ok", p256dh: "k1", auth: "a1" },
+      { user_id: a.id, endpoint: "https://fcm.googleapis.com/fcm/send/gone", p256dh: "k2", auth: "a2" },
     ]);
     const payloads: string[] = [];
     const res = await dispatchNotification(admin, n.id, async (sub, payload) => {
@@ -397,7 +397,31 @@ describe("notifications", () => {
     expect(res).toEqual({ sent: 1, removed: 1 });
     expect(JSON.parse(payloads[0])).toEqual({ title: "Titolo", body: "Testo", url: "/home" });
     const { data } = await admin.from("push_subscriptions").select("endpoint");
-    expect(data).toEqual([{ endpoint: "https://push.test/ok" }]);
+    expect(data).toEqual([{ endpoint: "https://fcm.googleapis.com/fcm/send/ok" }]);
+  });
+
+  it("dispatch deletes subscriptions with a refused endpoint without sending", async () => {
+    const { guests } = await setup(1);
+    await admin.rpc("notify_users", {
+      p_user_ids: [guests[0].id],
+      p_kind: "wave_released",
+      p_title: "T",
+      p_body: "B",
+    });
+    const [n] = await notifs();
+    await admin.from("push_subscriptions").insert([
+      { user_id: guests[0].id, endpoint: "https://evil.example/x", p256dh: "k", auth: "a" },
+      { user_id: guests[0].id, endpoint: "https://fcm.googleapis.com/fcm/send/ok", p256dh: "k", auth: "a" },
+    ]);
+    const seen: string[] = [];
+    const res = await dispatchNotification(admin, n.id, async (sub) => {
+      seen.push(sub.endpoint);
+      return { statusCode: 201 };
+    });
+    expect(res).toEqual({ sent: 1, removed: 1 });
+    expect(seen).toEqual(["https://fcm.googleapis.com/fcm/send/ok"]);
+    const { data } = await admin.from("push_subscriptions").select("endpoint");
+    expect(data).toEqual([{ endpoint: "https://fcm.googleapis.com/fcm/send/ok" }]);
   });
 
   it("dispatch survives a failing send", async () => {
@@ -410,8 +434,8 @@ describe("notifications", () => {
     });
     const [n] = await notifs();
     await admin.from("push_subscriptions").insert([
-      { user_id: guests[0].id, endpoint: "https://push.test/boom", p256dh: "k", auth: "a" },
-      { user_id: guests[0].id, endpoint: "https://push.test/ok", p256dh: "k", auth: "a" },
+      { user_id: guests[0].id, endpoint: "https://fcm.googleapis.com/fcm/send/boom", p256dh: "k", auth: "a" },
+      { user_id: guests[0].id, endpoint: "https://fcm.googleapis.com/fcm/send/ok", p256dh: "k", auth: "a" },
     ]);
     const res = await dispatchNotification(admin, n.id, async (sub) => {
       if (sub.endpoint.endsWith("/boom")) throw new Error("network");

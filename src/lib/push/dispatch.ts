@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { isAllowedPushEndpoint } from "./endpoints";
+
 export type PushSubscriptionInput = {
   endpoint: string;
   keys: { p256dh: string; auth: string };
@@ -44,6 +46,12 @@ export async function dispatchNotification(
   let sent = 0;
   let removed = 0;
   for (const s of subs ?? []) {
+    if (!isAllowedPushEndpoint(s.endpoint as string)) {
+      const { error: dErr } = await admin.from("push_subscriptions").delete().eq("id", s.id);
+      if (dErr) console.error("push subscription cleanup failed", dErr.message);
+      else removed += 1;
+      continue;
+    }
     let status: number | undefined;
     try {
       const res = await send(

@@ -2,6 +2,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { isAllowedPushEndpoint } from "./endpoints";
 
 const MAX_SUBSCRIPTIONS = 5;
 
@@ -18,7 +19,7 @@ export async function savePushSubscription(sub: Sub): Promise<void> {
   const userId = await currentUserId();
   if (
     typeof sub?.endpoint !== "string" ||
-    !sub.endpoint.startsWith("https://") ||
+    !isAllowedPushEndpoint(sub.endpoint) ||
     sub.endpoint.length > 2048 ||
     typeof sub.keys?.p256dh !== "string" ||
     typeof sub.keys?.auth !== "string" ||
