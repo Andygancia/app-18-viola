@@ -157,7 +157,8 @@ Le letture non cambiano (rischio basso, il token scade comunque entro 1 ora).
 
 ## Vincoli
 
-- Una sola nuova migrazione `supabase/migrations/0042_security_fixes.sql`, che ridefinisce le funzioni
+- Nuove migrazioni `supabase/migrations/0042`–`0046` (una per parte: blocchi di accesso, nomi di accesso
+  nascosti, controllo prove, limite malus, account attivi), che ridefiniscono le funzioni
   toccate partendo dalla loro **ultima** versione (attenzione: `start_vote` e `cast_vote` vengono da 0038,
   `report_malus` da 0028, `contest_malus` da 0030, `register_login_attempt` da 0007).
   Le regole si ricreano con `drop policy if exists` + `create policy`.
@@ -165,6 +166,15 @@ Le letture non cambiano (rischio basso, il token scade comunque entro 1 ora).
   (i test integration svuotano il DB locale: ricreare l'host locale dopo, come da abitudine del progetto).
 - Mai `next start` (carica la produzione); solo `npm run dev`.
 - Nessuna pubblicazione dentro questo lavoro.
+
+## Pubblicazione (più avanti, solo con l'OK dell'utente)
+
+1. `supabase db push` delle migrazioni 0042–0046 (prima il database).
+2. Poi il codice (push su main → Vercel).
+3. Subito dopo il deploy: l'host entra col vecchio PIN a 4 cifre (vale ancora) e cambia il codice
+   in Impostazioni con uno di 8 cifre; il banner lo ricorda.
+4. Dopo un cambio di codice l'host viene disconnesso da tutti i dispositivi e rientra col codice nuovo.
+5. Controllare dal telefono che notifiche push e service worker funzionino ancora (header nuovi).
 
 ## Lasciato al builder
 
