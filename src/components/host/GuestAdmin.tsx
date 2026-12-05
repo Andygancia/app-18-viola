@@ -173,7 +173,7 @@ export function GuestActions({ guest, onDeleted }: { guest: GuestRowData; onDele
     run(async () => {
       const patch: { id: string; name?: string; pin?: string } = { id: guest.id };
       if (name !== guest.displayName) patch.name = name;
-      if (pin !== guest.pin) patch.pin = pin;
+      if (!guest.isHost && pin !== guest.pin) patch.pin = pin;
       if (patch.name === undefined && patch.pin === undefined) {
         setEditing(false);
         return;
@@ -188,14 +188,16 @@ export function GuestActions({ guest, onDeleted }: { guest: GuestRowData; onDele
     return (
       <div className="flex flex-col gap-2">
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Nome" className={field} />
-        <input
-          value={pin}
-          onChange={(e) => setPin(e.target.value)}
-          inputMode="numeric"
-          maxLength={4}
-          aria-label="PIN"
-          className={`${field} w-24`}
-        />
+        {!guest.isHost && (
+          <input
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            inputMode="numeric"
+            maxLength={4}
+            aria-label="PIN"
+            className={`${field} w-24`}
+          />
+        )}
         <div className="flex gap-2">
           <button type="button" className={btn} disabled={pending} onClick={save}>
             Salva

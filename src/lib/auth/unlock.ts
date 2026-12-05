@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { lockState, type LockState } from "./lockout";
+import { rawLockState, type LockState } from "./lockout";
 
 /** Lock state of each login name (names without a row are "open"). One query for the whole list. */
 export async function loginLockStates(
@@ -16,7 +16,7 @@ export async function loginLockStates(
   const now = Date.now();
   for (const name of loginNames) states.set(name, "open");
   for (const row of (data ?? []) as { login_name: string; failures: number; locked_until: string | null }[]) {
-    states.set(row.login_name, lockState(row, now));
+    states.set(row.login_name, rawLockState(row, now));
   }
   return states;
 }

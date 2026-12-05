@@ -1,3 +1,4 @@
+-- Questa migrazione aggiunge il limite per segnalatore: 3 segnalazioni ogni 10 minuti.
 -- report_malus(): un invitato ne segnala un altro; il malus si applica subito.
 -- L'advisory lock serializza le segnalazioni concorrenti dello stesso bersaglio e tipo.
 create or replace function public.report_malus(p_target uuid, p_malus_type bigint, p_note text default null)
@@ -56,4 +57,3 @@ $$;
 
 revoke execute on function public.report_malus(uuid, bigint, text) from public, anon;
 grant execute on function public.report_malus(uuid, bigint, text) to authenticated;
-

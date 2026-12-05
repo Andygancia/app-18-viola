@@ -21,6 +21,13 @@ async function setAttempts(name: string, failures: number, lockedUntil: string |
 beforeEach(resetDb);
 
 describe("host unlock", () => {
+  it("loginLockStates reports open once a timed lock has expired", async () => {
+    await createGuest("elena");
+    await setAttempts("elena", 6, new Date(Date.now() - 10 * 60_000).toISOString());
+    const states = await loginLockStates(admin, ["elena"]);
+    expect(states.get("elena")).toBe("open");
+  });
+
   it("unlock clears a permanent block", async () => {
     const g = await createGuest("anna", { pin: "1234" });
     await setAttempts("anna", 20, "infinity");

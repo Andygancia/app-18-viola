@@ -169,12 +169,27 @@ Le letture non cambiano (rischio basso, il token scade comunque entro 1 ora).
 
 ## Pubblicazione (più avanti, solo con l'OK dell'utente)
 
-1. `supabase db push` delle migrazioni 0042–0046 (prima il database).
-2. Poi il codice (push su main → Vercel).
-3. Subito dopo il deploy: l'host entra col vecchio PIN a 4 cifre (vale ancora) e cambia il codice
+1. Prima del `db push`, un controllo in sola lettura sul database di produzione: tutti gli indirizzi
+   dei servizi push devono essere nella lista consentita. Query:
+   `select split_part(endpoint,'/',3) as host, count(*) from push_subscriptions group by 1;`.
+   La lista è: fcm.googleapis.com, android.googleapis.com, *.push.services.mozilla.com,
+   web.push.apple.com, *.notify.windows.com. Un indirizzo fuori lista smetterebbe di ricevere le
+   notifiche senza avvisare, già alla prima notifica.
+2. `supabase db push` delle migrazioni 0042–0046 (prima il database).
+3. Subito dopo il `db push`, senza pause, il codice (push su main → Vercel). Finché Vercel non ha
+   pubblicato, la vecchia pagina Invitati non riesce a leggere i nomi di accesso (la migrazione 0043
+   toglie quel permesso) e il vecchio codice mostra un errore generico per il nuovo limite sui malus.
+4. Subito dopo il deploy: l'host entra col vecchio PIN a 4 cifre (vale ancora) e cambia il codice
    in Impostazioni con uno di 8 cifre; il banner lo ricorda.
-4. Dopo un cambio di codice l'host viene disconnesso da tutti i dispositivi e rientra col codice nuovo.
-5. Controllare dal telefono che notifiche push e service worker funzionino ancora (header nuovi).
+5. Dopo un cambio di codice l'host viene disconnesso da tutti i dispositivi e rientra col codice nuovo.
+6. Subito dopo il deploy, inviare una vera prova con foto come invitato di prova. La migrazione 0044 è
+   la prima funzione che legge `storage.objects`: in locale funziona, ma in produzione non è ancora
+   confermato, e se fallisse ogni prova con foto verrebbe rifiutata.
+7. Controllare dal telefono che notifiche push e service worker funzionino ancora (header nuovi).
+
+Attenzione: dopo la 0043 non rimettere mai indietro solo il codice (il "rollback istantaneo" di
+Vercel), perché la vecchia pagina Invitati resterebbe rotta. Si torna indietro solo insieme a una
+migrazione che ridà quel permesso.
 
 ## Lasciato al builder
 
