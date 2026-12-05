@@ -10,6 +10,7 @@ const REPORT_MESSAGES: Partial<Record<MalusError, string>> = {
   duplicate: "Già segnalato, grazie!",
   not_missions_phase: "Le segnalazioni sono aperte solo durante le missioni.",
   self_report: "Non puoi segnalare te stesso.",
+  too_many: "Hai fatto troppe segnalazioni: riprova tra qualche minuto.",
 };
 
 const CONTEST_MESSAGES: Partial<Record<MalusError, string>> = {

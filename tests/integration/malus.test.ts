@@ -50,6 +50,7 @@ describe("malus core", () => {
 
   it("maps known codes and ignores unknown messages", () => {
     expect(mapMalusError("ERROR: duplicate")).toBe("duplicate");
+    expect(mapMalusError("ERROR: too_many")).toBe("too_many");
     expect(mapMalusError("boom")).toBeNull();
   });
 

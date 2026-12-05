@@ -99,10 +99,10 @@ describe("malus sql", () => {
     const first = await firstReportId();
     expect((await admin.rpc("review_malus", { p_report: first, p_decision: "annul" })).error).toBeNull();
     expect((await anna.client.rpc("report_malus", a)).error).toBeNull();
-    expect((await anna.client.rpc("report_malus", a)).error?.message).toContain("duplicate");
+    expect((await carla.client.rpc("report_malus", a)).error?.message).toContain("duplicate");
     await admin
       .from("malus_reports")
-      .update({ created_at: new Date(Date.now() - 6 * 60_000).toISOString() })
+      .update({ created_at: new Date(Date.now() - 11 * 60_000).toISOString() })
       .eq("malus_type_id", t);
     expect((await anna.client.rpc("report_malus", a)).error).toBeNull();
   });
@@ -112,6 +112,45 @@ describe("malus sql", () => {
     const r = await Promise.all([anna.client.rpc("report_malus", a), carla.client.rpc("report_malus", a)]);
     expect(r.filter((x) => x.error === null)).toHaveLength(1);
     expect(await reportCount()).toBe(1);
+  });
+
+  it("fourth report in 10 minutes is refused", async () => {
+    const types = [t, await addType("Due", 5), await addType("Tre", 5)];
+    for (const ty of types) {
+      expect((await anna.client.rpc("report_malus", { p_target: bruno.id, p_malus_type: ty })).error).toBeNull();
+    }
+    const r = await anna.client.rpc("report_malus", { p_target: carla.id, p_malus_type: t });
+    expect(r.error?.message).toContain("too_many");
+    expect(await reportCount()).toBe(3);
+    // altri segnalanti non sono toccati
+    expect((await bruno.client.rpc("report_malus", { p_target: carla.id, p_malus_type: t })).error).toBeNull();
+  });
+
+  it("parallel reports cannot beat the limit", async () => {
+    const t2 = await addType("Due", 5);
+    const pairs = [
+      { p_target: bruno.id, p_malus_type: t },
+      { p_target: bruno.id, p_malus_type: t2 },
+      { p_target: carla.id, p_malus_type: t },
+      { p_target: carla.id, p_malus_type: t2 },
+      { p_target: (await createGuest("dario")).id, p_malus_type: t },
+    ];
+    const r = await Promise.all(pairs.map((a) => anna.client.rpc("report_malus", a)));
+    expect(r.filter((x) => x.error === null)).toHaveLength(3);
+    expect(r.filter((x) => x.error?.message.includes("too_many"))).toHaveLength(2);
+    const { count } = await admin.from("malus_reports").select("*", { count: "exact", head: true }).eq("reporter_id", anna.id);
+    expect(count).toBe(3);
+  });
+
+  it("limit frees after 10 minutes", async () => {
+    const types = [t, await addType("Due", 5), await addType("Tre", 5)];
+    for (const ty of types) await anna.client.rpc("report_malus", { p_target: bruno.id, p_malus_type: ty });
+    expect((await anna.client.rpc("report_malus", { p_target: carla.id, p_malus_type: t })).error?.message).toContain("too_many");
+    await admin
+      .from("malus_reports")
+      .update({ created_at: new Date(Date.now() - 11 * 60_000).toISOString() })
+      .eq("reporter_id", anna.id);
+    expect((await anna.client.rpc("report_malus", { p_target: carla.id, p_malus_type: t })).error).toBeNull();
   });
 
   it("guests cannot read reports, penalties or reporter", async () => {

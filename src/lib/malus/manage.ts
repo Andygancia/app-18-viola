@@ -9,6 +9,7 @@ export type MalusError =
   | "invalid_malus"
   | "note_too_long"
   | "duplicate"
+  | "too_many"
   | "not_found"
   | "not_contestable"
   | "invalid_state"
@@ -23,6 +24,7 @@ const ERRORS: MalusError[] = [
   "invalid_malus",
   "note_too_long",
   "duplicate",
+  "too_many",
   "not_found",
   "not_contestable",
   "invalid_state",
